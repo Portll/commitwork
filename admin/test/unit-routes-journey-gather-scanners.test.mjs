@@ -6,6 +6,9 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, chmodSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 
+// Windows runs a file by its extension.
+const exe = (name) => (process.platform === 'win32' ? `${name}.cmd` : name);
+
 const setup = () => {
   const dir = mkdtempSync(join(tmpdir(), 'gatherScanners-'));
   const baseline = join(dir, 'baseline.json');
@@ -65,7 +68,7 @@ test('marks tool as missing when not found on path or in install dirs', () => {
 test('marks tool as installed-not-on-path when found in install dirs but not on PATH', () => {
   const { dir, baseline, catalog, binDir } = setup();
   try {
-    const toolPath = join(binDir, 'mytool');
+    const toolPath = join(binDir, exe('mytool'));
     writeFileSync(toolPath, '#!/bin/sh\n');
     chmodSync(toolPath, 0o755);
     writeFileSync(baseline, JSON.stringify({ checks: [{ id: 'c1', requires: { tools: ['mytool'] } }] }));
@@ -85,7 +88,7 @@ test('marks tool as installed-not-on-path when found in install dirs but not on 
 test('marks tool as present when found on PATH', () => {
   const { dir, baseline, catalog, binDir } = setup();
   try {
-    const toolPath = join(binDir, 'present-tool');
+    const toolPath = join(binDir, exe('present-tool'));
     writeFileSync(toolPath, '#!/bin/sh\n');
     chmodSync(toolPath, 0o755);
     const oldPath = process.env.PATH;

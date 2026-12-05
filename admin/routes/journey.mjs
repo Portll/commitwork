@@ -35,6 +35,8 @@ const readJson = (path) => {
 };
 
 function installedOffPath(name) {
+  // X_OK is only existence on Windows; there a tool is found by its extension, as on PATH.
+  if (process.platform === 'win32') return which(name, { path: installDirs().join(delimiter) });
   for (const dir of installDirs()) {
     const p = join(dir, name);
     try { accessSync(p, FS.X_OK); return p; } catch { /* not there */ }

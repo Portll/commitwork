@@ -12,6 +12,8 @@ import { routes, gatherScanners } from '../routes/journey.mjs';
 import { EXAMPLE_REGISTRY_PATH } from '../../monitor/registry.mjs';
 
 const TMP = mkdtempSync(join(tmpdir(), 'cw-journey-'));
+// Windows runs a file by its extension.
+const OFFPATH = process.platform === 'win32' ? 'offpath-tool.cmd' : 'offpath-tool';
 const KEYS = ['CW_REGISTRY', 'CW_AUTH_STORE', 'CW_SETTINGS', 'CW_SETTINGS_STORE', 'CW_AGENT_DIR', 'CW_DAILY_CONFIG', 'CW_SECRETS_FILE', 'CW_BASELINE_MANIFEST', 'CW_INSTALL_CATALOG', 'CW_JOURNEY_INSTALL_DIRS', 'CW_REPORT_DIR', 'CW_FEATURE_JOURNEY', 'CW_FEATURE_PALETTE', 'CW_EXPERIMENTAL'];
 const saved = {};
 
@@ -36,8 +38,8 @@ before(() => {
     { id: 'socketish', requires: { tools: ['socket-like'] } },
   ] }));
   writeFileSync(join(TMP, 'catalog.json'), JSON.stringify({ tools: { 'socket-like': { requiresAccount: { vendor: 'Vendor', needs: ['an account'] } } } }));
-  writeFileSync(join(TMP, 'bin', 'offpath-tool'), '#!/bin/sh\nexit 0\n');
-  chmodSync(join(TMP, 'bin', 'offpath-tool'), 0o755);
+  writeFileSync(join(TMP, 'bin', OFFPATH), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(TMP, 'bin', OFFPATH), 0o755);
   process.env.CW_REGISTRY = join(TMP, 'projects.json');
   process.env.CW_AUTH_STORE = join(TMP, 'users.json');
   process.env.CW_SETTINGS = join(TMP, 'settings.json');
@@ -85,7 +87,7 @@ test('scanner gathering tells present, missing, installed-not-on-PATH and accoun
   assert.equal(by['zz-missing-tool'].state, 'missing');
   assert.deepEqual(by['zz-missing-tool'].blocks, ['secrets']);
   assert.equal(by['offpath-tool'].state, 'installed-not-on-path');
-  assert.equal(by['offpath-tool'].at, join(TMP, 'bin', 'offpath-tool'));
+  assert.equal(by['offpath-tool'].at, join(TMP, 'bin', OFFPATH));
   assert.equal(by['socket-like'].requiresAccount.vendor, 'Vendor');
   assert.equal(g.catalogUnreadable, null);
 });

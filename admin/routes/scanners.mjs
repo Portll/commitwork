@@ -108,14 +108,15 @@ function catalogue() {
 }
 
 // ── where a tool came from ────────────────────────────────────────────────────────────────────
-// Windows has no execute bit (stat reports 0o666) and finds a tool through its extension.
-const WIN_EXTS = ['.exe', '.com', '.cmd', '.bat', ''];
+// Windows has no execute bit: a file runs by its extension, so an extensionless one never does.
+const WIN_EXTS = ['.exe', '.com', '.cmd', '.bat'];
 
 export function which(name, { path = process.env.PATH || '' } = {}) {
   const win = process.platform === 'win32';
+  const exts = !win ? [''] : WIN_EXTS.some((e) => name.toLowerCase().endsWith(e)) ? [''] : WIN_EXTS;
   for (const dir of path.split(delimiter)) {
     if (!dir) continue;
-    for (const ext of win ? WIN_EXTS : ['']) {
+    for (const ext of exts) {
       const p = join(dir, name + ext);
       try { const st = statSync(p); if (st.isFile() && (win || (st.mode & 0o111))) return p; } catch { /* next */ }
     }
