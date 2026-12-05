@@ -50,17 +50,26 @@ export const SYSTEM_PATHS = Object.freeze({
   temp: Object.freeze(['/tmp', '/private/tmp', '/var/tmp', '/private/var/tmp', '/var/folders', '/private/var/folders']),
 });
 
+/** Windows system directories, from the environment that names them. Read at call time. */
+export function windowsSystemRoots(env = process.env) {
+  const drive = env.SystemDrive || env.SYSTEMDRIVE || 'C:';
+  return [env.SystemRoot || env.SYSTEMROOT || `${drive}\\Windows`, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramW6432, env.ProgramData,
+    `${drive}\\$Recycle.Bin`, `${drive}\\System Volume Information`, `${drive}\\Recovery`].filter(Boolean);
+}
+
 /** The system root `p` is or is under, or null. Lexical: `p` must already be normalised. */
 export function systemRoot(p) {
   if (SYSTEM_PATHS.temp.some((t) => within(p, t))) return null;
-  return SYSTEM_PATHS.roots.find((r) => within(p, r)) || null;
+  return SYSTEM_PATHS.roots.find((r) => within(p, r))
+    || (process.platform === 'win32' ? windowsSystemRoots().find((r) => within(p, r)) : null) || null;
 }
 
 function lexicalRefusal(p) {
   try { assertMountAllowed(p); }
   catch (e) { return `refusing to scan ${p}: ${e.message.replace(/^sandbox: refusing to mount (\S+ — )?/, '')}`; }
   const root = systemRoot(p);
-  return root ? `refusing to scan ${p}: ${p === root ? 'it is' : 'it is inside'} the system directory ${root}` : null;
+  const same = process.platform === 'win32' ? winForm(p) === winForm(root || '') : p === root;
+  return root ? `refusing to scan ${p}: ${same ? 'it is' : 'it is inside'} the system directory ${root}` : null;
 }
 
 /** {ok:true, path:<realpath>} or {ok:false, error}. Nothing but the realpath may reach argv. */

@@ -145,8 +145,19 @@ test('a path inside or containing a credential store is refused, and so are / an
 
 // ── system directories, on both spellings, temp directories excepted ────────────────────────────
 
-test('system directories are refused as typed, before anything on disk is read', { skip: process.platform === 'win32' && 'the system-directory list names POSIX roots' }, async () => {
-  const cases = [
+// Windows refuses the directories its environment names (SystemRoot, ProgramFiles, ProgramData).
+const WIN_SYSTEM_CASES = () => {
+  const win = process.env.SystemRoot || 'C:\\Windows';
+  const pf = process.env.ProgramFiles;
+  return [
+    [join(win, 'System32'), `it is inside the system directory ${win}`],
+    [win, `it is the system directory ${win}`],
+    ...(pf ? [[join(pf, 'Git'), `it is inside the system directory ${pf}`]] : []),
+  ];
+};
+
+test('system directories are refused as typed, before anything on disk is read', async () => {
+  const cases = process.platform === 'win32' ? WIN_SYSTEM_CASES() : [
     ['/private/etc', 'it is inside the system directory /private'],
     ['/private/etc/', 'it is inside the system directory /private'],
     ['/usr/local', 'it is inside the system directory /usr'],
@@ -167,11 +178,15 @@ test('system directories are refused as typed, before anything on disk is read',
   }
 });
 
-test('the realpath is checked too: a link to /etc is refused whichever name the kernel gives it', { skip: process.platform === 'win32' && 'the system-directory list names POSIX roots' }, () => {
+test('the realpath is checked too: a link to /etc is refused whichever name the kernel gives it', () => {
   const link = join(TMP, 'etc-link');
-  symlinkSync('/etc', link);
-  const real = realpathSync('/etc');
-  assert.match(resolveScanPath(link).error, new RegExp(`^refusing to scan ${real}: `), 'a link out of a temp directory reached a system one');
+  // On Windows a junction to the system root plays /etc: it needs no symlink privilege.
+  const target = process.platform === 'win32' ? (process.env.SystemRoot || 'C:\\Windows') : '/etc';
+  symlinkSync(target, link, process.platform === 'win32' ? 'junction' : undefined);
+  const real = realpathSync(target);
+  const win = process.platform === 'win32';
+  const shown = win ? real.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') : real;
+  assert.match(resolveScanPath(link).error, new RegExp(`^refusing to scan ${shown}: `, win ? 'i' : ''), 'a link out of a temp directory reached a system one');
 });
 
 test('temp directories stay scannable under their refused parents; /Volumes and look-alike names are not system paths', () => {
