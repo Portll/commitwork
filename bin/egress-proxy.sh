@@ -33,7 +33,7 @@ CW_ROOT="${CW_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 case $(uname -s 2>/dev/null) in MINGW*|MSYS*|CYGWIN*) msys=1 ;; *) msys=0 ;; esac
 hostpath() { if [ "$msys" = 1 ]; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 CW_ROOT="$(hostpath "$CW_ROOT")"
-if [ "$msys" = 1 ]; then CW_IMPORT_ROOT="file:///$CW_ROOT"; else CW_IMPORT_ROOT=$CW_ROOT; fi
+if [ "$msys" = 1 ]; then import_root="file:///$CW_ROOT"; else import_root=$CW_ROOT; fi
 NET="${CW_EGRESS_NET:-cw-jvm-egress}"
 NAME="${CW_EGRESS_NAME:-cw-egress-proxy}"
 PORT="${CW_EGRESS_PORT:-3128}"
@@ -99,7 +99,7 @@ CONF_DIR="$(hostpath "$(mktemp -d)")"
 trap 'rm -rf "$CONF_DIR"' EXIT
 
 node --input-type=module -e "
-import { renderSquidConf } from '$CW_IMPORT_ROOT/bin/lib/egress-conf.mjs';
+import { renderSquidConf } from '$import_root/bin/lib/egress-conf.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const m = JSON.parse(readFileSync(process.argv[1], 'utf8'));
 const conf = renderSquidConf(m, { port: Number(process.argv[3]) });
@@ -227,7 +227,7 @@ if [ "$ready" -ne 1 ]; then
   die "the proxy did not pass an ALLOWED request through after 30s (last code: ${code:-none}) — a resolution run against it would resolve NOTHING and report an empty graph"
 fi
 
-CANARY="$(node -e 'import("'"$CW_IMPORT_ROOT"'/bin/lib/egress-conf.mjs").then(m=>process.stdout.write(m.DENY_CANARY))' 2>/dev/null)"
+CANARY="$(node -e 'import("'"$import_root"'/bin/lib/egress-conf.mjs").then(m=>process.stdout.write(m.DENY_CANARY))' 2>/dev/null)"
 [ -n "$CANARY" ] || die "could not read the denial canary from bin/lib/egress-conf.mjs"
 denied="$(probe "https://$CANARY/" || true)"
 case "$denied" in

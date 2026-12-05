@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { EXIT, MANIFEST_NAME, build } from '../release-build.mjs';
@@ -41,7 +41,7 @@ function fixtureRepo() {
 
 // node -e keeps argv[1] as the script, so the CLI's main guard still fires after the umask is set
 function cli(args, { repo, env = {}, umask = 0o022 } = {}) {
-  return spawnSync(process.execPath, ['-e', `process.umask(${umask}); import(require('node:url').pathToFileURL(process.argv[1]).href);`, CLI, ...args], {
+  return spawnSync(process.execPath, ['-e', `process.umask(${umask}); import(${JSON.stringify(pathToFileURL(CLI).href)});`, CLI, ...args], {
     encoding: 'utf8', env: { ...process.env, CW_REPO_ROOT: repo, ...env },
   });
 }
