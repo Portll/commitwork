@@ -27,9 +27,11 @@ set -uo pipefail
 # Git Bash rewrites POSIX-looking arguments passed to native programs, so a container mount path
 # would name a host directory. Inert off Windows. See lib/posix-shell.mjs.
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+# Conversion is off, so under MSYS a host path reaches node and docker as C:/x; pwd elsewhere.
+hostpwd(){ case "${OSTYPE:-}" in msys*|cygwin*) cygpath -m "$PWD" ;; *) pwd ;; esac; }
 . "$(dirname "${BASH_SOURCE[0]}")/lib/docker-config.sh"
 
-CW_ROOT="${CW_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+CW_ROOT="${CW_ROOT:-$(cd "$(dirname "$0")/.." && hostpwd)}"
 SRC="${1:-${CW_DEPSCAN_SRC:-$PWD}}"
 IMAGE="${CW_DEPSCAN_IMAGE:-ghcr.io/owasp-dep-scan/dep-scan:v6.3.0}"
 VDB_VOL="${CW_DEPSCAN_VDB_VOL:-cw-depscan-vdb}"
@@ -39,7 +41,7 @@ TIMEOUT="${CW_DEPSCAN_TIMEOUT:-1800}"
 # `docker run` is a client, and killing it leaves the container scanning on the daemon.
 CNAME="${CW_CONTAINER_NAME:-cw-cli-repo-deps-reachability}"
 
-OUT="${CW_REPORT_DIR:-$(cd "$(dirname "$0")/.." && pwd)/reports/runtime-latest}"; mkdir -p "$OUT"
+OUT="${CW_REPORT_DIR:-$(cd "$(dirname "$0")/.." && hostpwd)/reports/runtime-latest}"; mkdir -p "$OUT"
 TS="${CW_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
 JSON="$OUT/depscan.json"
 
@@ -52,7 +54,7 @@ command -v docker >/dev/null 2>&1 || skip "docker not installed — this lane RE
 timeout 10 docker info >/dev/null 2>&1 || skip "docker is installed but not running — a scan that cannot be sandboxed does not run at all here"
 timeout 20 docker image inspect "$IMAGE" >/dev/null 2>&1 || skip "image $IMAGE is not pulled (timeout 20 docker pull $IMAGE) — pulling it silently inside a scan would hide a multi-GB download in a security lane"
 
-SRC_ABS="$(cd "$SRC" && pwd)"
+SRC_ABS="$(cd "$SRC" && hostpwd)"
 RAW="$OUT/depscan-raw"; mkdir -p "$RAW"; chmod 777 "$RAW" 2>/dev/null || true
 
 # ── PHASE 1: warm the vulnerability DB, with NO source in the container ─────────────────────────

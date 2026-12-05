@@ -28,6 +28,12 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 . "$(dirname "${BASH_SOURCE[0]}")/lib/docker-config.sh"
 
 CW_ROOT="${CW_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+# Path conversion is off above, so under MSYS host paths go to node and docker as C:/x, and node
+# imports them as file URLs, the only absolute form it takes on Windows.
+case $(uname -s 2>/dev/null) in MINGW*|MSYS*|CYGWIN*) msys=1 ;; *) msys=0 ;; esac
+hostpath() { if [ "$msys" = 1 ]; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+CW_ROOT="$(hostpath "$CW_ROOT")"
+if [ "$msys" = 1 ]; then CW_IMPORT_ROOT="file:///$CW_ROOT"; else CW_IMPORT_ROOT=$CW_ROOT; fi
 NET="${CW_EGRESS_NET:-cw-jvm-egress}"
 NAME="${CW_EGRESS_NAME:-cw-egress-proxy}"
 PORT="${CW_EGRESS_PORT:-3128}"
@@ -89,11 +95,11 @@ esac
 LOGDIR="${CW_EGRESS_LOGDIR:-${TMPDIR:-/tmp}/cw-egress-logs}"
 mkdir -p "$LOGDIR" && chmod 777 "$LOGDIR" || die "could not create the log dir $LOGDIR"
 
-CONF_DIR="$(mktemp -d)"
+CONF_DIR="$(hostpath "$(mktemp -d)")"
 trap 'rm -rf "$CONF_DIR"' EXIT
 
 node --input-type=module -e "
-import { renderSquidConf } from '$CW_ROOT/bin/lib/egress-conf.mjs';
+import { renderSquidConf } from '$CW_IMPORT_ROOT/bin/lib/egress-conf.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const m = JSON.parse(readFileSync(process.argv[1], 'utf8'));
 const conf = renderSquidConf(m, { port: Number(process.argv[3]) });
@@ -164,7 +170,7 @@ if ! docker run -d --name "$NAME" --network "$NET" \
      --security-opt no-new-privileges \
      --pids-limit 256 --memory 512m \
      -v "$CONF_DIR/squid.conf":/etc/squid/squid.conf:ro \
-     -v "$LOGDIR":/cw-logs:rw \
+     -v "$(hostpath "$LOGDIR")":/cw-logs:rw \
      "$IMAGE" >/dev/null 2>"$CONF_DIR/err"; then
   die "could not start $NAME: $(head -2 "$CONF_DIR/err" 2>/dev/null)"
 fi
@@ -221,7 +227,7 @@ if [ "$ready" -ne 1 ]; then
   die "the proxy did not pass an ALLOWED request through after 30s (last code: ${code:-none}) — a resolution run against it would resolve NOTHING and report an empty graph"
 fi
 
-CANARY="$(node -e 'import("'"$CW_ROOT"'/bin/lib/egress-conf.mjs").then(m=>process.stdout.write(m.DENY_CANARY))' 2>/dev/null)"
+CANARY="$(node -e 'import("'"$CW_IMPORT_ROOT"'/bin/lib/egress-conf.mjs").then(m=>process.stdout.write(m.DENY_CANARY))' 2>/dev/null)"
 [ -n "$CANARY" ] || die "could not read the denial canary from bin/lib/egress-conf.mjs"
 denied="$(probe "https://$CANARY/" || true)"
 case "$denied" in

@@ -20,7 +20,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { homedir } from 'node:os';
+import { devNull, homedir } from 'node:os';
 import { writeAtomic, acquireLockOrReason, forceReleaseLock } from '../monitor/lockfile.mjs';
 import { repin } from '../monitor/config-integrity.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
@@ -65,7 +65,7 @@ function hookLive(entry) {
 }
 function launchLive(entry) {
   if (entry.probe) {
-    const r = spawnSync('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '-m', '2', expand(entry.probe)], { encoding: 'utf8' });
+    const r = spawnSync('curl', ['-s', '-o', devNull, '-w', '%{http_code}', '-m', '2', expand(entry.probe)], { encoding: 'utf8' });
     const code = (r.stdout || '').trim();
     return { live: /^2\d\d$/.test(code), why: `probe ${entry.probe} → ${code || 'no answer'}` };
   }

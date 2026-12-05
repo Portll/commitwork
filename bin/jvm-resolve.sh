@@ -33,11 +33,13 @@ set -uo pipefail
 # Git Bash rewrites POSIX-looking arguments passed to native programs, so a container mount path
 # would name a host directory. Inert off Windows. See lib/posix-shell.mjs.
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+# Conversion is off, so under MSYS a host path reaches node and docker as C:/x; pwd elsewhere.
+hostpwd(){ case "${OSTYPE:-}" in msys*|cygwin*) cygpath -m "$PWD" ;; *) pwd ;; esac; }
 . "$(dirname "${BASH_SOURCE[0]}")/lib/docker-config.sh"
 
-CW_ROOT="${CW_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+CW_ROOT="${CW_ROOT:-$(cd "$(dirname "$0")/.." && hostpwd)}"
 SRC="${1:?usage: jvm-resolve.sh <repoDir>}"
-SRC_ABS="$(cd "$SRC" && pwd)" || { echo "jvm-resolve: $SRC is not a directory" >&2; exit 2; }
+SRC_ABS="$(cd "$SRC" && hostpwd)" || { echo "jvm-resolve: $SRC is not a directory" >&2; exit 2; }
 NAME_HINT="$(basename "$SRC_ABS")"
 IMAGE="${CW_JVM_IMAGE:-eclipse-temurin:17-jdk}"
 TIMEOUT="${CW_JVM_TIMEOUT:-900}"
@@ -151,6 +153,7 @@ LOG_FROM="$(bash "$CW_ROOT/bin/egress-proxy.sh" offset 2>/dev/null || echo 0)"
 # deliberately NOT inside the repo and NOT $OUT: the resolver writes gradle.lockfile into its copy
 # of the tree, and only the lockfile is lifted out afterwards.
 SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/cw-jvm-XXXXXX")" || void "could not create a scratch directory"
+SCRATCH="$(cd "$SCRATCH" && hostpwd)"
 cleanup(){ [ -n "${CW_JVM_KEEP_SCRATCH:-}" ] || rm -rf "$SCRATCH"; }
 trap cleanup EXIT
 

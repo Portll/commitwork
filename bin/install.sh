@@ -48,7 +48,15 @@ umask 022
 die() { code=$1; shift; printf 'install.sh: %s\n' "$*" >&2; exit "$code"; }
 note() { printf 'install.sh: %s\n' "$*" >&2; }
 
-abs() { case $1 in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$(pwd -P)" "$1" ;; esac; }
+case $(uname -s 2>/dev/null) in MINGW*|MSYS*|CYGWIN*) msys=1 ;; *) msys=0 ;; esac
+# Under MSYS a drive path (C:\x, C:/x) is absolute; cygpath gives it pwd -P's /c/x form.
+abs() {
+  case $1 in
+    /*) printf '%s' "$1" ;;
+    [A-Za-z]:[\\/]*) if [ "$msys" = 1 ]; then cygpath -u "$1"; else printf '%s/%s' "$(pwd -P)" "$1"; fi ;;
+    *) printf '%s/%s' "$(pwd -P)" "$1" ;;
+  esac
+}
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 from=$here sha='' prefix='' dest='' scanners=none link=1 release_only=0 keep_only=0
