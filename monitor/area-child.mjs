@@ -10,6 +10,7 @@
 
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
+import { killTree, orphansOf } from '../lib/proc-tree.mjs';
 
 export const TAIL_BYTES = 256 * 1024;
 
@@ -29,7 +30,20 @@ function forwardSignals() {
   }
 }
 
-export function killGroup(pid, signal) {
+/**
+ * Kill pid's process group. -> true when the kill was issued.
+ *
+ * Windows has no process groups, and process.kill(-pid) throws there. A live leader's tree goes with
+ * taskkill /T; once the leader has exited, `orphansSince` (when it was spawned) lets its orphans be
+ * found by the parent pid they keep (lib/proc-tree.mjs orphansOf). Windows has no SIGTERM to give,
+ * so `signal` is a POSIX choice only: child.kill('SIGTERM') was already a forced kill there.
+ */
+export function killGroup(pid, signal, { platform = process.platform, orphansSince = null } = {}) {
+  if (platform === 'win32') {
+    if (orphansSince == null) return killTree(pid).ok;
+    const found = orphansOf(pid, { sinceMs: orphansSince });
+    return found.ok && found.pids.map((p) => killTree(p)).every((k) => k.ok);
+  }
   try { process.kill(-pid, signal); return true; } catch { return false; }
 }
 
@@ -39,6 +53,7 @@ export function killGroup(pid, signal) {
 export function runAreaChild({ command, args, env, logPath, timeoutMs, stdioGraceMs = 10_000, killGraceMs = 30_000 }) {
   forwardSignals();
   return new Promise((res) => {
+    const startedMs = Date.now();
     const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     const sink = createWriteStream(logPath);
     let tail = '';
@@ -75,8 +90,8 @@ export function runAreaChild({ command, args, env, logPath, timeoutMs, stdioGrac
       exitCode = code ?? (signal ? 128 : 1);
       graceTimer = setTimeout(() => {
         stdioHeld = true;
-        killGroup(child.pid, 'SIGKILL');
-        absorb(`\n[fleet] the area process exited ${exitCode}, but a process it started still held its output ${Math.round(stdioGraceMs / 1000)}s later; that process group was killed, so this area's slice is PARTIAL\n`);
+        const killed = killGroup(child.pid, 'SIGKILL', { orphansSince: startedMs });
+        absorb(`\n[fleet] the area process exited ${exitCode}, but a process it started still held its output ${Math.round(stdioGraceMs / 1000)}s later; ${killed ? 'that process group was killed' : 'killing it FAILED and it may still be running'}. This area's slice is PARTIAL\n`);
         child.stdout.destroy();
         child.stderr.destroy();
         finish(exitCode);

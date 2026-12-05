@@ -567,7 +567,21 @@ describe('a kept permit (keepSweepSlot) — what sweep.mjs holds for the life of
       assert.equal(existsSync(join(f.sig, 'refresh-failed')), false, 'no refresh failed while the permit was ours');
       process.kill(k.pid, 'SIGTERM');
       const r = await k.done;
-      assert.equal(r.signal, 'SIGTERM', `the keeper must still die by the signal (exit ${r.code}): ${r.err}`);
+      if (process.platform === 'win32') {
+        // Windows has no SIGTERM to handle: process.kill(pid, 'SIGTERM') terminates the process
+        // outright (exit 1, no signal), so the release handler cannot run and the permit stays on
+        // disk. What must hold instead is that the permit names a dead holder and is taken. The kill
+        // can land inside refresh(), which holds the removal guard; that guard is then a corpse only
+        // after lockfile.mjs's 5 s grace, so a taker may be refused until it expires, never longer.
+        assert.notEqual(r.code, 0, `the keeper must not survive the kill: ${r.err}`);
+        const until = Date.now() + 8_000;
+        let after = contend(f.root);
+        while (!after.ok && Date.now() < until) { await new Promise((res) => setTimeout(res, 100)); after = contend(f.root); }
+        assert.equal(after.ok, true, `a permit whose holder is dead is taken within the guard grace: ${JSON.stringify(after)}`);
+        after.release();
+      } else {
+        assert.equal(r.signal, 'SIGTERM', `the keeper must still die by the signal (exit ${r.code}): ${r.err}`);
+      }
       assertClean(f.root, 'after a signal death the slot is free and nothing is left behind');
     } finally { teardown(f); }
   });

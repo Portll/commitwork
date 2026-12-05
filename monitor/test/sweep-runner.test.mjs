@@ -122,11 +122,14 @@ describe('an area cannot outlive its own exit or its timeout through a descendan
     try {
       const pidFile = join(dir, 'grandchild.pid');
       const script = join(dir, 'leaves-orphan.mjs');
-      // The grandchild inherits stdout and sleeps; the child exits at once.
+      // The grandchild inherits stdout and sleeps; the child exits at once. On Windows it is spawned
+      // detached: libuv puts a non-detached child in a kill-on-close job object, so it would die with
+      // the child and never hold the pipe (measured 2026-11-22). A tool that is not Node escapes that
+      // job, and detached is how a Node grandchild does. On POSIX detached would leave the group.
       writeFileSync(script, `
         import { spawn } from 'node:child_process';
         import { writeFileSync } from 'node:fs';
-        const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], { stdio: ['ignore', 'inherit', 'inherit'] });
+        const g = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], { stdio: ['ignore', 'inherit', 'inherit'], detached: process.platform === 'win32' });
         writeFileSync(${JSON.stringify(pidFile)}, String(g.pid));
         console.log('child done');
         process.exit(0);

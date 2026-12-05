@@ -93,8 +93,33 @@ export function holderDead(o, graceMs = REUSE_GRACE_MS) {
   return o.holderMatches === false && o.ageMs !== null && o.ageMs >= graceMs;
 }
 function defaultKill(pid, sig) { process.kill(pid, sig); }
+// Windows has no ps. The process's creation time comes from CIM as Unix ms, the same "when did it
+// start" ownStartMs() stamps. Windows keeps no zombies, so an empty answer is null.
+// One PowerShell read costs about half a second and an acquirer asks every round, so our own pid
+// answers from ownStartMs() and others are cached: a reused pid inside the window reads as the
+// holder, which HOLDS (the safe direction) and leaves the stamp-age rule to bound it.
+const START_CACHE_MS = 60_000;
+const startCache = new Map();
+function windowsLiveStart(pid) {
+  if (pid === process.pid) return { startMs: ownStartMs(), zombie: false };
+  const hit = startCache.get(pid);
+  if (hit && Date.now() - hit.at < START_CACHE_MS) return hit.value;
+  const value = readWindowsStart(pid);
+  if (value) startCache.set(pid, { at: Date.now(), value });
+  return value;
+}
+function readWindowsStart(pid) {
+  let out;
+  try {
+    out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}"; if ($p -and $p.CreationDate) { ([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds() }`],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000, windowsHide: true });
+  } catch { return null; }
+  const m = /^\s*(\d+)\s*$/.exec(out);
+  return m ? { startMs: Number(m[1]), zombie: false } : null;
+}
 function defaultLiveStart(pid) {
-  if (process.platform === 'win32') return null;
+  if (process.platform === 'win32') return windowsLiveStart(pid);
   const before = Date.now();
   let out;
   try {
@@ -273,7 +298,7 @@ function claim(lockPath, label, releaseOnExit) {
     try { utimesSync(staging, s, s); } catch { /* best effort: the token carries `at` regardless */ }
     renameSync(staging, lockPath);
   } catch (e) {
-    removeLockDir(staging);
+    const stagingRemoved = removeLockDir(staging);
     // WINDOWS CONTENTION ARRIVES AS EPERM, AND ERRNO CANNOT SEPARATE IT FROM A WRITE REFUSAL.
     //
     // Renaming a staging directory onto a POPULATED lock directory returns ENOTEMPTY on POSIX and
@@ -286,7 +311,12 @@ function claim(lockPath, label, releaseOnExit) {
     // contention means the lock directory EXISTS because somebody installed it. A write refusal
     // means it does not exist and we were not permitted to create it. Checked at the moment of
     // failure, which is the only moment the answer is meaningful.
-    const contended = e && (e.code === 'ENOTEMPTY' || e.code === 'EEXIST' || existsSync(lockPath));
+    //
+    // That misses one ordering: the holder releases between our failed rename and the existsSync.
+    // This claim made and removed its staging dir in the same parent, so the parent accepts writes
+    // and a Windows EPERM there was contention, since released.
+    const releasedContention = process.platform === 'win32' && e && e.code === 'EPERM' && stagingRemoved;
+    const contended = e && (e.code === 'ENOTEMPTY' || e.code === 'EEXIST' || existsSync(lockPath) || releasedContention);
     if (!contended) throw e;  // a real filesystem failure — unavailable, not busy
     return null;              // someone else holds it
   }

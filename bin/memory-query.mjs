@@ -46,6 +46,7 @@
 // proving nothing (CLAUDE.md).
 
 import { statSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { isMainModule } from '../lib/is-main.mjs';
 
 import {
@@ -122,12 +123,32 @@ export function localDbPath({ env = process.env } = {}) {
  * permission error is never an empty store (CLAUDE.md), and it is never decided by matching an
  * error string, because a locked store and a missing one raise the same SQLite text.
  */
+/**
+ * Windows answers ENOENT, not ENOTDIR, for a path that runs through a regular file. That path is a
+ * misconfiguration, not an absent store. So before ENOENT is believed, the nearest ancestor that
+ * exists must be a directory. POSIX raises ENOTDIR itself and never gets this far.
+ */
+function throughRegularFile(p) {
+  for (let d = dirname(p); ; ) {
+    try { return !statSync(d).isDirectory(); }
+    catch (e) {
+      if (e.code !== 'ENOENT') throw e;
+      const up = dirname(d);
+      if (up === d) return false;
+      d = up;
+    }
+  }
+}
+
 export function localState({ env = process.env, path = null } = {}) {
   const p = path || localDbPath({ env });
   let st;
   try {
     st = statSync(p);
   } catch (e) {
+    if (e && e.code === 'ENOENT' && throughRegularFile(p)) {
+      throw Object.assign(new Error(`ENOTDIR: not a directory, stat '${p}'`), { errno: -20, code: 'ENOTDIR', syscall: 'stat', path: p });
+    }
     if (e && e.code === 'ENOENT') return { state: LOCAL_ABSENT, path: p, bytes: null, reason: 'no store file — nothing has ever been written here, which is not the same as an empty store' };
     throw e; // a fault, never emptiness
   }
