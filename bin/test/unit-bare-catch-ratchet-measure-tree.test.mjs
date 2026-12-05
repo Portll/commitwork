@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { measureTree } from '../bare-catch-ratchet.mjs';
-import { mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 function setup(files) {
   const dir = mkdtempSync(join(tmpdir(), 'measureTree-'));
@@ -52,13 +56,15 @@ test('skips files that vanish between walk and read', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('throws a descriptive error for permission-denied files', { skip: process.platform === 'win32' && 'chmod cannot make a file unreadable to its owner on NTFS' }, () => {
+test('throws a descriptive error for permission-denied files', (t) => {
   const dir = setup({ 'a.mjs': 'function f() { try { } catch { } }' });
+  let lock = null;
   try {
-    chmodSync(join(dir, 'a.mjs'), 0o000);
+    lock = denyRead(join(dir, 'a.mjs'));
+    if (!lock.ok) return t.skip(lock.why);
     assert.throws(() => measureTree({ root: dir, files: ['a.mjs'] }),
-      /a\.mjs: unreadable \(EACCES\)/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+      new RegExp(`a\\.mjs: unreadable \\(${DENIED}\\)`));
+  } finally { if (lock?.ok) lock.restore(); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('sorts sites by key then by line for equal keys', () => {

@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findInstalls } from '../lib/wordpress.mjs';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 const PLUGIN = '<?php\n/**\n * Plugin Name: My Plug\n * Version: 1.0\n */\n';
 const absent = { state: 'absent', version: null, locale: null };
@@ -112,20 +116,21 @@ test('a skip entry matches a bare directory name at any depth or an exact relati
   });
 });
 
-test('a directory that cannot be listed is reported as unreadable by its relative path', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a directory unlistable on NTFS' }, () => {
+test('a directory that cannot be listed is reported as unreadable by its relative path', (t) => {
   inTmp((root) => {
     const locked = join(root, 'locked');
     mkdirSync(locked, { recursive: true });
     mkdirSync(join(root, 'open'));
-    chmodSync(locked, 0o000);
+    const lock = denyRead(locked);
+    if (!lock.ok) return t.skip(lock.why);
     try {
       assert.deepEqual(findInstalls(root), {
         installs: [],
         skippedPaths: [],
-        unreadable: [{ path: 'locked', why: 'readdir failed: EACCES' }],
+        unreadable: [{ path: 'locked', why: `readdir failed: ${DENIED}` }],
       });
     } finally {
-      chmodSync(locked, 0o755);
+      lock.restore();
     }
   });
 });

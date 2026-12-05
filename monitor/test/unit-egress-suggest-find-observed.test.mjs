@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findObserved } from '../egress-suggest.mjs';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, symlinkSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 const NAME = 'egress-observed.json';
 const put = (p) => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, '{}'); };
@@ -38,19 +42,21 @@ test('a root that is a regular file is reported as an ENOTDIR failure at path do
   }
 });
 
-test('an unreadable subdirectory is reported by its relative path and the walk continues', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('an unreadable subdirectory is reported by its relative path and the walk continues', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'findObserved-'));
   const locked = join(dir, 'outer', 'locked');
+  let lock = null;
   try {
     mkdirSync(locked, { recursive: true });
     put(join(dir, 'open', NAME));
-    chmodSync(locked, 0o000);
+    lock = denyRead(locked);
+    if (!lock.ok) return t.skip(lock.why);
     assert.deepEqual(findObserved(dir), {
       files: [join(dir, 'open', NAME)],
-      failures: [{ path: join('outer', 'locked'), why: 'EACCES' }],
+      failures: [{ path: join('outer', 'locked'), why: DENIED }],
     });
   } finally {
-    chmodSync(locked, 0o700);
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

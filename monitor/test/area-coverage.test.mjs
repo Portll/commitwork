@@ -1,7 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import { tmpdir } from 'node:os';
 import {
   readJsonState, reposOf, assess, newestPerRepo, declaredFor, coverageFor,
@@ -30,13 +31,14 @@ describe('readJsonState — absent, unreadable and unparseable are three differe
     assert.equal(st.ok, false);
     assert.equal(st.reason, 'unparseable');
   });
-  test('a permission error is unreadable, not absent — a blind reader must not certify a clean area', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+  test('a permission error is unreadable, not absent — a blind reader must not certify a clean area', (t) => {
     const { dir } = fixture();
     const p = join(dir, 'locked.json');
     writeFileSync(p, '{}');
-    chmodSync(p, 0o000);
-    const st = readJsonState(p);
-    chmodSync(p, 0o600);
+    const lock = denyRead(p);
+    if (!lock.ok) return t.skip(lock.why);
+    let st;
+    try { st = readJsonState(p); } finally { lock.restore(); }
     if (process.getuid && process.getuid() === 0) return; // root reads anything; the assertion would be vacuous
     assert.equal(st.ok, false);
     assert.equal(st.reason, 'unreadable', 'reporting this as absent is how a check certifies what it never read');

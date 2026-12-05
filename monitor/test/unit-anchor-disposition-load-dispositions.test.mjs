@@ -5,6 +5,10 @@ import { loadDispositions } from '../anchor-disposition.mjs';
 import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 const EMPTY_NOTE = 'Human rulings on drifted audit anchors \u2014 whether the finding was FIXED or merely moved. '
   + 'Append-only; each ruling carries the evidence digest it was made against and goes stale '
@@ -35,16 +39,20 @@ test('returns parsed doc when file contains valid rulings array', () => {
   }
 });
 
-test('throws when file is unreadable due to permissions', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('throws when file is unreadable due to permissions', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'loadDispositions-'));
+  let lock = null;
   try {
     const p = join(dir, 'noperm.json');
-    writeFileSync(p, '{}', { mode: 0o000 });
+    writeFileSync(p, '{}');
+    lock = denyRead(p);
+    if (!lock.ok) return t.skip(lock.why);
     assert.throws(() => loadDispositions(p), {
       name: 'Error',
-      message: `dispositions unreadable at ${p}: EACCES`
+      message: `dispositions unreadable at ${p}: ${DENIED}`
     });
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -1,8 +1,9 @@
 // determines sweep liveness and age from a marker file (monitor/liveness.mjs readInflight).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, chmodSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import { tmpdir } from 'node:os';
 import { readInflight, INFLIGHT_FILE, INFLIGHT_MAX_MS_DEFAULT } from '../liveness.mjs';
 
@@ -16,17 +17,20 @@ test('returns verdict none when the inflight file does not exist', () => {
   }
 });
 
-test('returns verdict unreadable with error code when the inflight file cannot be read', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('returns verdict unreadable with error code when the inflight file cannot be read', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'readInflight-'));
+  let lock = null;
   try {
     const path = join(dir, INFLIGHT_FILE);
     writeFileSync(path, '{"startedAt":"2024-01-01T00:00:00Z"}');
-    chmodSync(path, 0o000);
+    lock = denyRead(path);
+    if (!lock.ok) return t.skip(lock.why);
     let expectedCode = 'error';
     try { readFileSync(path, 'utf8'); } catch (e) { expectedCode = e.code || 'error'; }
     const result = readInflight(dir);
     assert.deepEqual(result, { verdict: 'unreadable', detail: expectedCode });
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readJsonState } from '../area-coverage.mjs';
-import { mkdtempSync, writeFileSync, rmSync, chmodSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 function withDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'readJsonState-'));
@@ -64,15 +68,16 @@ test('a path below a regular file returns unreadable with detail ENOTDIR', { ski
   });
 });
 
-test('a file without read permission returns unreadable with detail EACCES', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('a file without read permission returns unreadable with detail EACCES', (t) => {
   withDir((dir) => {
     const p = join(dir, 'locked.json');
     writeFileSync(p, '{}');
-    chmodSync(p, 0o000);
+    const lock = denyRead(p);
+    if (!lock.ok) return t.skip(lock.why);
     try {
-      assert.deepEqual(readJsonState(p), { ok: false, reason: 'unreadable', detail: 'EACCES' });
+      assert.deepEqual(readJsonState(p), { ok: false, reason: 'unreadable', detail: DENIED });
     } finally {
-      chmodSync(p, 0o644);
+      lock.restore();
     }
   });
 });

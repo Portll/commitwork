@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listFiles } from '../transcript-secrets.mjs';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, symlinkSync, chmodSync, utimesSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, symlinkSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 const withDir = (fn) => {
   const dir = mkdtempSync(join(tmpdir(), 'listFiles-'));
@@ -35,32 +39,34 @@ test('A missing root is reported as an ENOENT failure for the root itself', () =
   });
 });
 
-test('An unreadable root is reported as an EACCES failure named with a dot', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('An unreadable root is reported as an EACCES failure named with a dot', (t) => {
   withDir((dir) => {
-    chmodSync(dir, 0o000);
+    const lock = denyRead(dir);
+    if (!lock.ok) return t.skip(lock.why);
     try {
       const result = listFiles(dir, 0);
-      assert.deepEqual(result, { files: [], failures: [{ file: '.', failure: 'EACCES: cannot list' }] });
+      assert.deepEqual(result, { files: [], failures: [{ file: '.', failure: `${DENIED}: cannot list` }] });
     } finally {
-      chmodSync(dir, 0o755);
+      lock.restore();
     }
   });
 });
 
-test('An unreadable nested directory is reported by its relative path while other files are listed', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('An unreadable nested directory is reported by its relative path while other files are listed', (t) => {
   withDir((dir) => {
     const locked = join(dir, 'outer', 'locked');
     mkdirSync(locked, { recursive: true });
     put(join(dir, 'a.txt'), 'x');
-    chmodSync(locked, 0o000);
+    const lock = denyRead(locked);
+    if (!lock.ok) return t.skip(lock.why);
     try {
       const result = listFiles(dir, 0);
       assert.deepEqual(result, {
         files: [{ abs: join(dir, 'a.txt'), rel: 'a.txt', size: 1 }],
-        failures: [{ file: 'outer/locked', failure: 'EACCES: cannot list' }],
+        failures: [{ file: 'outer/locked', failure: `${DENIED}: cannot list` }],
       });
     } finally {
-      chmodSync(locked, 0o755);
+      lock.restore();
     }
   });
 });

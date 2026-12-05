@@ -9,6 +9,7 @@ import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, chmodS
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead, ignoresPermissions } from '../../lib/fs-unreadable.mjs';
 import { FRONTENDS, COVERED_EXTS, TMP_LOG, resolveLauncher, readQueryDb, countSources, failureLine, runLane, runJoern, EXIT_NO_LAUNCHER } from '../joern-lane.mjs';
 
 const T = mkdtempSync(join(tmpdir(), 'cw-joern-lane-'));
@@ -233,14 +234,15 @@ describe('an absent or unreadable launcher is not a result', () => {
     assert.equal(runLane(srcTree({ 'a.c': '' }), dir('rd'), RX, { PATH: '/usr/bin:/bin', CW_JOERN_SCAN: join(T, 'does-not-exist') }), 127);
   });
 
-  test('a launcher the process may not read is the same void, not an EACCES out of the lane', { skip: process.platform === 'win32' ? 'chmod cannot make a file unreadable to its owner on NTFS' : process.getuid && process.getuid() === 0 ? 'root reads everything' : false }, () => {
+  test('a launcher the process may not read is the same void, not an EACCES out of the lane', { skip: ignoresPermissions() && 'root reads everything' }, (t) => {
     const p = join(dir('noperm'), 'joern-scan');
     writeFileSync(p, '#!/bin/sh\nexit 0\n');
-    chmodSync(p, 0o000);
+    const lock = denyRead(p);
+    if (!lock.ok) return t.skip(lock.why);
     try {
       assert.equal(resolveLauncher({ CW_JOERN_SCAN: p }), null);
       assert.equal(runLane(srcTree({ 'a.c': '' }), dir('rd'), RX, { PATH: '/usr/bin:/bin', CW_JOERN_SCAN: p }), 127);
-    } finally { chmodSync(p, 0o644); }
+    } finally { lock.restore(); }
   });
 });
 

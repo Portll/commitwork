@@ -2,9 +2,10 @@
 // Everything runs on a throwaway mkdtemp tree, never a checked-in fixture directory.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead, REFUSED_ERRNO } from '../../lib/fs-unreadable.mjs';
 
 import {
   stripNonCode, scanSource, scopeNameAt, collectFiles, measureTree, keyFor,
@@ -234,11 +235,12 @@ test('a baseline of the wrong SHAPE is unreadable, not an empty baseline', () =>
   }
 });
 
-test('an unreadable directory is a failure, not an empty tree', { skip: (process.getuid && process.getuid() === 0) || (process.platform === 'win32' && 'POSIX chmod cannot make a directory unreadable to its owner on NTFS') }, () => {
+test('an unreadable directory is a failure, not an empty tree', { skip: (process.getuid && process.getuid() === 0) }, (t) => {
   const root = tree({ 'a.mjs': '', 'locked/x.mjs': '' });
-  chmodSync(join(root, 'locked'), 0o000);
-  try { assert.throws(() => collectFiles(root), (e) => e.code === 'EACCES'); }
-  finally { chmodSync(join(root, 'locked'), 0o755); }
+  const lock = denyRead(join(root, 'locked'));
+  if (!lock.ok) return t.skip(lock.why);
+  try { assert.throws(() => collectFiles(root), (e) => REFUSED_ERRNO.test(e.code)); }
+  finally { lock.restore(); }
 });
 
 test('ONLY ENOENT is absence, and absence is its own exit code — never a pass', () => {

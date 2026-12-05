@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readPreflight } from '../preflight-join.mjs';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 test('returns parsed object when preflight.json exists', () => {
   const dir = mkdtempSync(join(tmpdir(), 'readPreflight-'));
@@ -27,14 +31,17 @@ test('returns null when preflight.json is missing', () => {
   }
 });
 
-test('returns unreadable object with EACCES code when file is not readable', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('returns unreadable object with EACCES code when file is not readable', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'readPreflight-'));
+  let lock = null;
   try {
     writeFileSync(join(dir, 'preflight.json'), 'x');
-    chmodSync(join(dir, 'preflight.json'), 0o000);
+    lock = denyRead(join(dir, 'preflight.json'));
+    if (!lock.ok) return t.skip(lock.why);
     const r = readPreflight(dir);
-    assert.deepEqual(r, { unreadable: "preflight.json unreadable (EACCES)", repos: [] });
+    assert.deepEqual(r, { unreadable: `preflight.json unreadable (${DENIED})`, repos: [] });
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

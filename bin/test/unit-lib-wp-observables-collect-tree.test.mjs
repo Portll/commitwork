@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { collectTree } from '../lib/wp-observables.mjs';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 
 test('collectTree returns empty observables and all types unmeasured for an empty tree', () => {
   const dir = mkdtempSync(join(tmpdir(), 'collectTree-'));
@@ -80,19 +81,21 @@ test('collectTree respects maxDepth and does not find installs deeper than the l
   }
 });
 
-test('collectTree reports unreadable wp-config.php in partial without throwing', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
+test('collectTree reports unreadable wp-config.php in partial without throwing', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'collectTree-'));
+  let lock = null;
   try {
     const site = join(dir, 'site');
     const content = join(site, 'wp-content');
     mkdirSync(content, { recursive: true });
     writeFileSync(join(site, 'wp-config.php'), "define('WP_DEBUG', false);");
     writeFileSync(join(site, 'index.php'), '<?php');
-    chmodSync(join(site, 'wp-config.php'), 0o000);
+    lock = denyRead(join(site, 'wp-config.php'));
+    if (!lock.ok) return t.skip(lock.why);
     const result = collectTree(dir);
     assert.ok(result.partial.some(p => p.includes('wp-config.php') && p.includes('unreadable')));
-    chmodSync(join(site, 'wp-config.php'), 0o644);
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

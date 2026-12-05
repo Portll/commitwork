@@ -2,8 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readChain } from '../upstream-fetch.mjs';
-import { mkdtempSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 import { tmpdir } from 'node:os';
 
 test('returns present false and null error when file does not exist', () => {
@@ -17,18 +21,21 @@ test('returns present false and null error when file does not exist', () => {
   }
 });
 
-test('returns present false and error message when file is unreadable', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
+test('returns present false and error message when file is unreadable', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'readChain-'));
+  let lock = null;
   try {
     const p = join(dir, 'secret.jsonl');
     writeFileSync(p, 'x');
-    chmodSync(p, 0o000);
+    lock = denyRead(p);
+    if (!lock.ok) return t.skip(lock.why);
     const r = readChain(p);
     assert.equal(r.present, false);
-    assert.equal(r.error, 'EACCES reading ' + p);
+    assert.equal(r.error, `${DENIED} reading ` + p);
     assert.equal(r.tailTorn, false);
     assert.deepEqual(r.events, []);
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

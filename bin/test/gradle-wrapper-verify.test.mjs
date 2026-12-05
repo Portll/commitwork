@@ -7,8 +7,9 @@
 // refuse.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import { tmpdir } from 'node:os';
 import { verifyWrapper, fleetAgreement, assertValidDocument } from '../gradle-wrapper-verify.mjs';
 
@@ -30,14 +31,15 @@ test('a repo with no wrapper is n/a AND still carries findings:[] — a consumer
   assert.deepEqual(r.findings, [], 'an absent array and an empty one are the same claim; only one throws');
 });
 
-test('an UNREADABLE properties file infers nothing from it', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable to its owner on NTFS' }, () => {
+test('an UNREADABLE properties file infers nothing from it', (t) => {
   // The first cut emitted four findings here — "url absent" and "checksum undeclared" among them,
   // both assertions about a file nobody read. an unsupported finding, in the lane built to
   // refuse exactly that.
   const d = repo({ props: 'x' });
-  chmodSync(join(d, 'gradle/wrapper/gradle-wrapper.properties'), 0o000);
-  const r = verifyWrapper(d);
-  chmodSync(join(d, 'gradle/wrapper/gradle-wrapper.properties'), 0o644);
+  const lock = denyRead(join(d, 'gradle/wrapper/gradle-wrapper.properties'));
+  if (!lock.ok) return t.skip(lock.why);
+  let r;
+  try { r = verifyWrapper(d); } finally { lock.restore(); }
   assert.ok(rules(r).includes('wrapper-properties-unreadable'));
   assert.ok(!rules(r).includes('distribution-url-absent'), 'nothing may be derived from an unread file');
   assert.ok(!rules(r).includes('distribution-checksum-undeclared'), 'nor this');

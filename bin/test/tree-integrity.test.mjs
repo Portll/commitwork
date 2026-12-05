@@ -3,8 +3,9 @@
 import { test, describe, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync, chmodSync, realpathSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync, realpathSync, unlinkSync } from 'node:fs';
 import { join, dirname, resolve, basename } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -257,15 +258,15 @@ describe('git drift on a deployed web root', () => {
 
   test('an unreadable tracked file is a partial read, never a clean one', (t) => {
     if (process.getuid && process.getuid() === 0) return t.skip('root reads a mode-000 file, so the condition cannot be built');
-    if (process.platform === 'win32') return t.skip('chmod cannot make a file unreadable to its owner on NTFS');
     const root = repo({ 'a.php': '<?php\n', 'b.php': '<?php\n' });
-    chmodSync(join(root, 'b.php'), 0o000);
+    const lock = denyRead(join(root, 'b.php'));
+    if (!lock.ok) return t.skip(lock.why);
     try {
       const r = webroot(() => scanTree(root));
       assert.equal(r.summary.partial, true);
       assert.ok(r.summary.unreadableFiles.some((u) => u.path === 'b.php'));
       assert.equal(parseRuleCounts(write(r)).sev, 'noscan');
-    } finally { chmodSync(join(root, 'b.php'), 0o644); }
+    } finally { lock.restore(); }
   });
 });
 

@@ -5,7 +5,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 
 import { spinePreconditions, registeredStore, commandPaths, resolveTarget, MCP_NAME } from '../lib/spine-preconditions.mjs';
+import { denyRead, ignoresPermissions } from '../../lib/fs-unreadable.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TMP = mkdtempSync(join(tmpdir(), 'cw-precond-'));
@@ -129,15 +130,16 @@ test('an UNREADABLE settings file is unreadable on both hook checks, never absen
   assert.equal(spinePreconditions().usable, false);
 });
 
-test('a permission-denied claude.json is unreadable, not absent', { skip: process.platform === 'win32' ? 'chmod cannot deny access on NTFS' : process.getuid && process.getuid() === 0 ? 'root reads everything' : false }, () => {
+test('a permission-denied claude.json is unreadable, not absent', { skip: ignoresPermissions() && 'root reads everything' }, (t) => {
   const h = home('perm');
   writeFileSync(process.env.CW_CLAUDE_JSON, JSON.stringify(goodRegistration(h)));
-  chmodSync(process.env.CW_CLAUDE_JSON, 0o000);
+  const lock = denyRead(process.env.CW_CLAUDE_JSON);
+  if (!lock.ok) return t.skip(lock.why);
   try {
     const c = byId(spinePreconditions())['mcp-registration'];
     assert.equal(c.state, 'unreadable');
     assert.doesNotMatch(c.why, /does not exist/);
-  } finally { chmodSync(process.env.CW_CLAUDE_JSON, 0o600); }
+  } finally { lock.restore(); }
 });
 
 test('a plist that exists and launches something else is MISREGISTERED; off macOS the check is not-applicable and does not veto usable', () => {

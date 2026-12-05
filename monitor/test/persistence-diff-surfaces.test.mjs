@@ -12,6 +12,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync 
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import {
   surfaceFor, surfaceKinds, collectPersistence, diffPersistence, baselineCovers, countByKind,
   runLens, acceptBaseline, NEW_KINDS,
@@ -39,7 +40,7 @@ const unknownFor = (r, id) => r.unknowns.find((u) => u.id === id);
 // A test running as root reads files this suite makes unreadable on purpose.
 const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 // chmod 000 does not stop the owner reading on NTFS, so these arms cannot be staged there.
-const noUnreadable = (asRoot && 'running as root') || (process.platform === 'win32' && 'chmod cannot make a path unreadable to its owner on NTFS');
+const noUnreadable = asRoot && 'running as root';
 
 describe('the declared surface', () => {
   test('darwin declares every new surface; linux carries the obvious equivalents', () => {
@@ -132,12 +133,14 @@ describe('directories are items too', () => {
   });
 
   test('an unreadable manifest is unknown(not-permitted) — and its pinned item is UNVERIFIED, never REMOVED',
-    { skip: noUnreadable }, () => {
+    { skip: noUnreadable }, (t) => {
       const dir = scratch();
       const { surface, ext } = surfaceOn(dir);
       const pinned = collectPersistence({ surface }).items;
-      chmodSync(join(ext, 'pub.good-1.0.0', 'package.json'), 0o000);
-      const r = collectPersistence({ surface });
+      const lock = denyRead(join(ext, 'pub.good-1.0.0', 'package.json'));
+      if (!lock.ok) return t.skip(lock.why);
+      let r;
+      try { r = collectPersistence({ surface }); } finally { lock.restore(); }
       assert.equal(unknownFor(r, join(ext, 'pub.good-1.0.0'))?.unknownReason, 'not-permitted');
 
       const d = diffPersistence(r, { at: 't0', surfaces: r.surfaces, items: pinned });
@@ -148,18 +151,19 @@ describe('directories are items too', () => {
     });
 
   test('an unreadable ROOT leaves everything pinned under it unverified, never a wave of REMOVEDs',
-    { skip: noUnreadable }, () => {
+    { skip: noUnreadable }, (t) => {
       const dir = scratch();
       const { surface, agents } = surfaceOn(dir);
       const pinned = collectPersistence({ surface }).items;
-      chmodSync(agents, 0o000);
-      const r = collectPersistence({ surface });
+      const lock = denyRead(agents);
+      if (!lock.ok) return t.skip(lock.why);
+      let r;
+      try { r = collectPersistence({ surface }); } finally { lock.restore(); }
       assert.equal(unknownFor(r, agents)?.unknownReason, 'not-permitted');
       const d = diffPersistence(r, { at: 't0', surfaces: r.surfaces, items: pinned });
       assert.deepEqual(d.removed, []);
       assert.deepEqual(d.unverified.map((i) => i.id), [join(agents, 'com.example.keeper.plist')]);
       assert.equal(d.state, 'partial');
-      chmodSync(agents, 0o755);
     });
 
   test('a kext falls back from Contents/Info.plist to a root Info.plist; a file beside the dirs is hashed as itself', () => {
@@ -189,7 +193,7 @@ describe('directories are items too', () => {
 });
 
 describe('single files', () => {
-  test('an absent file is absent; an unreadable one is unknown, never absent', { skip: noUnreadable }, () => {
+  test('an absent file is absent; an unreadable one is unknown, never absent', { skip: noUnreadable }, (t) => {
     const dir = scratch();
     const { surface } = surfaceOn(dir);
     const r = collectPersistence({ surface });
@@ -197,10 +201,11 @@ describe('single files', () => {
     assert.ok(!itemFor(r, join(dir, 'absent-ssh-config')), 'ENOENT is legitimate absence');
     assert.ok(!unknownFor(r, join(dir, 'absent-ssh-config')), 'and is NOT an unknown');
 
-    chmodSync(join(dir, 'hosts'), 0o000);
-    const locked = collectPersistence({ surface });
+    const lock = denyRead(join(dir, 'hosts'));
+    if (!lock.ok) return t.skip(lock.why);
+    let locked;
+    try { locked = collectPersistence({ surface }); } finally { lock.restore(); }
     assert.equal(unknownFor(locked, join(dir, 'hosts'))?.unknownReason, 'not-permitted');
-    chmodSync(join(dir, 'hosts'), 0o644);
   });
 });
 

@@ -6,8 +6,9 @@
 // silently stopped matching reports a clean tree exactly as a clean tree does.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, chmodSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { denyRead, REFUSED_ERRNO } from '../../lib/fs-unreadable.mjs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -196,13 +197,15 @@ describe('the report contract', () => {
   });
   test('an unreadable instruction file is a stated skip, not a silent absence', (t) => {
     if (process.getuid && process.getuid() === 0) return t.skip('root reads everything');
-    if (process.platform === 'win32') return t.skip('POSIX chmod cannot make a file unreadable to its owner on NTFS');
     const root = tree({ 'CLAUDE.md': 'fine\n', 'docs/locked.md': 'x\n' });
-    chmodSync(join(root, 'docs/locked.md'), 0o000);
-    const r = run(root);
-    chmodSync(join(root, 'docs/locked.md'), 0o644);
+    const lock = denyRead(join(root, 'docs/locked.md'));
+    if (!lock.ok) return t.skip(lock.why);
+    let r;
+    try { r = run(root); } finally { lock.restore(); }
     assert.equal(r.code, 0);
-    assert.deepEqual(r.json.summary.filesSkipped, [{ path: 'docs/locked.md', reason: 'EACCES' }]);
+    assert.equal(r.json.summary.filesSkipped.length, 1);
+    assert.equal(r.json.summary.filesSkipped[0].path, 'docs/locked.md');
+    assert.match(r.json.summary.filesSkipped[0].reason, REFUSED_ERRNO);
   });
   test('the raw output never carries scanned text — only counts, code points, paths and rule ids', () => {
     const secretish = ['ghp_', 'C4n4ryOnlyInTheFixtureNeverInTheReport99'].join('');

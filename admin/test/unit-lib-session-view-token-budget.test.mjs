@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tokenBudget, TOKEN_CACHE_MAX } from '../lib/session-view.mjs';
-import { mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 const validTranscript = JSON.stringify({ type: 'user', message: { role: 'user', content: 'hello' } }) + '\n' +
   JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: 'hi' } }) + '\n';
@@ -25,16 +29,18 @@ test('returns absent when transcript file does not exist', () => {
   }
 });
 
-test('returns unreadable when stat throws non-ENOENT error', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
+test('returns unreadable when stat throws non-ENOENT error', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'tokenBudget-'));
+  let lock = null;
   try {
     const file = join(dir, 'session.jsonl');
     writeFileSync(file, validTranscript);
-    chmodSync(dir, 0o000);
+    lock = denyRead(dir);
+    if (!lock.ok) return t.skip(lock.why);
     const result = tokenBudget(file);
-    assert.deepEqual(result, { state: "unreadable", why: "EACCES" });
+    assert.deepEqual(result, { state: "unreadable", why: DENIED });
   } finally {
-    try { chmodSync(dir, 0o700); } catch {}
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

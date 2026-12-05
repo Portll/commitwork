@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { statusFiles } from '../lane-timing.mjs';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { denyList } from '../../lib/fs-unreadable.mjs';
 
 function withRoot(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'statusFiles-'));
@@ -137,15 +138,16 @@ test('compares paths with exactly -1 below, 1 above and 0 when equal', () => {
   });
 });
 
-test('keeps the shallow entry and drops repos when a batch cannot be listed', { skip: process.platform === 'win32' ? 'file modes cannot make a directory unlistable to its owner on NTFS' : process.getuid() === 0 }, () => {
+test('keeps the shallow entry and drops repos when a batch cannot be listed', { skip: process.platform !== 'win32' && process.getuid() === 0 }, (t) => {
   withRoot((dir) => {
     const shallow = touch(dir, 'batch1', 'checks-status.json');
     touch(dir, 'batch1', 'repo1', 'checks-status.json');
-    chmodSync(join(dir, 'batch1'), 0o300);
+    const lock = denyList(join(dir, 'batch1'));
+    if (!lock.ok) return t.skip(lock.why);
     try {
       assert.deepEqual(statusFiles(dir), [{ file: shallow, batch: 'batch1', repo: null }]);
     } finally {
-      chmodSync(join(dir, 'batch1'), 0o700);
+      lock.restore();
     }
   });
 });

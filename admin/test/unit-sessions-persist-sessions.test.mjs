@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { persistSessions } from '../sessions.mjs';
-import { mkdtempSync, rmSync, readFileSync, statSync, chmodSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, statSync, mkdirSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyWrite } from '../../lib/fs-unreadable.mjs';
 
 test('returns false when not forced and within flush interval', () => {
   const dir = mkdtempSync(join(tmpdir(), 'persistSessions-'));
@@ -74,12 +75,13 @@ test('returns true when not forced at exact flush interval boundary', () => {
   }
 });
 
-test('returns false and calls onNote when write fails', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
+test('returns false and calls onNote when write fails', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'persistSessions-'));
   const originalSessionStore = process.env.CW_SESSION_STORE;
   const readonlyDir = join(dir, 'readonly');
   mkdirSync(readonlyDir);
-  chmodSync(readonlyDir, 0o400);
+  const lock = denyWrite(readonlyDir, { mode: 0o400 });
+  if (!lock.ok) { rmSync(dir, { recursive: true, force: true }); return t.skip(lock.why); }
   process.env.CW_SESSION_STORE = join(readonlyDir, 'sessions.json');
   try {
     const sessions = new Map([['s4', { provider: 'github', user: 'u', createdAt: 1, lastSeenAt: 2 }]]);
@@ -89,7 +91,7 @@ test('returns false and calls onNote when write fails', { skip: process.platform
     assert.ok(note.includes('could not persist sessions'));
     assert.ok(note.includes('sessions will not survive the next restart'));
   } finally {
-    try { chmodSync(readonlyDir, 0o700); } catch {}
+    lock.restore();
     if (originalSessionStore === undefined) delete process.env.CW_SESSION_STORE;
     else process.env.CW_SESSION_STORE = originalSessionStore;
     rmSync(dir, { recursive: true, force: true });

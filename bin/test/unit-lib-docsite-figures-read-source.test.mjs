@@ -2,8 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readSource } from '../lib/docsite-figures.mjs';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 import { tmpdir } from 'node:os';
 
 test('readSource returns parsed JSON when file exists and contains valid JSON', () => {
@@ -29,15 +33,18 @@ test('readSource returns absent true when file does not exist', () => {
   }
 });
 
-test('readSource returns error with code when read fails with non-ENOENT error', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
+test('readSource returns error with code when read fails with non-ENOENT error', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'readSource-'));
+  let lock = null;
   try {
     const rel = 'noperm.json';
     writeFileSync(join(dir, rel), '{}', 'utf8');
-    chmodSync(join(dir, rel), 0o000);
+    lock = denyRead(join(dir, rel));
+    if (!lock.ok) return t.skip(lock.why);
     const result = readSource(dir, rel);
-    assert.deepEqual(result, { ok: false, absent: false, error: "noperm.json could not be read (EACCES)" });
+    assert.deepEqual(result, { ok: false, absent: false, error: `noperm.json could not be read (${DENIED})` });
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

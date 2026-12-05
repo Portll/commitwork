@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkLinkage } from '../eval-delta.mjs';
-import { mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 
 test('returns linkage-unknown when backlog file is absent', () => {
   const dir = mkdtempSync(join(tmpdir(), 'checkLinkage-'));
@@ -27,12 +28,14 @@ test('returns linkage-unknown when backlog file is absent', () => {
   }
 });
 
-test('returns linkage-unknown when backlog file is unreadable', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
+test('returns linkage-unknown when backlog file is unreadable', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'checkLinkage-'));
+  let lock = null;
   try {
     const backlogPath = join(dir, 'backlog.md');
     writeFileSync(backlogPath, 'content');
-    chmodSync(backlogPath, 0o000);
+    lock = denyRead(backlogPath);
+    if (!lock.ok) return t.skip(lock.why);
     const result = checkLinkage(
       [{ ref: 'R1', nonActionable: false }],
       backlogPath
@@ -44,6 +47,7 @@ test('returns linkage-unknown when backlog file is unreadable', { skip: process.
     assert.deepEqual(result.missingRefs, []);
     assert.deepEqual(result.accepted, []);
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

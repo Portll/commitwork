@@ -11,11 +11,12 @@
 
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, statSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { projectsTree, addProject, setSemgrepPro, designatedRoots, routes } from '../routes/projects-view.mjs';
 import { EXAMPLE_REGISTRY_PATH } from '../../monitor/registry.mjs';
+import { denyRead, ignoresPermissions } from '../../lib/fs-unreadable.mjs';
 
 let ROOT;       // the fixture "Repositories" folder
 let REGFILE;    // the fixture registry the env override points at
@@ -102,15 +103,15 @@ test('an absent designated folder is a displayed state, never an empty tree', ()
 });
 
 test('an unreadable designated folder reads as UNREADABLE, not as empty', (tc) => {
-  if (process.platform === 'win32') return tc.skip('chmod cannot deny access on NTFS');
-  if (process.getuid && process.getuid() === 0) return tc.skip('root ignores modes');
+  if (ignoresPermissions()) return tc.skip('root ignores modes');
   const reg = baseReg();
   const locked = join(ROOT, 'locked-root');
   mkdirSync(locked);
-  chmodSync(locked, 0o000);
+  const lock = denyRead(locked);
+  if (!lock.ok) return tc.skip(lock.why);
   let t;
   try { t = projectsTree({ reg: { ...reg, roots: [{ path: locked, maxDepth: 2 }] }, selfRoot: '/nonexistent-self' }); }
-  finally { chmodSync(locked, 0o755); }   // restore BEFORE afterEach's rmSync, or cleanup fails
+  finally { lock.restore(); }   // restore BEFORE afterEach's rmSync, or cleanup fails
   assert.equal(t.roots[0].state, 'unreadable');
   assert.match(t.roots[0].reason, /UNKNOWN, not empty/);
 });

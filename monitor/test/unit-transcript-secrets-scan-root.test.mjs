@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanRoot } from '../transcript-secrets.mjs';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 import { createHash } from 'node:crypto';
 
 const tok = (seed, n) => createHash('sha512').update(seed).digest('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, n);
@@ -54,15 +58,18 @@ test('files at or below the byte cap are scanned and a file one byte over is uns
   }
 });
 
-test('an unreadable file is recorded as a read failure rather than as vanished', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('an unreadable file is recorded as a read failure rather than as vanished', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'scanRoot-'));
+  let lock = null;
   try {
     const file = join(dir, 'locked.txt');
     writeFileSync(file, 'plain words');
-    chmodSync(file, 0o000);
+    lock = denyRead(file);
+    if (!lock.ok) return t.skip(lock.why);
     const result = scanRoot(dir, { sinceAt: 0, env: {} });
-    assert.deepEqual(result, { root: dir, present: true, files: 1, scanned: 0, unscanned: [], failures: [{ file: 'locked.txt', failure: 'EACCES: cannot read' }], findings: [], counted: zeroCounted, scannedFiles: [] });
+    assert.deepEqual(result, { root: dir, present: true, files: 1, scanned: 0, unscanned: [], failures: [{ file: 'locked.txt', failure: `${DENIED}: cannot read` }], findings: [], counted: zeroCounted, scannedFiles: [] });
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

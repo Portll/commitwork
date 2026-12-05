@@ -4,9 +4,10 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, statSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import { parseRef, loadTable, saveTable, setRef, resolveRef, resolveInto, status, reportMissing, defaultRefFor } from '../../lib/secrets.mjs';
 
 const scratch = () => join(mkdtempSync(join(tmpdir(), 'cw-secrets-')), 'secrets.json');
@@ -66,12 +67,13 @@ describe('the ref table', () => {
 });
 
 describe('resolution', () => {
-  test('an UNREADABLE table throws instead of silently resolving nothing', { skip: process.platform === 'win32' && 'chmod cannot make a file unreadable to its owner on NTFS' }, () => {
+  test('an UNREADABLE table throws instead of silently resolving nothing', (t) => {
     const f = scratch();
     saveTable({ version: 1, secrets: { A: 'keychain:commitwork/A' } }, f);
-    chmodSync(f, 0o000);
+    const lock = denyRead(f);
+    if (!lock.ok) return t.skip(lock.why);
     try { assert.throws(() => loadTable(f), /unreadable/); }
-    finally { chmodSync(f, 0o600); }
+    finally { lock.restore(); }
   });
 
   test('an env var already set WINS and is reported as such', () => {

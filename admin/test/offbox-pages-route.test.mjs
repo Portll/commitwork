@@ -9,9 +9,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import { fileURLToPath } from 'node:url';
 import { routes } from '../routes/offbox.mjs';
 
@@ -107,18 +108,18 @@ test('unreadable store is NOT an empty one: 503 naming the store', async () => {
 });
 
 test('permission-denied store fails closed too', async (t) => {
-  if (process.platform === 'win32') return t.skip('POSIX chmod cannot make a file unreadable to its owner on NTFS');
   if (typeof process.getuid === 'function' && process.getuid() === 0) return t.skip('running as root: chmod 000 is still readable');
   const f = join(TMP, 'locked.jsonl');
   writeFileSync(f, `${rec({})}\n`);
-  chmodSync(f, 0o000);
+  const lock = denyRead(f);
+  if (!lock.ok) return t.skip(lock.why);
   process.env.CW_OFFBOX_PAGE_STORE = f;
   try {
     const r = await call();
     assert.equal(r.code, 503);
     assert.equal(r.payload.ok, false);
     assert.equal(r.payload.pages, undefined);
-  } finally { chmodSync(f, 0o600); }
+  } finally { lock.restore(); }
 });
 
 test('the store path is read at call time, not at module load', async () => {

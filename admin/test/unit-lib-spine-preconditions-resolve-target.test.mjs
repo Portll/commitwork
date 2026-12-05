@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveTarget } from '../lib/spine-preconditions.mjs';
-import { mkdtempSync, rmSync, writeFileSync, symlinkSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, symlinkSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 test('returns ok for a regular file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'resolveTarget-'));
@@ -79,18 +83,20 @@ test('returns dangling for a symlink whose target is missing', () => {
   }
 });
 
-test('returns unreadable for a path that cannot be stat-ed due to permissions', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
+test('returns unreadable for a path that cannot be stat-ed due to permissions', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'resolveTarget-'));
+  let lock = null;
   try {
     const sub = join(dir, 'sub');
     mkdirSync(sub);
     const p = join(sub, 'file.txt');
     writeFileSync(p, 'x');
-    chmodSync(sub, 0o000);
+    lock = denyRead(sub);
+    if (!lock.ok) return t.skip(lock.why);
     const result = resolveTarget(p);
-    assert.deepEqual(result, { state: 'unreadable', why: `${p}: EACCES` });
+    assert.deepEqual(result, { state: 'unreadable', why: `${p}: ${DENIED}` });
   } finally {
-    try { chmodSync(join(dir, 'sub'), 0o700); } catch {}
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

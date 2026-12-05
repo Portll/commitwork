@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanFile } from '../secrets-sweep.mjs';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// A denied read: EPERM through a Windows deny ACE, EACCES through chmod 000 (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM: EPERM: operation not permitted' : 'EACCES: EACCES: permission denied';
 
 function withDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'scanFile-'));
@@ -99,14 +103,17 @@ test('a stat error other than ENOENT is reported as a failure with its code', { 
   });
 });
 
-test('an unreadable regular file is reported as a read failure with its code', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, () => {
+test('an unreadable regular file is reported as a read failure with its code', { skip: process.getuid?.() === 0 }, (t) => {
   withDir((dir) => {
     const p = join(dir, 'locked.txt');
     writeFileSync(p, 'hello');
-    chmodSync(p, 0o000);
-    assert.deepEqual(scanFile(p, 'locked.txt'), {
+    const lock = denyRead(p);
+    if (!lock.ok) return t.skip(lock.why);
+    let r;
+    try { r = scanFile(p, 'locked.txt'); } finally { lock.restore(); }
+    assert.deepEqual(r, {
       rel: 'locked.txt',
-      failure: `EACCES: EACCES: permission denied, open '${p}'`,
+      failure: `${DENIED}, open '${p}'`,
       findings: [],
     });
   });

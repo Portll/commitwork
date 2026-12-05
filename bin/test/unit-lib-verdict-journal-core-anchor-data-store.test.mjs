@@ -5,6 +5,10 @@ import { anchorDataStore } from '../lib/verdict-journal-core.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 import { createHash } from 'node:crypto';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -32,11 +36,14 @@ test('a missing store returns ok false with the ENOENT code and writes no anchor
   assert.equal(existsSync(anchors), false);
 }));
 
-test('an unreadable store returns ok false with the EACCES code', { skip: process.platform === 'win32' && 'POSIX modes cannot make a file unreadable on NTFS' }, () => withDir((dir) => {
+test('an unreadable store returns ok false with the EACCES code', (t) => withDir((dir) => {
   const file = join(dir, 'locked.json');
-  writeFileSync(file, 'x', { mode: 0o000 });
-  const r = anchorDataStore(file, 'append-only', { path: join(dir, 'anchors.jsonl') });
-  assert.deepEqual(r, { ok: false, file, storeClass: 'append-only', error: 'EACCES' });
+  writeFileSync(file, 'x');
+  const lock = denyRead(file);
+  if (!lock.ok) return t.skip(lock.why);
+  let r;
+  try { r = anchorDataStore(file, 'append-only', { path: join(dir, 'anchors.jsonl') }); } finally { lock.restore(); }
+  assert.deepEqual(r, { ok: false, file, storeClass: 'append-only', error: DENIED });
 }));
 
 test('a read error without a code reports the bare error message', () => withDir((dir) => {

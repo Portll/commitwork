@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sourceStep } from '../lib/memory-view.mjs';
-import { mkdtempSync, rmSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+
+// The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
+const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
 
 test('returns grey step when sourcePath is undefined', () => {
   const result = sourceStep(undefined);
@@ -72,14 +76,16 @@ test('returns grey step with artefact seen when sourcePath does not exist', () =
   }
 });
 
-test('returns grey step with artefact seen and alarm tone when sourcePath stat fails with non-ENOENT error', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
+test('returns grey step with artefact seen and alarm tone when sourcePath stat fails with non-ENOENT error', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'sourceStep-'));
   const subdir = join(dir, 'sub');
   const file = join(subdir, 'file.txt');
+  let lock = null;
   try {
     mkdirSync(subdir, { recursive: true });
     writeFileSync(file, 'x');
-    chmodSync(subdir, 0o000);
+    lock = denyRead(subdir);
+    if (!lock.ok) return t.skip(lock.why);
     const result = sourceStep(file);
     assert.deepEqual(result, {
       n: 1,
@@ -89,16 +95,16 @@ test('returns grey step with artefact seen and alarm tone when sourcePath stat f
       tone: 'grey',
       fields: [
         { label: 'artefact', state: 'observed', value: file, note: null, tone: 'alarm', reason: null },
-        { label: 'bytes', state: 'grey', value: null, note: null, tone: 'grey', reason: 'EACCES \u2014 a fault, not an absence' },
-        { label: 'sha256', state: 'grey', value: null, note: null, tone: 'grey', reason: 'EACCES \u2014 a fault, not an absence' },
-        { label: 'mtime', state: 'grey', value: null, note: null, tone: 'grey', reason: 'EACCES \u2014 a fault, not an absence' }
+        { label: 'bytes', state: 'grey', value: null, note: null, tone: 'grey', reason: `${DENIED} \u2014 a fault, not an absence` },
+        { label: 'sha256', state: 'grey', value: null, note: null, tone: 'grey', reason: `${DENIED} \u2014 a fault, not an absence` },
+        { label: 'mtime', state: 'grey', value: null, note: null, tone: 'grey', reason: `${DENIED} \u2014 a fault, not an absence` }
       ],
-      reason: 'the named artefact could not be read: EACCES \u2014 a fault, not an absence',
+      reason: `the named artefact could not be read: ${DENIED} \u2014 a fault, not an absence`,
       observedFields: 1,
       totalFields: 4
     });
   } finally {
-    try { chmodSync(subdir, 0o700); } catch {}
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -132,12 +138,14 @@ test('returns observed step with all fields seen when sourcePath is a readable f
   }
 });
 
-test('returns observed step with sha256 unseen when file cannot be read for hashing', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
+test('returns observed step with sha256 unseen when file cannot be read for hashing', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'sourceStep-'));
+  let lock = null;
   try {
     const file = join(dir, 'unreadable.txt');
     writeFileSync(file, 'secret');
-    chmodSync(file, 0o000);
+    lock = denyRead(file);
+    if (!lock.ok) return t.skip(lock.why);
     const result = sourceStep(file);
     assert.deepEqual(result, {
       n: 1,
@@ -148,7 +156,7 @@ test('returns observed step with sha256 unseen when file cannot be read for hash
       fields: [
         { label: 'artefact', state: 'observed', value: file, note: null, tone: 'ok', reason: null },
         { label: 'bytes', state: 'observed', value: 6, note: null, tone: 'ok', reason: null },
-        { label: 'sha256', state: 'grey', value: null, note: null, tone: 'grey', reason: 'could not be hashed: EACCES' },
+        { label: 'sha256', state: 'grey', value: null, note: null, tone: 'grey', reason: `could not be hashed: ${DENIED}` },
         { label: 'mtime', state: 'observed', value: result.fields[3].value, note: null, tone: 'ok', reason: null }
       ],
       reason: null,
@@ -156,7 +164,7 @@ test('returns observed step with sha256 unseen when file cannot be read for hash
       totalFields: 4
     });
   } finally {
-    try { chmodSync(file, 0o600); } catch {}
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadStore } from '../auth.mjs';
-import { mkdtempSync, writeFileSync, rmSync, chmodSync } from 'node:fs';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -79,15 +80,16 @@ test('defaults settings to allowExternalSso false when missing', () => {
   });
 });
 
-test('throws on permission denied error', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
+test('throws on permission denied error', (t) => {
   withStore((dir) => {
     const p = join(dir, 'locked.json');
     writeFileSync(p, '{}');
-    chmodSync(p, 0o000);
+    const lock = denyRead(p);
+    if (!lock.ok) return t.skip(lock.why);
     try {
       assert.throws(() => loadStore(p), /unreadable/);
     } finally {
-      chmodSync(p, 0o644);
+      lock.restore();
     }
   });
 });

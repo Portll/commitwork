@@ -4,8 +4,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
+import { denyRead, REFUSED_ERRNO } from '../../lib/fs-unreadable.mjs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import {
@@ -282,13 +283,13 @@ describe('voids and failures are declared, never clean', () => {
 
   test('an unreadable workflow is counted as unreadable, not passed over', (t) => {
     if (process.getuid && process.getuid() === 0) return t.skip('root reads everything');
-    if (process.platform === 'win32') return t.skip('POSIX chmod cannot make a file unreadable to its owner on NTFS');
     const d = tree({ [`${WF}/w.yml`]: 'on: push\njobs: {}\n', [`${WF}/locked.yml`]: 'on: push\njobs: {}\n' });
-    chmodSync(join(d, WF, 'locked.yml'), 0o000);
-    const r = run(d);
-    chmodSync(join(d, WF, 'locked.yml'), 0o644);
+    const lock = denyRead(join(d, WF, 'locked.yml'));
+    if (!lock.ok) return t.skip(lock.why);
+    let r;
+    try { r = run(d); } finally { lock.restore(); }
     assert.equal(r.json.summary.unreadable, 1);
-    assert.equal(r.json.summary.unreadableFiles[0].code, 'EACCES');
+    assert.match(r.json.summary.unreadableFiles[0].code, REFUSED_ERRNO);
     assert.equal(r.json.summary.filesScanned, 1);
   });
 

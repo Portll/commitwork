@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 import { loadPolicy } from '../remediation-policy.mjs';
 
 test('returns safe defaults when the policy file is absent', () => {
@@ -99,13 +100,17 @@ test('throws when an agentic mode is refused because the witness is not fresh', 
   }
 });
 
-test('throws when the policy file is unreadable', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('throws when the policy file is unreadable', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'loadPolicy-'));
+  let lock = null;
   try {
     const f = join(dir, 'secret.json');
-    writeFileSync(f, 'x', { mode: 0o000 });
+    writeFileSync(f, 'x');
+    lock = denyRead(f);
+    if (!lock.ok) return t.skip(lock.why);
     assert.throws(() => loadPolicy(f), /unreadable/);
   } finally {
+    if (lock?.ok) lock.restore();
     rmSync(dir, { recursive: true, force: true });
   }
 });
