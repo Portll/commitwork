@@ -27,12 +27,12 @@ test('the closure follows ./ and ../ imports and reports what it cannot read', (
     'shared/b.mjs': 'export const b = 1;\n',
   });
   const r = importClosure(join(root, 'app', 'main.mjs'));
-  assert.deepEqual(r.files.map((f) => f.slice(root.length + 1)), ['app/a.mjs', 'app/main.mjs', 'shared/b.mjs']);
-  assert.deepEqual(r.unknown.map((u) => [u.file.slice(root.length + 1), u.reason]), [['app/missing.mjs', 'ENOENT']]);
+  assert.deepEqual(r.files.map((f) => f.slice(root.length + 1)), [join('app', 'a.mjs'), join('app', 'main.mjs'), join('shared', 'b.mjs')]);
+  assert.deepEqual(r.unknown.map((u) => [u.file.slice(root.length + 1), u.reason]), [[join('app', 'missing.mjs'), 'ENOENT']]);
 });
 
 test("the real panel's closure reaches beyond admin/", () => {
-  const files = importClosure(join(HERE, '..', 'serve.mjs')).files.map((f) => f.split('/commitwork/').pop());
+  const files = importClosure(join(HERE, '..', 'serve.mjs')).files.map((f) => f.replace(/\\/g, '/').split('/commitwork/').pop());
   for (const want of ['lib/webauthn.mjs', 'monitor/issue-store.mjs', 'lib/html-escape.mjs']) {
     assert.ok(files.some((f) => f.endsWith(want)), `closure must include ${want}`);
   }

@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spineStorePath } from '../lib/overwatch-layer-read.mjs';
 
-const KEYS = ['HOME', 'SPINE_TASKS_DB', 'SUBSTRATE_TASKS_DB'];
+// os.homedir() reads USERPROFILE on Windows, HOME elsewhere.
+const KEYS = ['HOME', 'USERPROFILE', 'SPINE_TASKS_DB', 'SUBSTRATE_TASKS_DB'];
 let home, saved;
 const store = (dir) => { mkdirSync(join(home, dir), { recursive: true }); writeFileSync(join(home, dir, 'tasks.db'), ''); };
 
@@ -14,6 +15,7 @@ beforeEach(() => {
   saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   home = mkdtempSync(join(tmpdir(), 'cw-spine-store-'));
   process.env.HOME = home;
+  process.env.USERPROFILE = home;
   delete process.env.SPINE_TASKS_DB;
   delete process.env.SUBSTRATE_TASKS_DB;
 });

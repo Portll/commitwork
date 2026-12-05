@@ -79,7 +79,7 @@ test('defaults settings to allowExternalSso false when missing', () => {
   });
 });
 
-test('throws on permission denied error', () => {
+test('throws on permission denied error', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
   withStore((dir) => {
     const p = join(dir, 'locked.json');
     writeFileSync(p, '{}');

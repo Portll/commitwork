@@ -33,7 +33,7 @@ test('returns true when forced even within flush interval', () => {
     const expected = JSON.stringify({ version: 1, sessions: { s1: { provider: 'github', user: 'u', createdAt: 1, lastSeenAt: 2 } } }, null, 2);
     assert.equal(content, expected);
     const stats = statSync(join(dir, 'sessions.json'));
-    assert.equal(stats.mode & 0o777, 0o600);
+    if (process.platform !== 'win32') assert.equal(stats.mode & 0o777, 0o600); // NTFS has no POSIX modes
   } finally {
     if (originalSessionStore === undefined) delete process.env.CW_SESSION_STORE;
     else process.env.CW_SESSION_STORE = originalSessionStore;
@@ -74,7 +74,7 @@ test('returns true when not forced at exact flush interval boundary', () => {
   }
 });
 
-test('returns false and calls onNote when write fails', () => {
+test('returns false and calls onNote when write fails', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'persistSessions-'));
   const originalSessionStore = process.env.CW_SESSION_STORE;
   const readonlyDir = join(dir, 'readonly');
@@ -155,7 +155,7 @@ test('uses atomic write with tmp file and rename', () => {
   }
 });
 
-test('writes file with 0600 permissions', () => {
+test('writes file with 0600 permissions', { skip: process.platform === 'win32' && 'NTFS has no POSIX modes' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'persistSessions-'));
   const originalSessionStore = process.env.CW_SESSION_STORE;
   process.env.CW_SESSION_STORE = join(dir, 'sessions.json');

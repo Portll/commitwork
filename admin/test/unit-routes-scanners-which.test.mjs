@@ -21,7 +21,7 @@ test('returns the path of an executable file found in the first matching directo
   }
 });
 
-test('returns null when the file exists but is not executable', () => {
+test('returns null when the file exists but is not executable', { skip: process.platform === 'win32' && 'no execute bit on Windows' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'which-'));
   try {
     const bin = join(dir, 'bin');

@@ -16,7 +16,7 @@ test('safeJoin refuses traversal, absolute paths and empties', () => {
   assert.equal(safeJoin(root, '/etc/passwd'), null);
   assert.equal(safeJoin(root, ''), null);
   assert.equal(safeJoin(null, 'src/a.js'), null);
-  assert.ok(safeJoin(root, 'src/a.js').endsWith('src/a.js'));
+  assert.ok(safeJoin(root, 'src/a.js').endsWith(join('src', 'a.js')));
 });
 
 test('safeJoin allows a path that merely contains .. inside a name', () => {

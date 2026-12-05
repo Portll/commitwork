@@ -17,7 +17,8 @@ const ENV = ['CW_JOB_LOG_DIR', 'CW_HEALTH_RUNS_STORE', 'CW_SWEEP_CMD', 'STUB_LEA
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 after(() => {
   for (const k of ENV) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
-  rmSync(TMP, { recursive: true, force: true });
+  // Windows refuses to remove a directory a just-exited job child still holds; retry briefly.
+  rmSync(TMP, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 process.env.CW_JOB_LOG_DIR = join(TMP, 'job-logs');
 process.env.CW_HEALTH_RUNS_STORE = join(TMP, 'health-runs.json');

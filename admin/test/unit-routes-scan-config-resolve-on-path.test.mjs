@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { resolveOnPath } from '../routes/scan-config.mjs';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, delimiter } from 'node:path';
 
 test('returns the path for an existing absolute tool path', () => {
   const dir = mkdtempSync(join(tmpdir(), 'resolveOnPath-'));
@@ -32,7 +32,7 @@ test('returns the joined path when the tool exists in the first PATH directory',
   try {
     const file = join(dir, 'tool');
     writeFileSync(file, 'x');
-    const env = { PATH: dir + ':/other' };
+    const env = { PATH: dir + delimiter + '/other' };
     assert.equal(resolveOnPath('tool', { env }), file);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -42,7 +42,7 @@ test('returns the joined path when the tool exists in the first PATH directory',
 test('returns null when the tool is not found in any PATH directory', () => {
   const dir = mkdtempSync(join(tmpdir(), 'resolveOnPath-'));
   try {
-    const env = { PATH: dir + ':/nonexistent' };
+    const env = { PATH: dir + delimiter + '/nonexistent' };
     assert.equal(resolveOnPath('missing', { env }), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -54,7 +54,7 @@ test('skips empty PATH segments and finds the tool in a later directory', () => 
   try {
     const file = join(dir, 'tool');
     writeFileSync(file, 'x');
-    const env = { PATH: ':/empty:' + dir };
+    const env = { PATH: delimiter + '/empty' + delimiter + dir };
     assert.equal(resolveOnPath('tool', { env }), file);
   } finally {
     rmSync(dir, { recursive: true, force: true });

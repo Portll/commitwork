@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkCorpusLinks } from '../lib/spine-preconditions.mjs';
-import { mkdtempSync, rmSync, symlinkSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, mkdirSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -141,7 +141,7 @@ test('returns misregistered with one dangling command link and missing @fn: tree
     assert.deepEqual(result, {
       id: 'corpus-links',
       state: 'misregistered',
-      why: `1 of 1 user-scope corpus entry does not resolve \u2014 declared and resolving to nothing. commands: ${cmdPath} \u2192 /nonexistent/target, which does not resolve \u2014 the @fn: tree is one directory link with no runtime resolver, so every command silently loses its primitives`,
+      why: `1 of 1 user-scope corpus entry does not resolve \u2014 declared and resolving to nothing. commands: ${cmdPath} \u2192 ${readlinkSync(cmdPath)}, which does not resolve \u2014 the @fn: tree is one directory link with no runtime resolver, so every command silently loses its primitives`,
       homes: {},
       broken: [{ label: 'commands', path: cmdPath, state: 'dangling' }],
       entries: 1,
@@ -169,7 +169,7 @@ test('returns misregistered with two dangling command links and missing @fn: tre
     assert.deepEqual(result, {
       id: 'corpus-links',
       state: 'misregistered',
-      why: `2 of 2 user-scope corpus entries do not resolve \u2014 declared and resolving to nothing. commands: ${cmd1Path} \u2192 /nonexistent/target1, which does not resolve \u2014 the @fn: tree is one directory link with no runtime resolver, so every command silently loses its primitives`,
+      why: `2 of 2 user-scope corpus entries do not resolve \u2014 declared and resolving to nothing. commands: ${cmd1Path} \u2192 ${readlinkSync(cmd1Path)}, which does not resolve \u2014 the @fn: tree is one directory link with no runtime resolver, so every command silently loses its primitives`,
       homes: {},
       broken: [
         { label: 'commands', path: cmd1Path, state: 'dangling' },
@@ -202,7 +202,7 @@ test('returns misregistered when @fn: tree is dangling and command ok', () => {
     assert.deepEqual(result, {
       id: 'corpus-links',
       state: 'misregistered',
-      why: `1 of 2 user-scope corpus entry does not resolve \u2014 declared and resolving to nothing. @fn: tree: ${functions} \u2192 /nonexistent/functions, which does not resolve \u2014 the @fn: tree is one directory link with no runtime resolver, so every command silently loses its primitives`,
+      why: `1 of 2 user-scope corpus entry does not resolve \u2014 declared and resolving to nothing. @fn: tree: ${functions} \u2192 ${readlinkSync(functions)}, which does not resolve \u2014 the @fn: tree is one directory link with no runtime resolver, so every command silently loses its primitives`,
       homes: { other: 1 },
       broken: [{ label: '@fn: tree', path: functions, state: 'dangling' }],
       entries: 2,
@@ -232,7 +232,7 @@ test('returns misregistered when @fn: tree ok and command dangling', () => {
     assert.deepEqual(result, {
       id: 'corpus-links',
       state: 'misregistered',
-      why: `1 of 2 user-scope corpus entry does not resolve \u2014 declared and resolving to nothing. commands: ${cmdPath} \u2192 /nonexistent/target, which does not resolve`,
+      why: `1 of 2 user-scope corpus entry does not resolve \u2014 declared and resolving to nothing. commands: ${cmdPath} \u2192 ${readlinkSync(cmdPath)}, which does not resolve`,
       homes: { other: 1 },
       broken: [{ label: 'commands', path: cmdPath, state: 'dangling' }],
       entries: 2,

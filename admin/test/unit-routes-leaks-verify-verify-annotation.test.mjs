@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..', '..');
-const testFile = join('admin', 'test', 'unit-routes-leaks-verify-verify-annotation.test.mjs');
+// Annotations carry repo-relative paths with forward slashes, as the scanner reports them.
+const testFile = 'admin/test/unit-routes-leaks-verify-verify-annotation.test.mjs';
 const pkgFile = 'package.json';
 const now = '2024-06-15T12:00:00.000Z';
 

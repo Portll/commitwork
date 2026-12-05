@@ -317,7 +317,9 @@ describe('docsiteHandle: cross-origin gate and public serving', () => {
     rmSync(page);
     // The joined path is inside the root; only realpath disagrees. A confinement check that
     // strips ../ or prefix-matches the unresolved path cannot see this hole.
-    symlinkSync('/etc/hosts', page);
+    // A target that exists, or realpath fails and this measures the 503 arm instead.
+    const outside = process.platform === 'win32' ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'drivers', 'etc', 'hosts') : '/etc/hosts';
+    symlinkSync(outside, page);
     const res = await call(docsiteHandle, { pathname: `/${ALPHA_UUID}/` });
     assert.equal(res.code, 404, `symlink target must not serve (got ${res.code})`);
     assert.ok(!String(res.body).includes('localhost'), 'no bytes of the symlink target may leak');

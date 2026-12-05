@@ -70,7 +70,7 @@ before(async () => {
 
 after(() => {
   child?.kill('SIGKILL');
-  for (const p of grandchildren()) { try { process.kill(Number(p), 'SIGKILL'); } catch { /* gone */ } }
+  if (process.platform !== 'win32') for (const p of grandchildren()) { try { process.kill(Number(p), 'SIGKILL'); } catch { /* gone */ } }
   rmSync(TMP, { recursive: true, force: true });
 });
 
@@ -98,7 +98,7 @@ describe('the ■ actually stops', () => {
     assert.ok(Array.isArray(r.json.known) && r.json.known.includes('sweep'));
   });
 
-  test('stop kills the whole process GROUP — a grandchild must not survive', async () => {
+  test('stop kills the whole process GROUP — a grandchild must not survive', { skip: process.platform === 'win32' && 'process groups, pgrep and the sh fake sweep are POSIX' }, async () => {
     assert.equal((await post('/api/sweep?project=fixarea')).json.started, true);
     // wait for the fake sweep to have spawned its own child. Until exactly one: each second the
     // grandchild's loop forks to run `sleep`, and until that fork execs it carries the same argv,
@@ -114,7 +114,7 @@ describe('the ■ actually stops', () => {
       'the grandchild outlived the stop — signalling the parent pid alone orphans the scanner tree while the panel claims "stopped"');
   });
 
-  test('a stopped run reports STOPPED, never done — and carries who and how', async () => {
+  test('a stopped run reports STOPPED, never done — and carries who and how', { skip: process.platform === 'win32' && 'process groups, pgrep and the sh fake sweep are POSIX' }, async () => {
     const s = (await hit('/api/status?project=fixarea')).json.sweep;
     assert.equal(s.running, false);
     assert.equal(s.phase, 'stopped', 'a killed run must never borrow the completed phase');

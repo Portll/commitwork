@@ -145,7 +145,8 @@ before(async () => {
       [urlEnvVar('lmstudio')]: `http://127.0.0.1:${lmstudioPort}`,
       // A hosted API on a dead port: the handoff names its engine, so this must never be asked.
       CW_MODEL_PROVIDER: 'openai-compatible', CW_MODEL_BASE_URL: `http://127.0.0.1:${deadPort}/v1`, CW_MODEL_NAME: 'hosted-model',
-      CW_HANDOFF_CMD: '/usr/bin/true' },
+      // Windows has no /usr/bin/true; node exiting at once is the same no-op launcher.
+      CW_HANDOFF_CMD: process.platform === 'win32' ? `"${process.execPath}" -e 0` : '/usr/bin/true' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let up = false;

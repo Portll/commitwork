@@ -79,7 +79,9 @@ export function transcriptPath(ids, { root = transcriptRoot() } = {}) {
   const uuid = ids && typeof ids.transcript === 'string' ? ids.transcript : null;
   const cwd = ids && typeof ids.cwd === 'string' ? ids.cwd : null;
   if (!uuid || !cwd) return null;
-  return join(root, cwd.replace(/[/.]/g, '-'), `${uuid}.jsonl`);
+  // A Windows cwd (C:\x\y) is encoded by the harness as C--x-y: the drive colon and backslashes go too.
+  const sepChars = process.platform === 'win32' ? /[\\/.:]/g : /[/.]/g;
+  return join(root, cwd.replace(sepChars, '-'), `${uuid}.jsonl`);
 }
 
 /** Read the last `n` bytes of a file without loading it. Never throws. */
@@ -87,6 +89,8 @@ export function readTail(path, n) {
   let fd = null;
   try {
     const st = statSync(path);
+    // Windows opens a directory and reports size 0, so the read below would not raise EISDIR there.
+    if (st.isDirectory()) return { ok: false, why: 'EISDIR' };
     const len = Math.min(n, st.size);
     const buf = Buffer.alloc(len);
     fd = openSync(path, 'r');

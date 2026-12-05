@@ -72,7 +72,7 @@ test('returns grey step with artefact seen when sourcePath does not exist', () =
   }
 });
 
-test('returns grey step with artefact seen and alarm tone when sourcePath stat fails with non-ENOENT error', () => {
+test('returns grey step with artefact seen and alarm tone when sourcePath stat fails with non-ENOENT error', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'sourceStep-'));
   const subdir = join(dir, 'sub');
   const file = join(subdir, 'file.txt');
@@ -132,7 +132,7 @@ test('returns observed step with all fields seen when sourcePath is a readable f
   }
 });
 
-test('returns observed step with sha256 unseen when file cannot be read for hashing', () => {
+test('returns observed step with sha256 unseen when file cannot be read for hashing', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'sourceStep-'));
   try {
     const file = join(dir, 'unreadable.txt');

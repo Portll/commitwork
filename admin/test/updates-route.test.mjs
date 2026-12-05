@@ -181,7 +181,7 @@ test('a refresh spawns the producer as argv with no shell, and only one at a tim
     assert.equal(calls.length, 1);
     assert.equal(calls[0].bin, process.execPath, 'the producer is node, named by its own executable — never a command string');
     assert.ok(Array.isArray(calls[0].args));
-    assert.ok(calls[0].args[0].endsWith('monitor/update-vulns.mjs'));
+    assert.ok(calls[0].args[0].endsWith(join('monitor', 'update-vulns.mjs')));
     assert.deepEqual(calls[0].args.slice(1), ['--json-out']);
     assert.equal(calls[0].opts.shell, undefined, 'no shell: nothing the caller sends reaches a command line');
     assert.equal(calls[0].opts.detached, true);

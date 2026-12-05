@@ -5,7 +5,7 @@
 
 import { existsSync, readFileSync, accessSync, constants as FS } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, delimiter } from 'node:path';
 import { userCount } from '../auth.mjs';
 import { registryPath, isExampleRegistry, loadRegistry } from '../../monitor/registry.mjs';
 import { CW, reportsFor, resolvedRepos } from '../lib/core.mjs';
@@ -27,7 +27,7 @@ const catalogPath = () => process.env.CW_INSTALL_CATALOG || join(CW, 'manifests'
 const dailyPath = () => process.env.CW_DAILY_CONFIG || join(privateDir(CW), 'daily.json');
 // Where a package manager puts a binary before the shell profile adds the directory to PATH.
 const installDirs = () => (process.env.CW_JOURNEY_INSTALL_DIRS
-  ? process.env.CW_JOURNEY_INSTALL_DIRS.split(':').filter(Boolean)
+  ? process.env.CW_JOURNEY_INSTALL_DIRS.split(delimiter).filter(Boolean)
   : [join(homedir(), '.local', 'bin'), join(homedir(), '.cargo', 'bin'), join(homedir(), 'go', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']);
 
 const readJson = (path) => {

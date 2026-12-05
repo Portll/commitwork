@@ -1,6 +1,7 @@
 // Maps fleet-roster.jsonl rows into a sessionId-keyed roster (admin/lib/session-view.mjs readRoster).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { readRoster } from '../lib/session-view.mjs';
 
 test('returns ok true with absent true and empty map when file is missing', () => {
@@ -15,7 +16,7 @@ test('returns ok false with why and empty map when readFile throws non-ENOENT', 
   const readFile = () => { const e = new Error('denied'); e.code = 'EACCES'; throw e; };
   const res = readRoster({ dir: '/tmp/x', readFile });
   assert.equal(res.ok, false);
-  assert.equal(res.why, '/tmp/x/fleet-roster.jsonl: EACCES');
+  assert.equal(res.why, `${join('/tmp/x', 'fleet-roster.jsonl')}: EACCES`);
   assert.equal(res.byId.size, 0);
 });
 
@@ -23,7 +24,7 @@ test('returns ok false with why and empty map when readFile throws without code'
   const readFile = () => { throw new Error('boom'); };
   const res = readRoster({ dir: '/tmp/x', readFile });
   assert.equal(res.ok, false);
-  assert.equal(res.why, "/tmp/x/fleet-roster.jsonl: Error: boom");
+  assert.equal(res.why, `${join('/tmp/x', 'fleet-roster.jsonl')}: Error: boom`);
   assert.equal(res.byId.size, 0);
 });
 

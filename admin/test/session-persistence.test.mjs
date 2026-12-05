@@ -20,7 +20,7 @@ import { readFileSync, writeFileSync, existsSync, rmSync, statSync } from 'node:
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { panelSource } from './lib/panel-source.mjs';
 import { serverSource } from './lib/server-source.mjs';
 
@@ -57,7 +57,7 @@ test('the session store follows the auth store, so no test can write to the real
     const p = S.sessionStorePath();
     assert.ok(!p.startsWith(homedir()),
       `redirecting CW_AUTH_STORE left the session store at ${p} — a test that boots a panel writes fixture sessions into the operator's home`);
-    assert.equal(p, '/tmp/fixture-users.sessions.json');
+    assert.equal(p, resolve('/tmp/fixture-users.sessions.json'));
 
     // Derived from the auth store's FULL NAME, not its directory: two fixtures sharing /tmp must not
     // quietly share one session table.
@@ -66,7 +66,7 @@ test('the session store follows the auth store, so no test can write to the real
 
     // The explicit override still wins over the derivation.
     process.env.CW_SESSION_STORE = '/tmp/explicit.json';
-    assert.equal(S.sessionStorePath(), '/tmp/explicit.json');
+    assert.equal(S.sessionStorePath(), resolve('/tmp/explicit.json'));
 
     // And with neither set — a real panel — it is the home directory, which is the point.
     delete process.env.CW_SESSION_STORE; delete process.env.CW_AUTH_STORE;
@@ -83,7 +83,7 @@ test('the path is read at CALL time, not captured at import', () => {
   const saved = process.env.CW_SESSION_STORE;
   try {
     process.env.CW_SESSION_STORE = '/tmp/changed-after-import.json';
-    assert.equal(S.sessionStorePath(), '/tmp/changed-after-import.json');
+    assert.equal(S.sessionStorePath(), resolve('/tmp/changed-after-import.json'));
   } finally { process.env.CW_SESSION_STORE = saved; }
 });
 
@@ -103,7 +103,7 @@ test('the store is keyed by the hash, and the id itself appears nowhere in it', 
   assert.ok(JSON.parse(raw).sessions[S.sessionKey(sid)], 'the hashed key is not the key actually written');
 });
 
-test('the file is 0600 — the same mode as the credential store beside it', () => {
+test('the file is 0600 — the same mode as the credential store beside it', { skip: process.platform === 'win32' && 'NTFS has no POSIX modes' }, () => {
   fresh();
   S.persistSessions(new Map([[S.sessionKey('x'), { user: 'a@example.com', createdAt: Date.now(), lastSeenAt: Date.now() }]]), { force: true });
   assert.equal(statSync(STORE).mode & 0o777, 0o600);

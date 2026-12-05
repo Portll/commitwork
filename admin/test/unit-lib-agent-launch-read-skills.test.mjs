@@ -1,6 +1,7 @@
 // Reads and parses skill directories into a sorted list of skills and unreadable entries (admin/lib/agent-launch.mjs readSkills).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { readSkills } from '../lib/agent-launch.mjs';
 
 test('returns absent true and empty lists when readDir throws ENOENT', () => {
@@ -46,8 +47,8 @@ test('parses valid frontmatter into skills and sorts by name', () => {
     { name: 'alpha', isDirectory: () => true, isSymbolicLink: () => false },
   ];
   const files = {
-    '/d/zeta/SKILL.md': '---\nname: zeta\ndescription: z desc\n---\nbody',
-    '/d/alpha/SKILL.md': '---\nname: alpha\ndescription: a desc\n---\nbody',
+    [join('/d', 'zeta', 'SKILL.md')]: '---\nname: zeta\ndescription: z desc\n---\nbody',
+    [join('/d', 'alpha', 'SKILL.md')]: '---\nname: alpha\ndescription: a desc\n---\nbody',
   };
   const result = readSkills({
     dir: '/d',

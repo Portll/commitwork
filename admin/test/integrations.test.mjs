@@ -83,7 +83,7 @@ describe('store basics', () => {
     });
   });
 
-  test('the store file is written 0600', async () => {
+  test('the store file is written 0600', { skip: process.platform === 'win32' && 'NTFS has no POSIX modes' }, async () => {
     await withStore(async (storePath) => {
       const { setSourceKey, testKey } = await import(`${MOD}?t=${Math.random()}`);
       setSourceKey('vulncheck', testKey());

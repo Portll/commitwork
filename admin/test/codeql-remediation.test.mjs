@@ -331,7 +331,8 @@ test('■ stop: waiting stages never start, the running claude child dies, the j
   for (let i = 0; i < 50 && !running; i++) {
     const l = await hit('/api/codeql/remediation?project=fixarea');
     const j = (l.json.jobs || []).find((x) => x.id === r.json.id);
-    running = !!(j && j.stages.opus && j.stages.opus.status === 'running');
+    // Local must have FINISHED too, or the stop races its HTTP round trip (slower on Windows).
+    running = !!(j && j.stages.opus && j.stages.opus.status === 'running' && j.stages.local && j.stages.local.status === 'done');
     if (!running) await new Promise((rr) => setTimeout(rr, 100));
   }
   assert.ok(running, 'the opus stage must be running against the delayed stub before the stop');

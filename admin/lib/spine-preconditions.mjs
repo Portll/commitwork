@@ -128,7 +128,9 @@ export function commandPaths(command) {
   const toks = String(command || '').trim().split(/\s+/);
   for (const t of toks.slice(0, 3)) {
     if (t.startsWith("'") || t.startsWith('"')) break;
-    if (t.startsWith('-') || !t.includes('/')) continue;
+    // A Windows hook names its script as C:\x\hook.mjs, with no forward slash.
+    const pathLike = t.includes('/') || (process.platform === 'win32' && t.includes('\\'));
+    if (t.startsWith('-') || !pathLike) continue;
     const p = expandPath(t);
     if (p) out.push(p);
   }

@@ -1,6 +1,7 @@
 // Groups touch rows by session ref (admin/lib/session-view.mjs readTouches).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { readTouches } from '../lib/session-view.mjs';
 
 test('returns ok false with empty byRef when readFile throws non-ENOENT', () => {
@@ -8,7 +9,7 @@ test('returns ok false with empty byRef when readFile throws non-ENOENT', () => 
   err.code = 'EACCES';
   const res = readTouches({ dir: '/d', readFile: () => { throw err; } });
   assert.equal(res.ok, false);
-  assert.equal(res.why, '/d/touches.jsonl: EACCES');
+  assert.equal(res.why, `${join('/d', 'touches.jsonl')}: EACCES`);
   assert.equal(res.byRef.size, 0);
   assert.equal(res.rows.length, 0);
 });

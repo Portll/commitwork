@@ -1,6 +1,7 @@
 // Extracts up to three path-like tokens from a command string (admin/lib/spine-preconditions.mjs commandPaths).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { commandPaths } from '../lib/spine-preconditions.mjs';
 
 test('returns empty array for empty string', () => {
@@ -46,19 +47,19 @@ test('stops at single-quoted token', () => {
 test('expands tilde prefix', () => {
   const result = commandPaths('~/bin/tool');
   assert.equal(result.length, 1);
-  assert.ok(result[0].endsWith('/bin/tool'));
+  assert.ok(result[0].endsWith(join('bin', 'tool')));
 });
 
 test('expands dollar HOME prefix', () => {
   const result = commandPaths('$HOME/bin/tool');
   assert.equal(result.length, 1);
-  assert.ok(result[0].endsWith('/bin/tool'));
+  assert.ok(result[0].endsWith(join('bin', 'tool')));
 });
 
 test('expands brace HOME prefix', () => {
   const result = commandPaths('${HOME}/bin/tool');
   assert.equal(result.length, 1);
-  assert.ok(result[0].endsWith('/bin/tool'));
+  assert.ok(result[0].endsWith(join('bin', 'tool')));
 });
 
 test('returns empty for token with newline', () => {

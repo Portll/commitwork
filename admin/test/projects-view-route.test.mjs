@@ -102,6 +102,7 @@ test('an absent designated folder is a displayed state, never an empty tree', ()
 });
 
 test('an unreadable designated folder reads as UNREADABLE, not as empty', (tc) => {
+  if (process.platform === 'win32') return tc.skip('chmod cannot deny access on NTFS');
   if (process.getuid && process.getuid() === 0) return tc.skip('root ignores modes');
   const reg = baseReg();
   const locked = join(ROOT, 'locked-root');

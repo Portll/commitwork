@@ -101,7 +101,7 @@ test('a registration pointing at a different store than the panel reads is MISRE
   // No env on the entry means the spine's own default, which is what the panel defaults to as well.
   // The store moved from ~/.substrate to ~/.spine (spine-store-move-20260916); the predecessor's
   // variable name is still honoured so a registration written before the move resolves.
-  assert.match(registeredStore({}), /\.spine\/tasks\.db$/);
+  assert.match(registeredStore({}), /\.spine[\\/]tasks\.db$/);
   assert.equal(registeredStore({ env: { SUBSTRATE_TASKS_DB: '/legacy/tasks.db' } }), '/legacy/tasks.db');
   assert.equal(registeredStore({ env: { SPINE_TASKS_DB: '/new/tasks.db', SUBSTRATE_TASKS_DB: '/legacy/tasks.db' } }), '/new/tasks.db');
 });
@@ -129,7 +129,7 @@ test('an UNREADABLE settings file is unreadable on both hook checks, never absen
   assert.equal(spinePreconditions().usable, false);
 });
 
-test('a permission-denied claude.json is unreadable, not absent', { skip: process.getuid && process.getuid() === 0 ? 'root reads everything' : false }, () => {
+test('a permission-denied claude.json is unreadable, not absent', { skip: process.platform === 'win32' ? 'chmod cannot deny access on NTFS' : process.getuid && process.getuid() === 0 ? 'root reads everything' : false }, () => {
   const h = home('perm');
   writeFileSync(process.env.CW_CLAUDE_JSON, JSON.stringify(goodRegistration(h)));
   chmodSync(process.env.CW_CLAUDE_JSON, 0o000);

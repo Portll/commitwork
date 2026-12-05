@@ -707,7 +707,8 @@ const gitFor = (doc) => {
   // (macOS /var → /private/var, this repo's own sidecar links), so compare real to real.
   let src;
   try { src = realpathSync(file); } catch (e) { return { available: false, reason: `${file} unreadable: ${e.message}` }; }
-  const rel = relative(top, src);
+  // git pathspecs and `<sha>:<path>` take forward slashes on every platform.
+  const rel = relative(top, src).split(sep).join('/');
   if (rel.startsWith('..')) return { available: false, reason: `${file} lies outside the repository at ${top}` };
   return { available: true, top, rel };
 };

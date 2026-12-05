@@ -108,11 +108,17 @@ function catalogue() {
 }
 
 // ── where a tool came from ────────────────────────────────────────────────────────────────────
+// Windows has no execute bit (stat reports 0o666) and finds a tool through its extension.
+const WIN_EXTS = ['.exe', '.com', '.cmd', '.bat', ''];
+
 export function which(name, { path = process.env.PATH || '' } = {}) {
+  const win = process.platform === 'win32';
   for (const dir of path.split(delimiter)) {
     if (!dir) continue;
-    const p = join(dir, name);
-    try { const st = statSync(p); if (st.isFile() && (st.mode & 0o111)) return p; } catch { /* next */ }
+    for (const ext of win ? WIN_EXTS : ['']) {
+      const p = join(dir, name + ext);
+      try { const st = statSync(p); if (st.isFile() && (win || (st.mode & 0o111))) return p; } catch { /* next */ }
+    }
   }
   return null;
 }
@@ -120,6 +126,9 @@ export function which(name, { path = process.env.PATH || '' } = {}) {
 /** The package manager a resolved binary path belongs to, read from the path itself. */
 export function classifyInstall(real, { home = homedir() } = {}) {
   if (!real) return { manager: null };
+  // The patterns below read '/'; a Windows path is matched in that form.
+  const fwd = (p) => (process.platform === 'win32' ? p.replace(/\\/g, '/') : p);
+  real = fwd(real);
   let m;
   if ((m = real.match(/\/Cellar\/([^/]+)\/([^/]+)\//))) return { manager: 'brew', pkg: m[1], version: m[2] };
   if ((m = real.match(/\/Caskroom\/([^/]+)\/([^/]+)\//))) return { manager: 'brew-cask', pkg: m[1], version: m[2] };
@@ -127,7 +136,7 @@ export function classifyInstall(real, { home = homedir() } = {}) {
   if ((m = real.match(/\/lib\/node_modules\/((?:@[^/]+\/)?[^/]+)\//))) return { manager: 'npm', pkg: m[1] };
   if ((m = real.match(/\/gems\/([A-Za-z0-9_.-]+?)-(\d[^/]*)\//))) return { manager: 'gem', pkg: m[1], version: m[2] };
   if (/\/composer\/vendor\//.test(real)) return { manager: 'composer' };
-  if (real.startsWith(join(home, '.cargo', 'bin') + '/')) return { manager: 'cargo' };
+  if (real.startsWith(fwd(join(home, '.cargo', 'bin')) + '/')) return { manager: 'cargo' };
   if (/\/go\/bin\/[^/]+$/.test(real)) return { manager: 'go' };
   if (/^\/(usr\/)?s?bin\//.test(real) || real.startsWith('/System/')) return { manager: 'system' };
   if ((m = real.match(/\/Applications\/([^/]+)\.app\//))) return { manager: 'app', pkg: m[1] };

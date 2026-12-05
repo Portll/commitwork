@@ -79,7 +79,7 @@ test('returns dangling for a symlink whose target is missing', () => {
   }
 });
 
-test('returns unreadable for a path that cannot be stat-ed due to permissions', () => {
+test('returns unreadable for a path that cannot be stat-ed due to permissions', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'resolveTarget-'));
   try {
     const sub = join(dir, 'sub');

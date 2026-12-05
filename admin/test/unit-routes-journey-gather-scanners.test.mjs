@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { gatherScanners } from '../routes/journey.mjs';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, delimiter } from 'node:path';
 
 const setup = () => {
   const dir = mkdtempSync(join(tmpdir(), 'gatherScanners-'));
@@ -89,7 +89,7 @@ test('marks tool as present when found on PATH', () => {
     writeFileSync(toolPath, '#!/bin/sh\n');
     chmodSync(toolPath, 0o755);
     const oldPath = process.env.PATH;
-    process.env.PATH = binDir + ':' + oldPath;
+    process.env.PATH = binDir + delimiter + oldPath;
     writeFileSync(baseline, JSON.stringify({ checks: [{ id: 'c1', requires: { tools: ['present-tool'] } }] }));
     writeFileSync(catalog, JSON.stringify({ tools: { 'present-tool': { requiresAccount: false } } }));
     const result = gatherScanners();

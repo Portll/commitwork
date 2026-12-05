@@ -1,6 +1,7 @@
 // Safely joins a relative path to a root, rejecting absolute or escaping paths (admin/routes/leaks-check.mjs safeJoin).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
 import { safeJoin } from '../routes/leaks-check.mjs';
 
 test('returns null when root is empty string', () => {
@@ -19,15 +20,16 @@ test('returns null when relPath is empty string', () => {
 
 test('returns null when relPath is absolute', () => {
   assert.strictEqual(safeJoin('/root', '/etc/passwd'), null);
-  assert.strictEqual(safeJoin('/root', 'C:\\Windows\\system32'), "/root/C:\\Windows\\system32");
+  // A drive path is absolute only on win32; elsewhere it is a strange relative name.
+  assert.strictEqual(safeJoin('/root', 'C:\\Windows\\system32'), process.platform === 'win32' ? null : "/root/C:\\Windows\\system32");
 });
 
 test('returns resolved path for valid relative path', () => {
-  assert.strictEqual(safeJoin('/root', 'file.txt'), '/root/file.txt');
+  assert.strictEqual(safeJoin('/root', 'file.txt'), resolve('/root', 'file.txt'));
 });
 
 test('returns resolved path for nested relative path', () => {
-  assert.strictEqual(safeJoin('/root', 'sub/dir/file.txt'), '/root/sub/dir/file.txt');
+  assert.strictEqual(safeJoin('/root', 'sub/dir/file.txt'), resolve('/root', 'sub/dir/file.txt'));
 });
 
 test('returns null when path traversal escapes root', () => {
@@ -35,7 +37,7 @@ test('returns null when path traversal escapes root', () => {
 });
 
 test('returns resolved path when traversal stays within root', () => {
-  assert.strictEqual(safeJoin('/root', 'sub/../file.txt'), '/root/file.txt');
+  assert.strictEqual(safeJoin('/root', 'sub/../file.txt'), resolve('/root', 'file.txt'));
 });
 
 test('returns null when relPath contains only dots', () => {
@@ -45,5 +47,5 @@ test('returns null when relPath contains only dots', () => {
 test('handles deep nested paths correctly', () => {
   const deep = Array.from({ length: 10 }, (_, i) => 'dir' + i).join('/');
   const result = safeJoin('/root', deep + '/file.txt');
-  assert.strictEqual(result, '/root/' + deep + '/file.txt');
+  assert.strictEqual(result, resolve('/root', deep, 'file.txt'));
 });

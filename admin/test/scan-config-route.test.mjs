@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, delimiter } from 'node:path';
 import { routes, scanConfigState, resolveOnPath, storeHash } from '../routes/scan-config.mjs';
 import { readScanConfig } from '../../bin/lib/scan-config.mjs';
 
@@ -43,7 +43,7 @@ process.env.CW_BASELINE_MANIFEST = MANIFEST;
 process.env.CW_INSTALL_CATALOG = CATALOG;
 process.env.CW_SCAN_CONFIG = STORE;
 process.env.CW_VERDICT_DIR = join(TMP, 'verdicts');
-process.env.PATH = `${BIN}:${process.env.PATH}`;
+process.env.PATH = `${BIN}${delimiter}${process.env.PATH}`;
 
 test.after(() => rmSync(TMP, { recursive: true, force: true }));
 

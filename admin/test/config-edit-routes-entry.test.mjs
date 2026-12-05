@@ -79,7 +79,7 @@ describe('GET /api/config/file', () => {
     mkdirSync(EXEMPT);                       // a directory where the file should be: EISDIR on read
     const res = call(GET, { query: { name: 'gateExemptions' } });
     assert.equal(res.status, 500);
-    assert.match(res.body.error, /could not read monitor\/private\/gate-exemptions\.json/);
+    assert.ok(res.body.error.includes(`could not read ${join('monitor', 'private', 'gate-exemptions.json')}`), res.body.error);
     assert.equal(res.body.text, undefined);
   });
 });

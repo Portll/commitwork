@@ -103,7 +103,7 @@ test('transcriptPath needs BOTH the uuid and the cwd, and returns null rather th
   assert.equal(transcriptPath({ transcript: 'u', cwd: null }), null);
   assert.equal(transcriptPath({ transcript: null, cwd: '/a' }), null);
   assert.match(transcriptPath({ transcript: 'u-1', cwd: '/work/Repositories/commitwork' }, { root: '/R' }),
-    /^\/R\/-work-Repositories-commitwork\/u-1\.jsonl$/);
+    /^[\\/]R[\\/]-work-Repositories-commitwork[\\/]u-1\.jsonl$/);
 });
 
 // ── turn output ─────────────────────────────────────────────────────────────────────────────────

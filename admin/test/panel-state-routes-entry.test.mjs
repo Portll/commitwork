@@ -42,6 +42,7 @@ writeFileSync(SCOPED_REGISTRY, JSON.stringify({
 process.env.CW_REGISTRY = join(TMP, 'projects.json');
 process.env.CW_HEALTH_RUNS_STORE = join(TMP, 'health-runs.json');
 process.env.HOME = TMP;
+process.env.USERPROFILE = TMP; // os.homedir() reads this on Windows
 delete process.env.CW_CLOUDFLARED_CONFIG;
 
 const core = await import('../lib/core.mjs');

@@ -12,7 +12,7 @@
 
 import { requireSession } from '../lib/route-auth.mjs';
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { join, isAbsolute } from 'node:path';
+import { join, isAbsolute, delimiter } from 'node:path';
 import { createHash } from 'node:crypto';
 import {
   readScanConfig, writeScanConfig, configPath, checkEnabled, toolApproved, gateChecks, toolsOf, GATE,
@@ -37,7 +37,7 @@ export function storeHash({ path = configPath() } = {}) {
 /** Resolve a bare name on PATH without executing it. An absolute declaration is taken as given. */
 export function resolveOnPath(tool, { env = process.env } = {}) {
   if (isAbsolute(tool)) return existsSync(tool) ? tool : null;
-  for (const dir of String(env.PATH || '').split(':')) {
+  for (const dir of String(env.PATH || '').split(delimiter)) {
     if (!dir) continue;
     const p = join(dir, tool);
     try { if (statSync(p).isFile()) return p; } catch { /* not here */ }

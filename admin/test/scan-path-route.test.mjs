@@ -17,7 +17,7 @@ const CW = join(TMP, 'cw');
 const HOME = join(TMP, 'home');
 const REPOS = join(TMP, 'repos');
 const OUT = join(TMP, 'scan-out');
-const ENV = ['HOME', 'CW_ADMIN_LOCAL_PORT', 'CW_SCAN_PATH_OUT', 'CW_SIDECAR', 'CW_JOB_LOG_DIR'];
+const ENV = ['HOME', 'USERPROFILE', 'CW_ADMIN_LOCAL_PORT', 'CW_SCAN_PATH_OUT', 'CW_SIDECAR', 'CW_JOB_LOG_DIR'];
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 after(() => {
   for (const k of ENV) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
@@ -34,6 +34,7 @@ const withEnv = (vars, fn) => {
 };
 
 process.env.HOME = HOME;
+process.env.USERPROFILE = HOME; // os.homedir() reads this on Windows
 process.env.CW_SCAN_PATH_OUT = OUT;
 delete process.env.CW_SIDECAR;
 mkdirSync(OUT, { recursive: true });
@@ -61,6 +62,8 @@ initJobs({
   projectSlug: (s) => s, primaryArea: () => ({ slug: 'team-a' }),
 });
 
+// A path as a regex literal: a Windows path is full of backslashes.
+const rx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const route = (method, path = '/api/scan-path') => routes.find((r) => r.method === method && r.path === path);
 const SESSION = { user: 'op@example.com', method: 'password' };
 function call(method, { body = null, loopback = true, session = null, trig, path, query = {} } = {}) {
@@ -134,14 +137,15 @@ test('a path inside or containing a credential store is refused, and so are / an
   // A home with no stores on disk: the rule is lexical, so an absent store still guards its parent.
   const bare = join(TMP, 'bare-home');
   mkdirSync(bare);
-  assert.match(resolveScanPath(bare, { home: bare }).error, /overlaps the credential store .*bare-home\/\.ssh/);
+  assert.match(resolveScanPath(bare, { home: bare }).error, /overlaps the credential store .*bare-home[\\/]\.ssh/);
+  if (process.platform === 'win32') return; // / and /etc are POSIX host roots
   assert.match((await call('POST', { body: { path: '/' } })).payload.error, /refusing to scan \/: the filesystem root/);
   assert.match((await call('POST', { body: { path: '/etc' } })).payload.error, /refusing to scan \/etc: \/etc is host-equivalent/);
 });
 
 // ── system directories, on both spellings, temp directories excepted ────────────────────────────
 
-test('system directories are refused as typed, before anything on disk is read', async () => {
+test('system directories are refused as typed, before anything on disk is read', { skip: process.platform === 'win32' && 'the system-directory list names POSIX roots' }, async () => {
   const cases = [
     ['/private/etc', 'it is inside the system directory /private'],
     ['/private/etc/', 'it is inside the system directory /private'],
@@ -163,7 +167,7 @@ test('system directories are refused as typed, before anything on disk is read',
   }
 });
 
-test('the realpath is checked too: a link to /etc is refused whichever name the kernel gives it', () => {
+test('the realpath is checked too: a link to /etc is refused whichever name the kernel gives it', { skip: process.platform === 'win32' && 'the system-directory list names POSIX roots' }, () => {
   const link = join(TMP, 'etc-link');
   symlinkSync('/etc', link);
   const real = realpathSync('/etc');
@@ -215,7 +219,7 @@ test('a directory containing the checkout is refused, at any depth and through a
   }
   const link = join(TMP, 'tools-link');
   symlinkSync(join(REPOS, 'tools'), link);
-  assert.match(resolveScanPath(link, { checkout }).error, new RegExp(`^refusing to scan ${join(REPOS, 'tools')}: it contains the commitwork checkout`));
+  assert.match(resolveScanPath(link, { checkout }).error, new RegExp(`^refusing to scan ${rx(join(REPOS, 'tools'))}: it contains the commitwork checkout`));
   assert.deepEqual(resolveScanPath(join(REPOS, 'acme'), { checkout }), { ok: true, path: join(REPOS, 'acme') });
   // The real one: the directory the checkout sits in.
   const r = await call('POST', { body: { path: dirname(REPO) } });
@@ -288,7 +292,7 @@ test('a path containing or inside the output directory is refused', async () => 
     for (const path of [REPOS, nested, join(nested, 'run')]) {
       const r = await call('POST', { body: { path } });
       assert.equal(r.code, 400, path);
-      assert.match(r.payload.error, new RegExp(`refusing to scan ${path}: it overlaps ${nested}, where scan output goes`));
+      assert.match(r.payload.error, new RegExp(`refusing to scan ${rx(path)}: it overlaps ${rx(nested)}, where scan output goes`));
       assert.equal(r.calls.length, 0);
     }
   });
@@ -302,7 +306,8 @@ test('a job already running is a 409, not a second process', async () => {
 });
 
 test('shell metacharacters reach the spawned argv as one element, and nothing is executed', async () => {
-  const weird = join(REPOS, `we ird;$(touch PWNED)&&|'"*\`touch PWNED2\`>x`);
+  // Windows refuses | " * > in a file name; the rest still reads as shell syntax.
+  const weird = join(REPOS, process.platform === 'win32' ? `we ird;$(touch PWNED)&&'\`touch PWNED2\`x` : `we ird;$(touch PWNED)&&|'"*\`touch PWNED2\`>x`);
   mkdirSync(weird);
   const r = await call('POST', { body: { path: weird }, trig: trigger });
   assert.equal(r.code, 202, JSON.stringify(r.payload));

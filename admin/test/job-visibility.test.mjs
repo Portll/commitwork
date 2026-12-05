@@ -107,6 +107,9 @@ test('a fleet run is shown only in the fleet view', async () => {
   assert.equal((await status('alpha')).stpa, null);
 });
 
+// The streams carry JSON, so a Windows path arrives with its backslashes escaped.
+const inJson = (text, p) => text.includes(JSON.stringify(p).slice(1, -1));
+
 test('a scan-path run is seen everywhere, with its path and output redacted off the operator port', async () => {
   const pub = sse('kind=scan-path&project=beta'), op = sse('kind=scan-path&project=beta', { loopback: true });
   await run('scan-path', null, { path: ACME, label: `scan: ${ACME}` });
@@ -114,10 +117,10 @@ test('a scan-path run is seen everywhere, with its path and output redacted off 
   const replay = sse('kind=scan-path&project=');
   for (const s of [pub, replay]) {
     assert.ok(s.frames().some((f) => f.event === 'line' && f.data.line.startsWith('SCAN ')), 'the run itself was hidden');
-    assert.ok(!s.text().includes(ACME) && !s.text().includes(OUT), `a path reached the published port:\n${s.text()}`);
+    assert.ok(!inJson(s.text(), ACME) && !inJson(s.text(), OUT), `a path reached the published port:\n${s.text()}`);
     assert.equal(s.frames().filter((f) => f.event === 'status').at(-1).data.label, 'scan: [redacted: shown on the operator port]');
   }
-  assert.ok(op.text().includes(ACME) && op.text().includes(OUT), 'the operator port lost the path');
+  assert.ok(inJson(op.text(), ACME) && inJson(op.text(), OUT), 'the operator port lost the path');
   assert.equal(jobStatusFor('scan-path', jobScope({ operator: true })).label, `scan: ${ACME}`);
   for (const s of [pub, op, replay]) s.close();
 });

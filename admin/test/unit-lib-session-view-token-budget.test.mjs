@@ -25,7 +25,7 @@ test('returns absent when transcript file does not exist', () => {
   }
 });
 
-test('returns unreadable when stat throws non-ENOENT error', () => {
+test('returns unreadable when stat throws non-ENOENT error', { skip: process.platform === 'win32' && 'chmod cannot deny access on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'tokenBudget-'));
   try {
     const file = join(dir, 'session.jsonl');
