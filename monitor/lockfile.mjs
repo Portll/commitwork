@@ -168,6 +168,18 @@ const GUARD_SUFFIX = '.breaking';
 const GUARD_GRACE_MS = 5_000;
 const GUARD_ATTEMPTS = 25;
 
+// Windows refuses to rename or remove a directory while any process holds a handle inside it (a
+// waiter reading owner.json, a scanner). The refusal is transient, so it is retried; POSIX never retries.
+const WIN_BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const WIN_BUSY_RETRY_MS = 2_000;
+function retryBusy(fn) {
+  if (process.platform !== 'win32') return fn();
+  const until = Date.now() + WIN_BUSY_RETRY_MS;
+  for (;;) {
+    try { return fn(); } catch (e) { if (!WIN_BUSY.has(e && e.code) || Date.now() >= until) throw e; spin(2); }
+  }
+}
+
 function takeGuard(guard) {
   for (let i = 0; i < GUARD_ATTEMPTS; i++) {
     try { mkdirSync(guard); return true; } catch { /* somebody is removing */ }
@@ -196,16 +208,16 @@ export function breakStaleLock(lockPath, observed) {
   const guard = `${lockPath}${GUARD_SUFFIX}`;
   if (!takeGuard(guard)) return 'busy';
   try { return removeObservedLock(lockPath, observed); }
-  finally { try { rmdirSync(guard); } catch { /* already cleared */ } }
+  finally { try { retryBusy(() => rmdirSync(guard)); } catch { /* already cleared */ } }
 }
 
 function removeObservedLock(lockPath, observed) {
   // Under the guard this is a real check: nothing can change the lock path before the rename.
   if (!sameLock(observed, observeLock(lockPath))) return 'moved';
 
-  // A unique staging name, so the rename can only fail because the SOURCE is gone.
+  // A unique staging name, so the rename can only fail because the SOURCE is gone (past retryBusy).
   const staged = `${lockPath}.break-${process.pid}-${randomBytes(6).toString('hex')}`;
-  try { renameSync(lockPath, staged); } catch { return 'lost'; }
+  try { retryBusy(() => renameSync(lockPath, staged)); } catch { return 'lost'; }
 
   // `staged` is unreachable by any acquirer — the delete targets a path nobody can acquire.
   if (!sameLock(observed, observeLock(staged))) {
@@ -227,7 +239,7 @@ function removeObservedLock(lockPath, observed) {
 // under a name no claimer is waiting on, so retrying costs nobody anything.
 function removeLockDir(p) {
   try { unlinkSync(join(p, OWNER)); } catch { /* absent */ }
-  try { rmdirSync(p); return true; } catch { /* gone already, or debris inside */ }
+  try { retryBusy(() => rmdirSync(p)); return true; } catch { /* gone already, or debris inside */ }
   // A hand-made lock dir may hold more than owner.json; bounded to the `<lock>.break-*` staging path.
   try { rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 }); return true; } catch { return false; }
 }
@@ -358,7 +370,7 @@ function handle(lockPath, token, releaseOnExit) {
       try { utimesSync(lockPath, s, s); } catch { /* best effort: the token carries `at` regardless */ }
       mine.at = token.at;
       return { ok: true, at: token.at };
-    } finally { try { rmdirSync(guard); } catch { /* already cleared */ } }
+    } finally { try { retryBusy(() => rmdirSync(guard)); } catch { /* already cleared */ } }
   };
   return { ok: true, path: lockPath, token, release, refresh };
 }
@@ -444,7 +456,7 @@ export function writeAtomic(path, data, { mkdir = false, mode } = {}) {
   try {
     writeFileSync(tmp, data);
     if (mode !== undefined) chmodSync(tmp, mode);
-    renameSync(tmp, path);
+    retryBusy(() => renameSync(tmp, path));
   } catch (e) {
     try { rmSync(tmp, { force: true }); } catch (cleanup) { e.cleanup = cleanup; }
     throw e;
