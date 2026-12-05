@@ -9,10 +9,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, readFileSync, realpathSync, chmodSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, readFileSync, realpathSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fakeNode } from './lib/fake-node.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SERVER = join(REPO, 'mcp', 'server.mjs');
@@ -23,15 +24,18 @@ const GITREPO = join(ROOT_A, 'repo');
 const OUTSIDE = join(T, 'elsewhere', 'repo');
 const FAKE = join(T, 'fakebin');
 const ARGV = join(T, 'runner-argv.txt');
+let FAKE_ENV = {};
 const CLEAR = ['CW_MCP_REPO_ROOTS', 'CW_MCP_REPO_CODE', 'CW_MCP_REPO_CODE_REPOS', 'CW_MCP_REPO_ROOTS_REVIEW_DAYS', 'CW_SETTINGS', 'CW_SETTINGS_STORE', 'CW_NOW'];
 
 before(() => {
-  for (const d of [GITREPO, OUTSIDE, HOME, FAKE]) mkdirSync(d, { recursive: true });
+  for (const d of [GITREPO, OUTSIDE, HOME]) mkdirSync(d, { recursive: true });
   execFileSync('git', ['init', '-q', GITREPO]);
   execFileSync('git', ['init', '-q', OUTSIDE]);
   symlinkSync(ROOT_A, join(T, 'root-link'));
-  writeFileSync(join(FAKE, 'node'), `#!/bin/sh\nprintf '%s\\n' "$@" > ${JSON.stringify(ARGV)}\n`);
-  chmodSync(join(FAKE, 'node'), 0o755);
+  FAKE_ENV = fakeNode(FAKE, {
+    sh: `printf '%s\\n' "$@" > ${JSON.stringify(ARGV)}`,
+    js: `writeFileSync(${JSON.stringify(ARGV)}, args.join('\\n') + '\\n'); process.exit(0);`,
+  });
 });
 after(() => rmSync(T, { recursive: true, force: true }));
 
@@ -42,7 +46,7 @@ function call(name, args, env = {}) {
     input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024,
     // USERPROFILE: os.homedir() reads it, not HOME, on Windows.
-    env: { ...base, HOME, USERPROFILE: HOME, PATH: `${FAKE}${delimiter}${process.env.PATH}`, CW_REPORT_DIR: join(T, 'reports'), ...env },
+    env: { ...base, HOME, USERPROFILE: HOME, ...FAKE_ENV, CW_REPORT_DIR: join(T, 'reports'), ...env },
   });
   for (const line of out.split('\n').filter(Boolean)) {
     const m = JSON.parse(line);
@@ -51,8 +55,6 @@ function call(name, args, env = {}) {
   throw new Error(`no response frame: ${out.slice(0, 300)}`);
 }
 const QG = { manifest: 'quality-gates', group: 'boot-pass' };
-// The runner stand-in is a shebang `node` on PATH; Windows spawn finds node.exe instead.
-const FAKE_NODE = { skip: process.platform === 'win32' && 'the fake node is a shebang script' };
 
 // An allowlist that names nothing allows nothing.
 test('roots unset: no repository is allowed, and the refusal says the allowlist is empty', () => {
@@ -80,7 +82,7 @@ test('a repo outside every root is refused with the roots named, before the runn
   }
 });
 
-test('a repo under a root runs; the root and the repo compare as their realpaths', FAKE_NODE, () => {
+test('a repo under a root runs; the root and the repo compare as their realpaths', () => {
   for (const roots of [ROOT_A, join(T, 'root-link')]) {
     const r = call('run_checks', { repo: GITREPO, ...QG }, { CW_MCP_REPO_ROOTS: roots });
     assert.equal(r.isError, false, `${roots}: ${r.text}`);
@@ -125,7 +127,7 @@ test('repo code is opt-in BY DEFAULT: a group with an executesRepoCode check is 
   }
 });
 
-test('repo code at opt-in: a repository the operator lists runs it, by realpath; an unlisted one is refused', FAKE_NODE, () => {
+test('repo code at opt-in: a repository the operator lists runs it, by realpath; an unlisted one is refused', () => {
   const env = { CW_MCP_REPO_ROOTS: ROOT_A, CW_MCP_REPO_CODE: 'opt-in' };
   for (const listed of [GITREPO, join(T, 'root-link', 'repo')]) {
     const ok = call('run_checks', { repo: GITREPO, manifest: 'build-health', group: 'hygiene' }, { ...env, CW_MCP_REPO_CODE_REPOS: listed });
@@ -147,7 +149,7 @@ test('an unreadable repo-code grant grants nothing', () => {
   assert.equal(r.ran, false);
 });
 
-test('repo code at allow, which is not the default, runs the same group without the flag', FAKE_NODE, () => {
+test('repo code at allow, which is not the default, runs the same group without the flag', () => {
   const r = call('run_checks', { repo: GITREPO, manifest: 'build-health', group: 'hygiene' },
     { CW_MCP_REPO_ROOTS: ROOT_A, CW_MCP_REPO_CODE: 'allow' });
   assert.equal(r.isError, false, r.text);

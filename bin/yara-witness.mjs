@@ -39,6 +39,8 @@ export const skipDirs = () => {
 const threads = () => { const n = Number(process.env.CW_YARA_THREADS); return Number.isInteger(n) && n > 0 ? n : 2; };
 const timeoutMs = () => { const n = Number(process.env.CW_YARA_TIMEOUT_MS); return Number.isFinite(n) && n > 0 ? n : 900000; };
 const yrBin = () => process.env.CW_YR_BIN || 'yr';
+// win32 cannot exec a script by name: a CW_YR_BIN naming one runs under node.
+const yr = (args, opts) => { const b = yrBin(); return process.platform === 'win32' && /\.(mjs|cjs|js)$/i.test(b) ? spawnSync(process.execPath, [b, ...args], opts) : spawnSync(b, args, opts); };
 
 export function listFiles(root) {
   const skip = new Set(skipDirs());
@@ -90,7 +92,7 @@ function voidReport(summary, why) {
 
 export function scanTree(root) {
   const base = { findings: 0, byRule: {}, filesScanned: 0, matchedFiles: 0, engine: null, ruleSets: [], threads: threads() };
-  const ver = spawnSync(yrBin(), ['--version'], { encoding: 'utf8' });
+  const ver = yr(['--version'], { encoding: 'utf8' });
   if (ver.error || ver.status !== 0) {
     return voidReport(base, `yara-x is not installed (${yrBin()}: ${ver.error ? ver.error.code : `exit ${ver.status}`}) — the second witness is NOT measured, which is not a pass; install it with commitwork setup (brew install yara-x)`);
   }
@@ -114,7 +116,7 @@ export function scanTree(root) {
     for (const s of store.sets) args.push('--include-dir', s.dir);
     for (const s of store.sets) args.push(`${s.name.replace(/[^A-Za-z0-9_]/g, '_')}:${s.entry ? join(s.dir, s.entry) : s.dir}`);
     args.push(list);
-    out = spawnSync(yrBin(), args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: timeoutMs() });
+    out = yr(args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: timeoutMs() });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

@@ -31,6 +31,7 @@ import { unknown } from './unknown.mjs';
 import { writeAtomic } from './lockfile.mjs';
 import { validateAgainstSchema } from './registry.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
+import { isBatchShim, safeSpawnSync } from '../lib/win-spawn.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const rosterPath = () => process.env.CW_SCANNER_ROSTER || join(REPO, 'monitor', 'scanner-binaries.json');
@@ -63,6 +64,18 @@ export function sha256File(path) {
   });
 }
 
+/**
+ * execFileSync, except that on Windows a .cmd/.bat scanner shim (where npm installs them) runs
+ * through lib/win-spawn.mjs, which refuses cmd.exe metacharacters rather than escaping them.
+ */
+export function execTool(cmd, args, opts) {
+  if (process.platform !== 'win32' || !isBatchShim(cmd)) return execFileSync(cmd, args, opts);
+  const r = safeSpawnSync(cmd, args, opts);
+  if (r.error) throw r.error;
+  if (r.status !== 0) throw Object.assign(new Error(`${cmd} exited ${r.status}`), { status: r.status, stdout: r.stdout, stderr: r.stderr });
+  return r.stdout;
+}
+
 const whichTool = (name, exec) => {
   try {
     const cmd = process.platform === 'win32' ? 'where' : 'which';
@@ -81,7 +94,7 @@ const readVersion = (path, versionArgs, exec) => {
 };
 
 /** Observe every roster tool: {name, path, sha256, version}. Absent tools carry path:null. */
-export async function observeTools(roster, { exec = execFileSync, hashFile = sha256File } = {}) {
+export async function observeTools(roster, { exec = execTool, hashFile = sha256File } = {}) {
   const out = [];
   for (const t of roster.tools) {
     const path = whichTool(t.name, exec);

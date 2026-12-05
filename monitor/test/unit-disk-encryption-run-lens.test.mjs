@@ -10,7 +10,7 @@ import { join, resolve, delimiter } from 'node:path';
 delete process.env.CW_FDE_BASELINE;
 const SHIPPED = loadBaseline();
 const AT = '2024-01-01T00:00:00.000Z';
-const KEYS = ['CW_FDE_BASELINE', 'CW_FDE_PLATFORM', 'CW_NOW', 'PATH'];
+const KEYS = ['CW_FDE_BASELINE', 'CW_FDE_PLATFORM', 'CW_FDE_PROBE', 'CW_NOW', 'PATH'];
 const CRYPT = 'dm-crypt/LUKS mapping present';
 const PLAIN = 'no crypt-type device-mapper node';
 const declared = (volume) => ({ ...SHIPPED.required[0], volume });
@@ -37,6 +37,8 @@ function baseline(dir, volumes) {
 }
 
 function linux(dir, lines) {
+  // Windows runs no sh script, and spawn finds no lsblk.cmd: the adapter's probe seam carries the output.
+  if (process.platform === 'win32') { process.env.CW_FDE_PROBE = `${lines.join('\n')}\n`; process.env.CW_FDE_PLATFORM = 'linux'; return; }
   writeFileSync(join(dir, 'lsblk'), `#!/bin/sh\ncat <<'EOF'\n${lines.join('\n')}\nEOF\n`, { mode: 0o755 });
   process.env.PATH = `${dir}${delimiter}${process.env.PATH}`;
   process.env.CW_FDE_PLATFORM = 'linux';
@@ -92,7 +94,7 @@ test('a platform without an adapter still lists every required volume as unknown
   });
 });
 
-test('an encrypted required volume with nothing undeclared is ok', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
+test('an encrypted required volume with nothing undeclared is ok', () => {
   inDir((dir) => {
     baseline(dir, ['root']);
     linux(dir, ['sda disk', 'cryptroot crypt']);
@@ -104,7 +106,7 @@ test('an encrypted required volume with nothing undeclared is ok', { skip: proce
   });
 });
 
-test('an unencrypted required volume is a finding', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
+test('an unencrypted required volume is a finding', () => {
   inDir((dir) => {
     baseline(dir, ['root']);
     linux(dir, ['sda disk', 'sda1 part']);
@@ -116,7 +118,7 @@ test('an unencrypted required volume is a finding', { skip: process.platform ===
   });
 });
 
-test('a required volume the probe did not report makes the result grey', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
+test('a required volume the probe did not report makes the result grey', () => {
   inDir((dir) => {
     baseline(dir, ['root', 'system']);
     linux(dir, ['sda disk', 'cryptroot crypt']);
@@ -131,7 +133,7 @@ test('a required volume the probe did not report makes the result grey', { skip:
   });
 });
 
-test('a probed volume that no baseline row claims is listed as undeclared and grey', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
+test('a probed volume that no baseline row claims is listed as undeclared and grey', () => {
   inDir((dir) => {
     baseline(dir, ['system']);
     linux(dir, ['sda disk', 'cryptroot crypt']);
@@ -144,7 +146,7 @@ test('a probed volume that no baseline row claims is listed as undeclared and gr
   });
 });
 
-test('findings take precedence over grey rows', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
+test('findings take precedence over grey rows', () => {
   inDir((dir) => {
     baseline(dir, ['root', 'system']);
     linux(dir, ['sda disk', 'sda1 part']);

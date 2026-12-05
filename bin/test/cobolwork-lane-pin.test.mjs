@@ -82,10 +82,20 @@ test('with the pin not installed, the lane is a blocked void naming the install,
   assert.equal(existsSync(MARK), false, 'the cobolwork on PATH was not run');
 });
 
-test('CW_COBOLWORK_BIN is what the lane runs when it is set, and the provenance says so', { skip: process.platform === 'win32' && 'the override is a sh script, which the provenance probe execs directly' }, () => {
-  const bin = join(TMP, 'override-cobolwork');
+// win32 cannot exec a sh script, so there the override is a .mjs, which the resolver runs with node.
+const nodeWriter = (mark, from) => `#!/usr/bin/env node
+import { writeFileSync } from 'node:fs';
+const a = process.argv.slice(2);
+if (a[0] === '--version') { console.log('1.2.3'); process.exit(0); }
+writeFileSync(${JSON.stringify(mark)}, '');
+writeFileSync(a[a.indexOf('--out') + 1], '{"tool":"cobolwork","schemaVersion":3,"summary":{"filesScanned":1,"from":"${from}"},"findings":[]}\\n');
+`;
+
+test('CW_COBOLWORK_BIN is what the lane runs when it is set, and the provenance says so', () => {
+  const win = process.platform === 'win32';
+  const bin = join(TMP, win ? 'override-cobolwork.mjs' : 'override-cobolwork');
   const mark = join(TMP, 'override-ran');
-  writeFileSync(bin, writer(mark, 'override').replace('#!/bin/sh\n', '#!/bin/sh\n[ "$1" = "--version" ] && { echo 1.2.3; exit 0; }\n'));
+  writeFileSync(bin, win ? nodeWriter(mark, 'override') : writer(mark, 'override').replace('#!/bin/sh\n', '#!/bin/sh\n[ "$1" = "--version" ] && { echo 1.2.3; exit 0; }\n'));
   chmodSync(bin, 0o755);
   const { row, report, provenance } = run({ CW_COBOLWORK_BIN: bin });
   assert.equal(row.status, 'pass', JSON.stringify(row));

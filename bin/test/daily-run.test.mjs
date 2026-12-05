@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { dailyFixture, AREA } from '../../monitor/test/lib/daily-fixture.mjs';
 import { rows } from '../../monitor/test/lib/daily-fixture.mjs';
 import { clearFailure, envelopeFor, main, noticeFailure, resolveSkill, syncTodos } from '../daily-run.mjs';
@@ -36,7 +36,16 @@ if (n === 1) out.notActioned.push({ findingId: '0123456789abcdef', reason: 'low-
 console.log(JSON.stringify({ is_error: false, subtype: 'success', structured_output: out, total_cost_usd: 0.25, usage: { input_tokens: 100, cache_read_input_tokens: 50, output_tokens: 10 }, modelUsage: { 'claude-test': { outputTokens: 10 } } }));
 `;
 
-const stubBins = { skip: process.platform === 'win32' && 'the fake claude and osascript are shebang scripts, which Windows cannot exec' };
+const WIN = process.platform === 'win32';
+// win32 cannot exec a shebang script; there the fake claude is a .cjs, which daily-run runs with node.
+function fakeClaude(bin, sh, js) {
+  if (WIN) { const p = join(bin, 'claude.cjs'); writeFileSync(p, js); return p; }
+  const p = join(bin, 'claude'); writeFileSync(p, sh); chmodSync(p, 0o755); return p;
+}
+const ERRING_SH = (calls) => `#!/bin/sh\ncat >/dev/null\necho x >> ${calls}\necho '{"is_error":true,"subtype":"error_max_turns","result":"no"}'\n`;
+const ERRING_JS = (calls) => `const fs = require('fs'); fs.readFileSync(0); fs.appendFileSync(${JSON.stringify(calls)}, 'x\\n');\nconsole.log('{"is_error":true,"subtype":"error_max_turns","result":"no"}');\n`;
+// Notices go through macOS osascript; win32 has no notifier for the fake to witness.
+const NOTIFIES = !WIN;
 
 /**
  * Snapshot process.env and put it back IN PLACE after the test. Reassigning process.env (`process.env =
@@ -81,11 +90,11 @@ test('envelopeFor counts from the digest and lists every lane that did not run',
   assert.deepEqual(env.coverage.map((c) => c.state), ['failed', 'tool-changed']);
 });
 
-test('a scheduled run writes a validated report after one refusal, files the todos, and a re-run does nothing', stubBins, async (t) => {
+test('a scheduled run writes a validated report after one refusal, files the todos, and a re-run does nothing', async (t) => {
   const fx = dailyFixture({ previousRows: { sastSemgrep: [rows.gone] }, currentRows: { sastSemgrep: [rows.exec, rows.renamed] } });
   const bin = join(fx.root, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'claude'), FAKE_CLAUDE); chmodSync(join(bin, 'claude'), 0o755);
+  const claude = fakeClaude(bin, FAKE_CLAUDE, FAKE_CLAUDE);
   writeFileSync(join(bin, 'osascript'), '#!/bin/sh\nexit 0\n'); chmodSync(join(bin, 'osascript'), 0o755);
   const skill = join(fx.root, 'daily.md');
   writeFileSync(skill, 'skill text');
@@ -93,9 +102,9 @@ test('a scheduled run writes a validated report after one refusal, files the tod
   t.after(() => veld.server.close());
   restoreEnvAfter(t);
   Object.assign(process.env, {
-    CW_REGISTRY: fx.registry, CW_DAILY_CONFIG: fx.configPath, CW_CLAUDE_BIN: join(bin, 'claude'), CW_DAILY_SKILL: skill,
+    CW_REGISTRY: fx.registry, CW_DAILY_CONFIG: fx.configPath, CW_CLAUDE_BIN: claude, CW_DAILY_SKILL: skill,
     CW_NOW: '2026-10-02T01:00:00Z', CW_VELD_URL: veld.url, CW_VELD_USER: 'tester', VELD_API_KEY: 'test-key',
-    FAKE_COUNTER: join(fx.root, 'count'), FAKE_ARGS: join(fx.root, 'args'), FAKE_CWD: join(fx.root, 'cwd'), PATH: `${bin}:${process.env.PATH}`,
+    FAKE_COUNTER: join(fx.root, 'count'), FAKE_ARGS: join(fx.root, 'args'), FAKE_CWD: join(fx.root, 'cwd'), PATH: `${bin}${delimiter}${process.env.PATH}`,
   });
 
   assert.equal(await main(['--area', AREA]), 0);
@@ -137,17 +146,17 @@ test('a scheduled run writes a validated report after one refusal, files the tod
   assert.equal(veld.todos.length, 1);
 });
 
-test('a model that never answers within the schema leaves a failed run record and no report', stubBins, async (t) => {
+test('a model that never answers within the schema leaves a failed run record and no report', async (t) => {
   // Arrange. The stubs drain stdin before answering. A stub that exits first races the prompt write,
   // and the run then fails on EPIPE instead of on the missing schema.
   const fx = dailyFixture({ previousRows: {}, currentRows: { sastSemgrep: [rows.exec] } });
   const bin = join(fx.root, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'claude'), `#!/bin/sh\ncat >/dev/null\necho x >> ${join(fx.root, 'calls')}\necho '{"is_error":true,"subtype":"error_max_turns","result":"no"}'\n`); chmodSync(join(bin, 'claude'), 0o755);
+  const claude = fakeClaude(bin, ERRING_SH(join(fx.root, 'calls')), ERRING_JS(join(fx.root, 'calls')));
   writeFileSync(join(bin, 'osascript'), `#!/bin/sh\necho "$2" >> ${join(fx.root, 'notices')}\n`); chmodSync(join(bin, 'osascript'), 0o755);
   writeFileSync(join(fx.root, 'daily.md'), 'skill');
   restoreEnvAfter(t);
-  Object.assign(process.env, { CW_REGISTRY: fx.registry, CW_DAILY_CONFIG: fx.configPath, CW_CLAUDE_BIN: join(bin, 'claude'), CW_DAILY_SKILL: join(fx.root, 'daily.md'), PATH: `${bin}:${process.env.PATH}` });
+  Object.assign(process.env, { CW_REGISTRY: fx.registry, CW_DAILY_CONFIG: fx.configPath, CW_CLAUDE_BIN: claude, CW_DAILY_SKILL: join(fx.root, 'daily.md'), PATH: `${bin}${delimiter}${process.env.PATH}` });
   const calls = () => readFileSync(join(fx.root, 'calls'), 'utf8').trim().split('\n').length;
   const notices = () => readFileSync(join(fx.root, 'notices'), 'utf8').trim().split('\n').length;
 
@@ -158,25 +167,25 @@ test('a model that never answers within the schema leaves a failed run record an
   const run = JSON.parse(readFileSync(join(daily, 'sweep-20261002000000.run.json'), 'utf8'));
   assert.equal(run.ok, false);
   assert.match(run.attempts[0].error, /no structured output/);
-  assert.equal(notices(), 1, 'the failure notifies');
+  if (NOTIFIES) assert.equal(notices(), 1, 'the failure notifies');
   assert.equal(calls(), 1, 'the failed attempt is not retried within the run when claude itself errored');
   assert.equal(await main(['--area', AREA, '--no-todos']), 0, 'the next pass skips a batch whose model run failed');
   assert.equal(calls(), 1);
-  assert.equal(notices(), 1, 'and does not notify again');
+  if (NOTIFIES) assert.equal(notices(), 1, 'and does not notify again');
   assert.equal(await main(['--area', AREA, '--no-todos', '--force']), 1);
   assert.equal(calls(), 2, '--force tries again');
-  assert.equal(notices(), 1, 'the same failure within a day does not notify twice');
+  if (NOTIFIES) assert.equal(notices(), 1, 'the same failure within a day does not notify twice');
 });
 
-test('a run the area lock is held against does nothing, and leaves the holder its lock', stubBins, async (t) => {
+test('a run the area lock is held against does nothing, and leaves the holder its lock', async (t) => {
   const fx = dailyFixture({ previousRows: {}, currentRows: { sastSemgrep: [rows.exec] } });
   const bin = join(fx.root, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'claude'), `#!/bin/sh\ncat >/dev/null\necho x >> ${join(fx.root, 'calls')}\necho '{"is_error":true,"subtype":"error_max_turns","result":"no"}'\n`); chmodSync(join(bin, 'claude'), 0o755);
+  const claude = fakeClaude(bin, ERRING_SH(join(fx.root, 'calls')), ERRING_JS(join(fx.root, 'calls')));
   writeFileSync(join(bin, 'osascript'), '#!/bin/sh\n'); chmodSync(join(bin, 'osascript'), 0o755);
   writeFileSync(join(fx.root, 'daily.md'), 'skill');
   restoreEnvAfter(t);
-  Object.assign(process.env, { CW_REGISTRY: fx.registry, CW_DAILY_CONFIG: fx.configPath, CW_CLAUDE_BIN: join(bin, 'claude'), CW_DAILY_SKILL: join(fx.root, 'daily.md'), PATH: `${bin}:${process.env.PATH}` });
+  Object.assign(process.env, { CW_REGISTRY: fx.registry, CW_DAILY_CONFIG: fx.configPath, CW_CLAUDE_BIN: claude, CW_DAILY_SKILL: join(fx.root, 'daily.md'), PATH: `${bin}${delimiter}${process.env.PATH}` });
   const held = acquireLock(join(fx.areaOut, 'daily', '.lock'), { label: 'another daily run' });
   assert.ok(held.ok);
   assert.equal(await main(['--area', AREA, '--no-todos']), 0);
@@ -206,7 +215,7 @@ test('a refused suggestions file leaves no run record, and one for a reported ba
   assert.equal(await main(['--area', AREA, '--no-todos', '--suggestions', good, '--force']), 0);
 });
 
-test('a failure notifies when it appears, when it changes, and once a day while it lasts', stubBins, (t) => {
+test('a failure notifies when it appears, when it changes, and once a day while it lasts', (t) => {
   // Arrange
   const root = mkdtempSync(join(tmpdir(), 'cw-daily-notice-'));
   const bin = join(root, 'bin');
@@ -214,7 +223,7 @@ test('a failure notifies when it appears, when it changes, and once a day while 
   writeFileSync(join(bin, 'osascript'), `#!/bin/sh\necho "$2" >> ${join(root, 'notices')}\n`); chmodSync(join(bin, 'osascript'), 0o755);
   const saved = process.env.PATH;
   t.after(() => { process.env.PATH = saved; });
-  process.env.PATH = `${bin}:${saved}`;
+  process.env.PATH = `${bin}${delimiter}${saved}`;
   const state = join(root, 'state.json');
   const t0 = new Date('2026-10-03T00:00:00Z');
   const at = (ms) => new Date(t0.getTime() + ms);
@@ -233,7 +242,7 @@ test('a failure notifies when it appears, when it changes, and once a day while 
   assert.equal(changes, true);
   assert.equal(sameNextDay, true);
   assert.equal(afterClear, true);
-  assert.equal(readFileSync(join(root, 'notices'), 'utf8').trim().split('\n').length, 4);
+  if (NOTIFIES) assert.equal(readFileSync(join(root, 'notices'), 'utf8').trim().split('\n').length, 4);
 });
 
 test('a plain-http veld URL off this machine is refused before the key is read', async () => {

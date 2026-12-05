@@ -223,7 +223,7 @@ describe('siblingRefs resolves the reference instead of matching its tail', () =
 });
 
 describe('absolutePaths separates the publisher\'s own home from a synthetic fixture path', () => {
-  test('a path naming THIS machine\'s home is the finding, and it says so', { skip: process.platform === 'win32' && 'the check matches POSIX home shapes; a Windows home is not one' }, async () => {
+  test('a path naming THIS machine\'s home is the finding, and it says so', async () => {
     const repo = tinyRepo({ 'doc.md': `see ${userInfo().homedir}/work/thing\n` });
     const out = await C.CHECKS.absolutePaths(tinyCtx(repo));
     assert.equal(out.status, 'warn');
@@ -449,7 +449,7 @@ describe('copyright holders in a CRLF licence file', () => {
   });
 });
 
-describe('githubExposure evidence survives a CI run', { skip: process.platform === 'win32' && 'the gh stub is a shebang script, which win32 cannot exec' }, () => {
+describe('githubExposure evidence survives a CI run', () => {
   // A stub gh answering each API path from env, so two runs differ in exactly one count.
   const stub = join(TMP, 'gh-stub.mjs');
   writeFileSync(stub, `#!/usr/bin/env node
@@ -531,7 +531,7 @@ describe('the HEAD export fails closed', () => {
 });
 
 describe('the HEAD export scan', () => {
-  test('gitleaks scans a relative target from inside the export, so anchored allowlists apply', { skip: process.platform === 'win32' && 'the gitleaks stub is a shebang script, which win32 cannot exec' }, async (t) => {
+  test('gitleaks scans a relative target from inside the export, so anchored allowlists apply', async (t) => {
     const repo = tinyRepo({ 'src/real.txt': 'token = a\n', 'fixtures/plant/key.txt': 'planted\n' });
     const record = join(TMP, 'gitleaks-cwd.json');
     const stub = join(TMP, 'gitleaks-cwd-stub.mjs');

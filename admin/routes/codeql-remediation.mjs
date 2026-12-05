@@ -14,6 +14,8 @@ import { CW, readJSON, readJSONState, reportsFor, resolvedRepos } from '../lib/c
 import { splitThinking } from '../../lib/llm-reply.mjs';
 import { writeAtomic } from '../../monitor/lockfile.mjs';
 import { claudeSpawnPlan, PROFILES } from '../../lib/claude-spawn.mjs';
+import { shimAwarePlan } from '../../lib/win-spawn.mjs';
+import { killTree as killProcessTree } from '../../lib/proc-tree.mjs';
 import { envelope, stripHidden } from '../../lib/prompt-envelope.mjs';
 
 // Resolved from manifests/llm-hosts.json, the one declaration memory-layer and overwatch-layer share.
@@ -160,10 +162,17 @@ function runClaude(prompt, repo, ctrl) {
     let stopFn = null;
     const finish = (r) => { if (!settled) { settled = true; plan.cleanup(); if (ctrl && stopFn) ctrl.kills.delete(stopFn); resolvePromise(r); } };
     let p;
-    // detached process-group leader — a stop must reach claude's tool subprocesses too
-    try { p = spawn(argv[0], argv.slice(1), { cwd: plan.cwd, detached: true, stdio: ['pipe', 'pipe', 'pipe'], env: plan.env }); }
+    // A Windows claude may be a .cmd, which node runs only through cmd.exe, with every argument checked.
+    const run = shimAwarePlan(argv[0], argv.slice(1));
+    if (run.refused || run.absent) return finish({ ok: false, error: `claude -p not started: ${run.reason}` });
+    // detached process-group leader — a stop must reach claude's tool subprocesses too; not on Windows,
+    // where cmd.exe would hand the shim's node a new console instead of our pipes.
+    try { p = spawn(run.file, run.args, { cwd: plan.cwd, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'], env: plan.env, ...(run.viaCmd ? { windowsVerbatimArguments: true } : {}) }); }
     catch (e) { return finish({ ok: false, error: `could not spawn ${argv[0]}: ${e.message}` }); }
-    const killTree = (sig) => { try { process.kill(-p.pid, sig); } catch { try { p.kill(sig); } catch { /* already gone */ } } };
+    // Windows has no process groups: taskkill /T takes the tree.
+    const killTree = process.platform === 'win32'
+      ? () => { killProcessTree(p.pid); }
+      : (sig) => { try { process.kill(-p.pid, sig); } catch { try { p.kill(sig); } catch { /* already gone */ } } };
     stopFn = () => { killTree('SIGTERM'); setTimeout(() => { if (!settled) killTree('SIGKILL'); }, 2000); };
     if (ctrl) ctrl.kills.add(stopFn);
     const t = setTimeout(() => { killTree('SIGKILL'); finish({ ok: false, error: `claude -p timed out after ${Math.round(CLAUDE_TIMEOUT_MS() / 1000)}s` }); }, CLAUDE_TIMEOUT_MS());

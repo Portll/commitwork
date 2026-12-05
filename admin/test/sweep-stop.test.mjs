@@ -4,7 +4,7 @@
 
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { spawn, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -37,7 +37,14 @@ const post = (path) => hit(path, { method: 'POST', headers: { 'x-cw-csrf': csrf 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // the grandchild: a sleep loop tagged with MARKER, started by the fake sweep script
 // fact: no shell around pgrep — Linux pgrep matches its parent sh, whose argv carries MARKER; BSD pgrep excludes ancestors
+// Windows has no pgrep: the fake there records its grandchild's pid, and liveness is a signal-0 probe.
+const PIDFILE = join(TMP, 'grandchild.pid');
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const grandchildren = () => {
+  if (process.platform === 'win32') {
+    let pid; try { pid = Number(readFileSync(PIDFILE, 'utf8')); } catch { return []; }
+    return pid && alive(pid) ? [String(pid)] : [];
+  }
   try { return execFileSync('pgrep', ['-f', MARKER], { encoding: 'utf8' }).trim().split('\n').filter(Boolean); }
   catch (e) { if (e.status === 1) return []; throw e; }
 };
@@ -51,14 +58,29 @@ before(async () => {
     projects: [{ name: 'alpha', path: join(TMP, 'alpha'), area: 'fixarea', manifest: 'security-baseline' }],
   }));
   // stands in for sweep.mjs: prints, spawns a child of its own, waits — the child proves the group signal
-  const fake = join(TMP, 'fakesweep.sh');
-  writeFileSync(fake, `#!/bin/sh\necho "[sweep] fake sweep started"\nsh -c 'while true; do sleep 1; done' ${MARKER} &\nwait $!\n`, { mode: 0o755 });
+  let sweepCmd;
+  if (process.platform === 'win32') {
+    const fake = join(TMP, 'fakesweep.mjs');
+    writeFileSync(fake, [
+      "import { spawn } from 'node:child_process';",
+      "import { writeFileSync } from 'node:fs';",
+      "console.log('[sweep] fake sweep started');",
+      `const g = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', ${JSON.stringify(MARKER)}], { stdio: 'ignore' });`,
+      `writeFileSync(${JSON.stringify(PIDFILE)}, String(g.pid));`,
+      "g.on('exit', () => process.exit(0));",
+    ].join('\n'));
+    sweepCmd = `"${process.execPath}" "${fake}"`;
+  } else {
+    const fake = join(TMP, 'fakesweep.sh');
+    writeFileSync(fake, `#!/bin/sh\necho "[sweep] fake sweep started"\nsh -c 'while true; do sleep 1; done' ${MARKER} &\nwait $!\n`, { mode: 0o755 });
+    sweepCmd = `/bin/sh ${fake}`;
+  }
 
   const port = await freePort();
   localPort = await freePort();
   child = spawn(process.execPath, [SERVE], {
     env: { ...process.env, CW_AUTH_STORE: join(TMP, 'users.json'), CW_REGISTRY: join(TMP, 'projects.json'),
-      CW_ADMIN_PORT: String(port), CW_ADMIN_LOCAL_PORT: String(localPort), CW_SWEEP_CMD: `/bin/sh ${fake}` },
+      CW_ADMIN_PORT: String(port), CW_ADMIN_LOCAL_PORT: String(localPort), CW_SWEEP_CMD: sweepCmd },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   for (let i = 0; i < 120 && !csrf; i++) {
@@ -70,7 +92,7 @@ before(async () => {
 
 after(() => {
   child?.kill('SIGKILL');
-  if (process.platform !== 'win32') for (const p of grandchildren()) { try { process.kill(Number(p), 'SIGKILL'); } catch { /* gone */ } }
+  for (const p of grandchildren()) { try { process.kill(Number(p), 'SIGKILL'); } catch { /* gone */ } }
   rmSync(TMP, { recursive: true, force: true });
 });
 
@@ -98,7 +120,7 @@ describe('the ■ actually stops', () => {
     assert.ok(Array.isArray(r.json.known) && r.json.known.includes('sweep'));
   });
 
-  test('stop kills the whole process GROUP — a grandchild must not survive', { skip: process.platform === 'win32' && 'process groups, pgrep and the sh fake sweep are POSIX' }, async () => {
+  test('stop kills the whole process GROUP — a grandchild must not survive', async () => {
     assert.equal((await post('/api/sweep?project=fixarea')).json.started, true);
     // wait for the fake sweep to have spawned its own child. Until exactly one: each second the
     // grandchild's loop forks to run `sleep`, and until that fork execs it carries the same argv,
@@ -114,7 +136,7 @@ describe('the ■ actually stops', () => {
       'the grandchild outlived the stop — signalling the parent pid alone orphans the scanner tree while the panel claims "stopped"');
   });
 
-  test('a stopped run reports STOPPED, never done — and carries who and how', { skip: process.platform === 'win32' && 'process groups, pgrep and the sh fake sweep are POSIX' }, async () => {
+  test('a stopped run reports STOPPED, never done — and carries who and how', async () => {
     const s = (await hit('/api/status?project=fixarea')).json.sweep;
     assert.equal(s.running, false);
     assert.equal(s.phase, 'stopped', 'a killed run must never borrow the completed phase');

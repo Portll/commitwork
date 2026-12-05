@@ -10,8 +10,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, chmodSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeNodeFake } from '../../lib/test/lib/node-fake.mjs';
 
 const SETUP = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'setup.mjs');
 
@@ -22,34 +23,44 @@ const STUB = `#!/bin/sh
 cp "$0" "$(dirname "$0")/$2"
 `;
 
+// win32 setup consults scoop, not brew, and runs .cmd shims; the stub is a .cmd over this node script.
+const WIN = process.platform === 'win32';
+const STUB_JS = `import { copyFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const [verb, name] = process.argv.slice(2);
+const dir = dirname(fileURLToPath(import.meta.url));
+if (verb === 'install') copyFileSync(join(dir, 'scoop.cmd'), join(dir, name + '.cmd'));
+`;
+
 function rig(t, tools) {
   const d = mkdtempSync(join(tmpdir(), 'cw-setup-replan-'));
   t.after(() => rmSync(d, { recursive: true, force: true }));
   const bin = join(d, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'brew'), STUB);
-  chmodSync(join(bin, 'brew'), 0o755);
+  if (WIN) writeNodeFake(bin, 'scoop', STUB_JS);
+  else { writeFileSync(join(bin, 'brew'), STUB); chmodSync(join(bin, 'brew'), 0o755); }
   writeFileSync(join(d, 'catalog.json'), JSON.stringify({ tools }));
-  const run = (args) => execFileSync(process.execPath, [SETUP, ...args], {
-    encoding: 'utf8',
-    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: join(d, 'home'), CW_INSTALL_CATALOG: join(d, 'catalog.json') },
-  });
+  const sys = process.env.SystemRoot || 'C:\\Windows';
+  const env = WIN
+    ? { PATH: [bin, join(sys, 'System32')].join(delimiter), PATHEXT: process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD', SystemRoot: sys, HOME: join(d, 'home'), USERPROFILE: join(d, 'home'), CW_INSTALL_CATALOG: join(d, 'catalog.json') }
+    : { PATH: `${bin}:/usr/bin:/bin`, HOME: join(d, 'home'), CW_INSTALL_CATALOG: join(d, 'catalog.json') };
+  const run = (args) => execFileSync(process.execPath, [SETUP, ...args], { encoding: 'utf8', env });
   return { bin, run };
 }
 
 // `cargo` must be a manager setup knows; the stub PATH holds no real one.
 const TOOLS = {
-  cargo: { why: 'a manager brew installs', brew: 'cargo', url: 'https://example.invalid/cargo' },
+  cargo: { why: 'a manager brew installs', brew: 'cargo', scoop: 'cargo', url: 'https://example.invalid/cargo' },
   'zz-audit': { why: 'installable only by cargo', cargo: 'cargo install zz-audit --locked', url: 'https://example.invalid/zz-audit' },
 };
 
-test('a tool whose manager arrives during the run is installed in the same --yes run', {
-  skip: process.platform === 'win32' && 'setup does not consult brew on win32, and the stub managers are sh scripts',
-}, (t) => {
+test('a tool whose manager arrives during the run is installed in the same --yes run', (t) => {
   const { bin, run } = rig(t, TOOLS);
   const out = run(['--yes']);
-  assert.ok(existsSync(join(bin, 'cargo')), out);
-  assert.ok(existsSync(join(bin, 'zz-audit')), `zz-audit waited for a second run:\n${out}`);
+  const ext = WIN ? '.cmd' : '';
+  assert.ok(existsSync(join(bin, `cargo${ext}`)), out);
+  assert.ok(existsSync(join(bin, `zz-audit${ext}`)), `zz-audit waited for a second run:\n${out}`);
   assert.match(out, /installed: cargo, zz-audit/);
 });
 

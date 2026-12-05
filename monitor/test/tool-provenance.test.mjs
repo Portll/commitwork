@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { _toolProvenance } from '../extractors.mjs';
 import { probeToolVersion, VERSION_LINE, NULL_VERSIONS } from '../tool-version.mjs';
+import { nodeShim } from './lib/fake-bin.mjs';
 
 const T = mkdtempSync(join(tmpdir(), 'cw-prov-'));
 const dirWith = (checkId, body) => {
@@ -69,9 +70,10 @@ test('multiple tools behind one check keep separate provenance', () => {
     'a check with two tools has two provenances; collapsing them loses which produced which half');
 });
 
-test('probeToolVersion reads the TOOL\'s version line, not its runtime\'s', { skip: process.platform === 'win32' && 'the fake tool is a #!/bin/sh stub the product execs as a binary' }, () => {
-  const bin = join(T, 'fake-govulncheck');
-  writeFileSync(bin, '#!/bin/sh\necho "Go: go1.26.6"\necho "Scanner: govulncheck@v1.7.0"\n', { mode: 0o755 });
+test('probeToolVersion reads the TOOL\'s version line, not its runtime\'s', () => {
+  let bin = join(T, 'fake-govulncheck');
+  if (process.platform === 'win32') bin = nodeShim(bin, { stdout: 'Go: go1.26.6\nScanner: govulncheck@v1.7.0\n' });
+  else writeFileSync(bin, '#!/bin/sh\necho "Go: go1.26.6"\necho "Scanner: govulncheck@v1.7.0"\n', { mode: 0o755 });
   const old = process.env.CW_GOVULNCHECK_BIN;
   process.env.CW_GOVULNCHECK_BIN = bin;
   try {

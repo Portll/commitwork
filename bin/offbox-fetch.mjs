@@ -18,7 +18,10 @@ const receiptPath = (p) => `${p}.receipt.json`;
 
 function gh(env, args, opts = {}) {
   const bin = env.CW_GH || 'gh';
-  const r = spawnSync(bin, args, { encoding: 'utf8', env, timeout: opts.timeoutMs || 60_000 });
+  // win32 cannot exec a script by name: a CW_GH naming one runs under node.
+  const script = process.platform === 'win32' && /\.(mjs|cjs|js)$/i.test(bin);
+  const r = script && !existsSync(bin) ? { error: { code: 'ENOENT' } }
+    : spawnSync(script ? process.execPath : bin, script ? [bin, ...args] : args, { encoding: 'utf8', env, timeout: opts.timeoutMs || 60_000 });
   if (r.error && r.error.code === 'ENOENT') return { missing: true, status: null, stdout: '', stderr: `${bin} not found` };
   return { missing: false, status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
 }

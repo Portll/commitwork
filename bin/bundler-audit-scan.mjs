@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { join, relative, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { classifyWorktreePath } from '../monitor/worktree-paths.mjs';
+import { windowsSpawnPlan } from '../lib/win-spawn.mjs';
 
 const [repoDir, outJson] = process.argv.slice(2);
 if (!repoDir || !outJson) { console.error('usage: bundler-audit-scan.mjs <repoDir> <outJson>'); process.exit(2); }
@@ -37,6 +38,14 @@ if (!repoDir || !outJson) { console.error('usage: bundler-audit-scan.mjs <repoDi
 const SKIP = new Set(['.git', 'node_modules', 'vendor', 'tmp', 'target', 'dist', 'build', '.bundle']);
 
 /** Every Gemfile.lock in the tree, root first, bounded so a huge monorepo cannot stall the lane. */
+// gem installs bundle-audit as a .bat on Windows, which node runs only through cmd.exe.
+function runBundleAudit(args, opts) {
+  if (process.platform !== 'win32') return execFileSync('bundle-audit', args, opts);
+  const plan = windowsSpawnPlan('bundle-audit', args);
+  if (plan.refused || plan.absent) throw new Error(plan.reason);
+  return execFileSync(plan.file, plan.args, plan.viaCmd ? { ...opts, windowsVerbatimArguments: true } : opts);
+}
+
 function findLockfiles(root, maxDepth = 6, cap = 25) {
   const found = [];
   if (existsSync(join(root, 'Gemfile.lock'))) found.push(join(root, 'Gemfile.lock'));
@@ -98,7 +107,7 @@ try {
       // guard was meant to fetch once, but `_scanned` only grows on SUCCESS — so when the first
       // lockfile failed, every later one re-fetched too, the opposite of the intent.
       try {
-        execFileSync('bundle-audit', ['check', '--update', '-F', 'json', '-o', out], { cwd: dirname(lock), stdio: ['ignore', 'pipe', 'pipe'] });
+        runBundleAudit(['check', '--update', '-F', 'json', '-o', out], { cwd: dirname(lock), stdio: ['ignore', 'pipe', 'pipe'] });
       } catch (e) {
         const first = typeof e.status === 'number' ? e.status : 3;
         // Only a FAILED FETCH is worth retrying. A real findings run (exit 1) already wrote its
@@ -106,7 +115,7 @@ try {
         if (first > 1 || existsSync(out)) status = first;
         else {
           try {
-            execFileSync('bundle-audit', ['check', '-F', 'json', '-o', out], { cwd: dirname(lock), stdio: ['ignore', 'pipe', 'pipe'] });
+            runBundleAudit(['check', '-F', 'json', '-o', out], { cwd: dirname(lock), stdio: ['ignore', 'pipe', 'pipe'] });
             offline = true;
           } catch (e2) { status = typeof e2.status === 'number' ? e2.status : 3; }
         }

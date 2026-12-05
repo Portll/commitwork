@@ -13,13 +13,17 @@
 // is provably the same live process. Pid AND start, as in bin/lib/single-flight.mjs: pids wrap.
 import { spawnSync } from 'node:child_process';
 import { processState } from '../lib/pid-alive.mjs';
+import { safeSpawnSync } from '../lib/win-spawn.mjs';
 
 // CW_DOCKER read at CALL time so tests can point it at a fake (CLAUDE.md: never at module load).
 const dockerBin = () => process.env.CW_DOCKER || 'docker';
 const safe = (s) => String(s == null ? '' : s).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 60);
 
 function run(args, timeoutMs = 30_000) {
-  const r = spawnSync(dockerBin(), args, { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024 });
+  // On Windows a docker wrapper may be a .cmd, which only win-spawn runs (checked, never escaped), as in images.mjs.
+  const spawnFn = process.platform === 'win32' ? safeSpawnSync : spawnSync;
+  const r = spawnFn(dockerBin(), args, { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 * 1024 });
+  if (r.refused) return { ok: false, refused: true, status: null, out: '', err: r.reason };
   if (r.error && r.error.code === 'ENOENT') return { ok: false, absent: true, out: '' };
   return { ok: r.status === 0, status: r.status, out: String(r.stdout || ''), err: String(r.stderr || '') };
 }

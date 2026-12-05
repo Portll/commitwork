@@ -48,7 +48,8 @@ function fixtureStore() {
     noisepack: { repo: 't/noise', commit: C2, url: 'https://example.invalid/noise', license: 'LGPL-3.0-only', base: '', entry: null, defaultSev: '',
       undeterminedReason: 'measured to be noise in this test', files: { 'b.yar': sha(ruleB) } },
   } }));
-  const fake = put(tmp('cw-yara-bin-'), 'yr', FAKE_YR);
+  // win32 cannot exec a shebang script; there the fake is a .cjs, which yara-witness runs with node.
+  const fake = put(tmp('cw-yara-bin-'), process.platform === 'win32' ? 'yr.cjs' : 'yr', FAKE_YR);
   chmodSync(fake, 0o755);
   return { mirror, tools, pins, fake };
 }
@@ -93,9 +94,6 @@ describe('yara-rules', () => {
   });
 });
 
-// scanTree execs CW_YR_BIN directly, and Windows cannot exec the shebang fake.
-const FAKE_EXEC = { skip: process.platform === 'win32' && 'Windows cannot exec the shebang fake yr' };
-
 describe('yara-witness', () => {
   test('helpers: score sets severity, an undetermined pack stays undetermined, meta pairs become an object', () => {
     assert.equal(sevFor({ defaultSev: 'med' }, { score: 85 }), 'high');
@@ -112,13 +110,13 @@ describe('yara-witness', () => {
     assert.match(r.summary.voidReason, /yara-x is not installed/);
   });
 
-  test('rules not installed is a void that names the fix', FAKE_EXEC, () => {
+  test('rules not installed is a void that names the fix', () => {
     const s = fixtureStore();
     const r = withEnv({ CW_YARA_RULE_PINS: s.pins, CW_TOOLS_ROOT: s.tools, CW_YR_BIN: s.fake }, () => scanTree(tmp('cw-yara-t-')));
     assert.match(r.summary.voidReason, /yara-rules\.mjs --install/);
   });
 
-  test('matches become rows with attribution; a noise pack goes to undetermined; divergence is stated both ways', FAKE_EXEC, async () => {
+  test('matches become rows with attribution; a noise pack goes to undetermined; divergence is stated both ways', async () => {
     const { env } = await installedEnv();
     const root = tmp('cw-yara-tree-');
     put(root, 'a/shell.php', '<?php // FAKE-SIG\n');
@@ -137,7 +135,7 @@ describe('yara-witness', () => {
     assert.ok(r.summary.skippedPaths.includes('node_modules'));
   });
 
-  test('unparsed output is a declared partial read; the report is deterministic', FAKE_EXEC, async () => {
+  test('unparsed output is a declared partial read; the report is deterministic', async () => {
     const { env } = await installedEnv();
     const root = tmp('cw-yara-tree-');
     put(root, 'a.php', '<?php // FAKE-SIG\n');

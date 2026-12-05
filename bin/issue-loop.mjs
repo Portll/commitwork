@@ -32,6 +32,7 @@ import { outDirFor, registry, CW } from '../monitor/area.mjs';
 import { resolvePaths, loadJSON, writeTextAtomic } from '../cra/lib.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
 import { claudeArgs, claudeSpawnPlan, PROFILES, ISSUE_LOOP_TOOLS } from '../lib/claude-spawn.mjs';
+import { shimAwarePlan } from '../lib/win-spawn.mjs';
 import { judgeTranscriptText, BLOCKING_RULES } from '../monitor/agent-run-judge.mjs';
 import { llmEnv } from './lib/scanner-env.mjs';
 
@@ -58,7 +59,10 @@ const compactStamp = (iso) => iso.replace(/[-:TZ.]/g, '').slice(0, 14);
 const OUT_CAP = 32 * 1024 * 1024;
 function runAgent({ argv, env }, file, cwd, timeoutMin, label) {
   return new Promise((done) => {
-    const child = spawn(argv[0], [...argv.slice(1), file], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // A Windows claude may be a .cmd, which node runs only through cmd.exe, with every argument checked.
+    const run = shimAwarePlan(argv[0], [...argv.slice(1), file]);
+    if (run.refused || run.absent) { done({ status: 127, stdout: '', stderr: `spawn failed: ${run.reason}`, truncated: false }); return; }
+    const child = spawn(run.file, run.args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], ...(run.viaCmd ? { windowsVerbatimArguments: true } : {}) });
     let out = '', err = '', timedOut = false, truncated = false;
     child.stdout.on('data', (d) => { if (out.length < OUT_CAP) out += d; else truncated = true; });
     child.stderr.on('data', (d) => { if (err.length < OUT_CAP) err += d; });

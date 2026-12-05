@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  compareTools, observeTools, readBaseline, readRoster, runLens, acceptBaseline, sha256File,
+  compareTools, observeTools, readBaseline, readRoster, runLens, acceptBaseline, sha256File, execTool,
 } from '../scanner-binary.mjs';
+import { nodeShim } from './lib/fake-bin.mjs';
 
 const dirs = [];
 after(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
@@ -90,16 +91,18 @@ describe('baseline discipline', () => {
     await env({ CW_SCANNER_BASELINE: join(dir, 'absent.json') }, async () => { assert.equal(readBaseline(), null); })();
   });
 
-  test('--accept pins observed tools atomically, and the next run reads ok', { skip: process.platform === 'win32' && 'the fake tool is a #!/bin/sh stub the product execs as a binary' }, async () => {
+  test('--accept pins observed tools atomically, and the next run reads ok', async () => {
     const dir = scratch();
     const roster = join(dir, 'roster.json');
     const base = join(dir, 'base.json');
-    const tool = join(dir, 'fakescan');
-    writeFileSync(tool, '#!/bin/sh\necho fakescan 1.0.0\n', { mode: 0o755 });
+    const WIN = process.platform === 'win32';
+    let tool = join(dir, 'fakescan');
+    if (WIN) tool = nodeShim(tool, { stdout: 'fakescan 1.0.0\n' });
+    else writeFileSync(tool, '#!/bin/sh\necho fakescan 1.0.0\n', { mode: 0o755 });
     writeFileSync(roster, JSON.stringify({ tools: [{ name: 'fakescan', versionArgs: ['--version'] }] }));
     const exec = (cmd, args, opts) => (cmd === 'which' || cmd === 'where')
       ? `${tool}\n`
-      : execFileSync(cmd, args, opts);
+      : execTool(cmd, args, opts);
     await env({ CW_SCANNER_ROSTER: roster, CW_SCANNER_BASELINE: base, CW_NOW: '2026-08-27T00:00:00.000Z' }, async () => {
       const first = await runLens({ exec });
       assert.equal(first.state, 'no-baseline');
@@ -112,7 +115,8 @@ describe('baseline discipline', () => {
       assert.equal(second.state, 'ok');
       assert.equal(second.rows[0].state, 'ok');
       // The binary is swapped, the version claim kept — the lens must see through it.
-      writeFileSync(tool, '#!/bin/sh\n# different bytes\necho fakescan 1.0.0\n', { mode: 0o755 });
+      if (WIN) nodeShim(join(dir, 'fakescan'), { stdout: 'fakescan 1.0.0\n', note: 'different bytes' });
+      else writeFileSync(tool, '#!/bin/sh\n# different bytes\necho fakescan 1.0.0\n', { mode: 0o755 });
       const third = await runLens({ exec });
       assert.equal(third.rows[0].state, 'swapped');
     })();

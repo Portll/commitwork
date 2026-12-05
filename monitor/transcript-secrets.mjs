@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { join, relative, basename } from 'node:path';
 import { isMainModule } from '../lib/is-main.mjs';
+import { safeSpawnSync } from '../lib/win-spawn.mjs';
 import { nowISO } from '../lib/clock.mjs';
 import { scanBuffer, VERDICT } from '../bin/secrets-sweep.mjs';
 import { sinceMs } from './agent-run-judge.mjs';
@@ -83,10 +84,13 @@ export function scanRoot(root, { sinceAt, env = process.env } = {}) {
 
 // gitleaks reads a directory, so the in-window files are hard-linked into a scratch directory; a
 // volume that refuses the link falls back to one run per file. --redact keeps values out of its report.
+// Windows: a gitleaks.cmd wrapper runs through lib/win-spawn.mjs, which refuses cmd.exe metacharacters.
+const runTool = (...a) => (process.platform === 'win32' ? safeSpawnSync : spawnSync)(...a);
+
 export function gitleaksWitness(scans, { env = process.env } = {}) {
   const bin = env.CW_TRANSCRIPT_GITLEAKS || 'gitleaks';
   if (bin === 'off') return { tool: 'gitleaks', state: 'off' };
-  const probe = spawnSync(bin, ['version'], { encoding: 'utf8' });
+  const probe = runTool(bin, ['version'], { encoding: 'utf8' });
   if (probe.error && probe.error.code === 'ENOENT') return { tool: 'gitleaks', state: 'absent' };
   if (probe.error || probe.status !== 0) return { tool: 'gitleaks', state: 'failed', why: probe.error ? probe.error.message : `version exited ${probe.status}` };
   const version = String(probe.stdout || '').trim().split('\n')[0];
@@ -94,7 +98,7 @@ export function gitleaksWitness(scans, { env = process.env } = {}) {
   const perFile = new Map(); const errors = [];
   const run = (source, relOf) => {
     const report = join(scratch, `report-${perFile.size}-${Math.random().toString(36).slice(2)}.json`);
-    const r = spawnSync(bin, ['detect', '--no-git', '--no-banner', '--redact', '--source', source, '--report-format', 'json', '--report-path', report], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const r = runTool(bin, ['detect', '--no-git', '--no-banner', '--redact', '--source', source, '--report-format', 'json', '--report-path', report], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     if (r.error || (r.status !== 0 && r.status !== 1)) { errors.push(`${basename(source)}: ${r.error ? r.error.message : `exited ${r.status}: ${String(r.stderr || '').trim().slice(0, 200)}`}`); return; }
     let rows = [];
     try { rows = JSON.parse(readFileSync(report, 'utf8')); } catch (e) { errors.push(`${basename(source)}: report unreadable (${e.message})`); return; }

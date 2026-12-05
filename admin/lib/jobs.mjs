@@ -14,6 +14,7 @@
 
 import { spawn } from 'node:child_process';
 import { quotedArgv } from '../../lib/posix-shell.mjs';
+import { killTree } from '../../lib/proc-tree.mjs';
 import { readFileSync, writeFileSync, appendFileSync, mkdirSync, chmodSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir } from 'node:os';
@@ -489,6 +490,8 @@ export function stopJob(kind, { by = 'operator' } = {}) {
   j.phase = 'stopped';
   feed(j, `[serve] STOP requested by ${by} — signalling the process group`);
   const signal = (sig) => {
+    // Windows has no process groups and no SIGTERM: taskkill /T /F ends the whole tree.
+    if (process.platform === 'win32') { const k = killTree(j.proc.pid); return k.ok && !k.alreadyGone; }
     // negative pid = the whole process group. ESRCH just means it already exited.
     try { process.kill(-j.proc.pid, sig); return true; }
     catch (e) { if (e.code === 'ESRCH') return false; try { j.proc.kill(sig); return true; } catch { return false; } }

@@ -68,6 +68,11 @@ test('scanRoot: oversize and unreadable files are stated, never clean', (t) => {
 function stubGitleaks(dir, body) {
   const p = join(dir, 'gitleaks-stub.cjs');
   writeFileSync(p, body);
+  if (process.platform === 'win32') {
+    const cmd = join(dir, 'gitleaks.cmd');
+    writeFileSync(cmd, `@"${process.execPath}" "${p}" %*\r\n`);
+    return cmd;
+  }
   const sh = join(dir, 'gitleaks');
   writeFileSync(sh, `#!/bin/sh\nexec "${process.execPath}" "${p}" "$@"\n`);
   chmodSync(sh, 0o755);
@@ -84,7 +89,7 @@ const rows = files.filter((f) => f.endsWith('leak.jsonl')).map((f) => ({ RuleID:
 fs.writeFileSync(report, JSON.stringify(rows)); process.exit(rows.length ? 1 : 0);
 `;
 
-test('the lens: gitleaks is a second witness (ran, off, absent, failed), roots absent are stated, exit codes follow', { skip: process.platform === 'win32' && 'the fake gitleaks is a #!/bin/sh stub the product execs as a binary' }, (t) => {
+test('the lens: gitleaks is a second witness (ran, off, absent, failed), roots absent are stated, exit codes follow', (t) => {
   const root = fixtureRoot(t);
   const bindir = mkdtempSync(join(tmpdir(), 'cw-gl-')); t.after(() => rmSync(bindir, { recursive: true, force: true }));
   const env = { CW_NOW: NOW, CW_TRANSCRIPT_GITLEAKS: stubGitleaks(bindir, REPORTING_STUB) };
@@ -121,7 +126,7 @@ test('the lens: gitleaks is a second witness (ran, off, absent, failed), roots a
   assert.ok(!cli.stdout.includes(TOKEN.slice(4, 12)));
 });
 
-test('gitleaksWitness: only files the scanner saw are handed over, hard-linked, never the originals\' paths in the report', { skip: process.platform === 'win32' && 'the fake gitleaks is a #!/bin/sh stub the product execs as a binary' }, (t) => {
+test('gitleaksWitness: only files the scanner saw are handed over, hard-linked, never the originals\' paths in the report', (t) => {
   const root = fixtureRoot(t);
   const bindir = mkdtempSync(join(tmpdir(), 'cw-gl2-')); t.after(() => rmSync(bindir, { recursive: true, force: true }));
   const w = gitleaksWitness([{ root, present: true, scannedFiles: [{ abs: join(root, 'proj-a', 'leak.jsonl'), rel: 'proj-a/leak.jsonl' }] }], { env: { CW_TRANSCRIPT_GITLEAKS: stubGitleaks(bindir, REPORTING_STUB) } });

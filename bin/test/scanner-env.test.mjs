@@ -54,7 +54,7 @@ test('the MCP server uses the same filter', () => {
 test('the CodeQL remediation lane spawns claude through the builder: llmEnv and a closed tool list', () => {
   const s = src('admin/routes/codeql-remediation.mjs');
   assert.match(s, /claudeSpawnPlan\(PROFILES\.codeql\b/);
-  assert.match(s, /spawn\(argv\[0\], argv\.slice\(1\), \{[^}]*env: plan\.env/);
+  assert.match(s, /spawn\(run\.file, run\.args, \{[^}]*env: plan\.env/);
   const b = src('lib/claude-spawn.mjs');
   assert.match(b, /codeql: Object\.freeze\(\{[^}]*tools: 'Read,Grep,Glob'/);
   assert.match(b, /env: llmEnv\(env\)/);

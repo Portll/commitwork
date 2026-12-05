@@ -15,11 +15,24 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { checkTimeoutSec, runCheckLocal } from '../commitwork.mjs';
 import { containerName, killByPrefix, reapOrphans } from '../../monitor/containers.mjs';
+import { writeExeFake } from '../../lib/test/lib/node-fake.mjs';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'cw-timeout-'));
 
 // Fake docker: records every invocation, reports one running container per queried prefix.
 function fakeDocker(dir, { running = [] } = {}) {
+  // Windows cannot exec the sh fake, and a .cmd would be refused the ^ and " in the docker filters:
+  // the same behaviour as node under the name docker.exe.
+  if (process.platform === 'win32') {
+    const fake = writeExeFake(dir, 'docker', `const fs = await import('node:fs');
+const { basename } = await import('node:path');
+// node reads the subcommand as its script and resolves it to a path.
+const a = [basename(process.argv[1]), ...process.argv.slice(2)];
+fs.appendFileSync(process.env.FAKE_LOG, a.join(' ') + '\\n');
+if (a[0] === 'ps') process.stdout.write(${JSON.stringify(running.map((n) => `${n}\n`).join(''))});`);
+    process.env.NODE_OPTIONS = fake.env.NODE_OPTIONS;
+    return fake.file;
+  }
   const p = join(dir, 'docker');
   writeFileSync(p, `#!/bin/sh
 echo "$@" >> "$FAKE_LOG"
@@ -34,12 +47,13 @@ exit 0
 }
 const withDocker = (opts, fn) => {
   const dir = tmp(); const log = join(dir, 'calls.log');
-  const prev = { d: process.env.CW_DOCKER, l: process.env.FAKE_LOG };
+  const prev = { d: process.env.CW_DOCKER, l: process.env.FAKE_LOG, o: process.env.NODE_OPTIONS };
   process.env.CW_DOCKER = fakeDocker(dir, opts); process.env.FAKE_LOG = log;
   try { return fn(() => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []), dir); }
   finally {
     if (prev.d === undefined) delete process.env.CW_DOCKER; else process.env.CW_DOCKER = prev.d;
     if (prev.l === undefined) delete process.env.FAKE_LOG; else process.env.FAKE_LOG = prev.l;
+    if (prev.o === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = prev.o;
   }
 };
 const withEnv = (vars, fn) => {
@@ -51,7 +65,6 @@ const withEnv = (vars, fn) => {
 
 // ── the bound ───────────────────────────────────────────────────────────────────────────────────
 
-const fakeDockerRuns = { skip: process.platform === 'win32' && 'the fake docker is a sh script, which Windows cannot exec' };
 
 test('timeoutSec resolves manifest → env → default, and a nonsense value never disables the bound', () => {
   withEnv({ CW_CHECK_TIMEOUT_SEC: null }, () => {
@@ -116,7 +129,7 @@ test('the partial report is set aside and the exit witness says 124 — a trunca
   });
 });
 
-test('the containers the check started are removed by name — killing sh leaves them running', fakeDockerRuns, () => {
+test('the containers the check started are removed by name — killing sh leaves them running', () => {
   withDocker({ running: ['cw-cli-repo-slow-scan'] }, (calls) => {
     const dir = tmp();
     const r = withEnv({ CW_REPORT_DIR: dir, CW_SLICE: null, CW_REPO_SLUG: null }, () =>
@@ -127,7 +140,7 @@ test('the containers the check started are removed by name — killing sh leaves
   });
 });
 
-test('a leftover container is removed BEFORE the command starts, or `docker run --name` would refuse', fakeDockerRuns, () => {
+test('a leftover container is removed BEFORE the command starts, or `docker run --name` would refuse', () => {
   withDocker({ running: ['cw-cli-repo-fast-scan'] }, (calls) => {
     const dir = tmp();
     withEnv({ CW_REPORT_DIR: dir }, () => runCheckLocal({ id: 'fast', local: ['true'] }, dir));
@@ -159,7 +172,7 @@ test('container names are deterministic and path-safe, so a kill can find them w
     assert.equal(containerName('x'), 'cw-cli-repo-x', 'outside a sweep the slice is `cli`, never blank'));
 });
 
-test('the reaper spares every LIVE slice and removes only the rest — concurrent areas are not orphans', fakeDockerRuns, () => {
+test('the reaper spares every LIVE slice and removes only the rest — concurrent areas are not orphans', () => {
   withDocker({ running: ['cw-sweep-A-r1-deps-osv', 'cw-sweep-B-r2-sast', 'cw-sweep-DEAD-r3-sast'] }, (calls) => {
     const r = reapOrphans(['sweep-A', 'sweep-B']);
     assert.deepEqual(r.orphans, ['cw-sweep-DEAD-r3-sast']);

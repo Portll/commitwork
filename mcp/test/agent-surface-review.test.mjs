@@ -7,10 +7,11 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync, readFileSync, realpathSync, chmodSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fakeNode } from './lib/fake-node.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SERVER = join(REPO, 'mcp', 'server.mjs');
@@ -65,15 +66,16 @@ describe('run_checks targets an absolute git work tree, resolved, outside the cr
     }
   });
 
-  test('NOT VACUOUS: a git work tree passes, and the runner is handed its realpath', { skip: process.platform === 'win32' && 'the fake node is a shebang script' }, () => {
-    // a fake `node` on PATH stands in for the runner and records its argv; nothing is scanned
-    const fake = join(T, 'fakebin');
-    mkdirSync(fake, { recursive: true });
-    writeFileSync(join(fake, 'node'), `#!/bin/sh\nprintf '%s\\n' "$@" > ${JSON.stringify(join(T, 'runner-argv.txt'))}\n`);
-    chmodSync(join(fake, 'node'), 0o755);
+  test('NOT VACUOUS: a git work tree passes, and the runner is handed its realpath', () => {
+    // a fake `node` stands in for the runner and records its argv; nothing is scanned
+    const argvFile = JSON.stringify(join(T, 'runner-argv.txt'));
+    const fake = fakeNode(join(T, 'fakebin'), {
+      sh: `printf '%s\\n' "$@" > ${argvFile}`,
+      js: `writeFileSync(${argvFile}, args.join('\\n') + '\\n'); process.exit(0);`,
+    });
     symlinkSync(GITREPO, join(T, 'repo-link'));
     // CW_MCP_REPO_ROOTS: an empty allowlist allows nothing, and this test is the non-vacuous arm
-    const r = call('run_checks', { repo: join(T, 'repo-link'), manifest: 'quality-gates', group: 'boot-pass' }, { PATH: `${fake}:${process.env.PATH}`, CW_REPORT_DIR: join(T, 'reports'), CW_MCP_REPO_ROOTS: T });
+    const r = call('run_checks', { repo: join(T, 'repo-link'), manifest: 'quality-gates', group: 'boot-pass' }, { ...fake, CW_REPORT_DIR: join(T, 'reports'), CW_MCP_REPO_ROOTS: T });
     assert.equal(r.isError, false, r.text);
     const argv = readFileSync(join(T, 'runner-argv.txt'), 'utf8').split('\n');
     assert.equal(argv[argv.indexOf('--repo') + 1], GITREPO, 'the runner got the link, not what it resolves to');

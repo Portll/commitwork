@@ -15,12 +15,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, rmSync, chmodSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeNodeFake } from '../../lib/test/lib/node-fake.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCAN = join(REPO, 'bin', 'bundler-audit-scan.mjs');
-const posix = { skip: process.platform === 'win32' && 'the fake bundle-audit is a sh script, which Windows cannot exec' };
 
 // The fake answers by MODE, and only ever misbehaves when --update is present — that is the whole
 // distinction the script draws: a failed FETCH is retryable, a failed SCAN is not.
@@ -44,13 +44,26 @@ printf '{"results":[]}' > "$out"
 exit 0
 `;
 
+// The same fake for win32, which cannot exec a sh script.
+const FAKE_JS = `import { writeFileSync } from 'node:fs';
+const a = process.argv.slice(2);
+const out = a[a.indexOf('-o') + 1];
+if (a.includes('--update')) {
+  const m = process.env.FAKE_MODE;
+  if (m === 'fetch-fail') process.exit(1);
+  if (m === 'findings') { writeFileSync(out, '{"results":[{"gem":"rack","cve":"CVE-2020-0001"}]}'); process.exit(1); }
+  if (m === 'hard-fail') process.exit(3);
+}
+writeFileSync(out, '{"results":[]}');
+`;
+
 /** A scratch repo with one root lockfile, plus a PATH whose bundle-audit is the fake above. */
 function scratch() {
   const d = mkdtempSync(join(tmpdir(), 'cw-ba-offline-'));
   const bin = join(d, 'fakebin');
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, 'bundle-audit'), FAKE);
-  chmodSync(join(bin, 'bundle-audit'), 0o755);
+  if (process.platform === 'win32') writeNodeFake(bin, 'bundle-audit', FAKE_JS);
+  else { writeFileSync(join(bin, 'bundle-audit'), FAKE); chmodSync(join(bin, 'bundle-audit'), 0o755); }
   const repo = join(d, 'repo');
   mkdirSync(repo, { recursive: true });
   writeFileSync(join(repo, 'Gemfile.lock'), 'GEM\n  specs:\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n');
@@ -64,12 +77,12 @@ function run(s, mode) {
   // pass vacuously against an empty string.
   const r = spawnSync(process.execPath, [SCAN, s.repo, s.out], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, FAKE_MODE: mode },
+    env: { ...process.env, PATH: `${s.bin}${delimiter}${process.env.PATH}`, FAKE_MODE: mode },
   });
   return { code: typeof r.status === 'number' ? r.status : -1, stderr: r.stderr ?? '' };
 }
 
-test('a FAILED FETCH falls back to the cached database and still writes an artifact', posix, () => {
+test('a FAILED FETCH falls back to the cached database and still writes an artifact', () => {
   const s = scratch();
   try {
     const { code, stderr } = run(s, 'fetch-fail');
@@ -80,7 +93,7 @@ test('a FAILED FETCH falls back to the cached database and still writes an artif
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('the offline fallback SAYS SO on stderr — a stale database is a weaker witness', posix, () => {
+test('the offline fallback SAYS SO on stderr — a stale database is a weaker witness', () => {
   const s = scratch();
   try {
     const { stderr } = run(s, 'fetch-fail');
@@ -89,7 +102,7 @@ test('the offline fallback SAYS SO on stderr — a stale database is a weaker wi
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('a real findings run is NOT retried — exit 1 with output is an answer, not a failure', posix, () => {
+test('a real findings run is NOT retried — exit 1 with output is an answer, not a failure', () => {
   const s = scratch();
   try {
     const { code, stderr } = run(s, 'findings');
@@ -102,7 +115,7 @@ test('a real findings run is NOT retried — exit 1 with output is an answer, no
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('a hard tool failure is NOT retried and writes NO artifact', posix, () => {
+test('a hard tool failure is NOT retried and writes NO artifact', () => {
   const s = scratch();
   try {
     const { code } = run(s, 'hard-fail');
@@ -112,7 +125,7 @@ test('a hard tool failure is NOT retried and writes NO artifact', posix, () => {
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('a successful fetch reports no offline warning', posix, () => {
+test('a successful fetch reports no offline warning', () => {
   const s = scratch();
   try {
     const { code, stderr } = run(s, 'online');

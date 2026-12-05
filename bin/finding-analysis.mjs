@@ -15,6 +15,7 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { claudeSpawnPlan, PROFILES } from '../lib/claude-spawn.mjs';
+import { shimAwarePlan } from '../lib/win-spawn.mjs';
 import { pickModel } from './issue-llm.mjs';
 import { resolveModelProvider, chatComplete } from '../lib/model-provider.mjs';
 import { splitThinking, parseVerdict } from '../lib/llm-reply.mjs';
@@ -317,9 +318,12 @@ export function claudeCodeAnalyst({ execImpl = execFile, cwd = null, timeoutMs =
     const scratch = plan.cwd;
     const done = (r) => ({ ...r, durationMs: Date.now() - t0 });
 
+    // A Windows claude may be a .cmd, which node runs only through cmd.exe, with every argument checked.
+    const run = shimAwarePlan(plan.file, [...plan.args, prompt]);
     const out = await new Promise((resolve) => {
+      if (run.refused || run.absent) { resolve({ err: new Error(run.reason), stdout: '', stderr: '' }); return; }
       try {
-        execImpl(plan.file, [...plan.args, prompt], { cwd: scratch, env: plan.env, timeout: ms, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8' },
+        execImpl(run.file, run.args, { cwd: scratch, env: plan.env, timeout: ms, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', ...(run.viaCmd ? { windowsVerbatimArguments: true } : {}) },
           (err, stdout, stderr) => resolve({ err, stdout: String(stdout || ''), stderr: String(stderr || '') }));
       } catch (e) { resolve({ err: e, stdout: '', stderr: '' }); }
     });

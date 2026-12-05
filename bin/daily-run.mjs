@@ -135,6 +135,11 @@ function promptFor(digest, refused) {
  * One headless Claude run: no tools, no MCP servers, no settings or hooks, the skill as system prompt,
  * the schema enforced, started in an empty directory so no repository's CLAUDE.md or memory joins it.
  */
+// win32 cannot exec a script by name, and cmd.exe would refuse the schema's quotes: a script runs under node.
+function claudeCommand(bin) {
+  return process.platform === 'win32' && /\.(mjs|cjs|js)$/i.test(bin) ? [process.execPath, [bin]] : [bin, []];
+}
+
 export function runModel(digest, { refused = null, model = null, skill, claudeBin, budgetUsd = DEFAULT_BUDGET_USD, spawn = spawnSync } = {}) {
   const args = claudeArgs({ ...PROFILES.daily, model, outputFormat: 'json', extra: ['--no-session-persistence',
     '--json-schema', readFileSync(schemaPath('daily-suggestions'), 'utf8'),
@@ -142,7 +147,8 @@ export function runModel(digest, { refused = null, model = null, skill, claudeBi
   const started = Date.now();
   const cwd = mkdtempSync(join(tmpdir(), 'cw-daily-run-'));
   let r;
-  try { r = spawn(claudeBin, args, { cwd, env: llmEnv(process.env), input: promptFor(digest, refused), encoding: 'utf8', timeout: MODEL_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }); } finally {
+  const [file, pre] = claudeCommand(claudeBin);
+  try { r = spawn(file, [...pre, ...args], { cwd, env: llmEnv(process.env), input: promptFor(digest, refused), encoding: 'utf8', timeout: MODEL_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 }); } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
   const durationMs = Date.now() - started;
@@ -307,7 +313,10 @@ async function runArea(area, { config, reg, flags }) {
       }
     }
     let cli = 'n/a';
-    if (!flags.suggestions) { try { cli = execFileSync(process.env.CW_CLAUDE_BIN || 'claude', ['--version'], { encoding: 'utf8' }).trim(); } catch { cli = 'unknown'; } }
+    if (!flags.suggestions) {
+      const [file, pre] = claudeCommand(process.env.CW_CLAUDE_BIN || 'claude');
+      try { cli = execFileSync(file, [...pre, '--version'], { encoding: 'utf8' }).trim(); } catch { cli = 'unknown'; }
+    }
     const report = {
       schema: REPORT_SCHEMA, area, batch: digest.batch, previousBatch: digest.previousBatch, digestId: digest.digestId,
       generatedAt: now().toISOString(), ...envelopeFor(digest),

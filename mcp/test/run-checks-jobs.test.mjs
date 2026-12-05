@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, chmodSync,
 import { join, dirname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { fakeNode } from './lib/fake-node.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SERVER = join(REPO, 'mcp', 'server.mjs');
@@ -151,12 +152,12 @@ describe('run_checks as a job', () => {
     } finally { await s.close(); }
   });
 
-  test('a runner that writes no report fails the job with its reason and log tail', { skip: process.platform === 'win32' && 'the fake node is a shebang script' }, async () => {
-    const fake = join(T, 'fakebin-fail');
-    mkdirSync(fake, { recursive: true });
-    writeFileSync(join(fake, 'node'), '#!/bin/sh\necho "runner exploded" >&2\nexit 3\n');
-    chmodSync(join(fake, 'node'), 0o755);
-    const s = server(baseEnv({ PATH: `${fake}:${process.env.PATH}` }));
+  test('a runner that writes no report fails the job with its reason and log tail', async () => {
+    const fake = fakeNode(join(T, 'fakebin-fail'), {
+      sh: 'echo "runner exploded" >&2\nexit 3',
+      js: "process.stderr.write('runner exploded\\n'); process.exit(3);",
+    });
+    const s = server(baseEnv(fake));
     try {
       const st = await s.call('run_checks_start', { repo: GITREPO, manifest: 'quality-gates', group: 'boot-pass' });
       const v = await s.until(JSON.parse(st.text).jobId);
@@ -168,13 +169,13 @@ describe('run_checks as a job', () => {
     } finally { await s.close(); }
   });
 
-  test('the job runner gets the stripped scanner environment, as run_checks does', { skip: process.platform === 'win32' && 'the fake node is a shebang script' }, async () => {
-    const fake = join(T, 'fakebin-env');
-    mkdirSync(fake, { recursive: true });
-    writeFileSync(join(fake, 'node'), `#!/bin/sh\nenv > "$CW_REPORT_DIR/../env-$$.txt"\n`);
-    chmodSync(join(fake, 'node'), 0o755);
+  test('the job runner gets the stripped scanner environment, as run_checks does', async () => {
+    const fake = fakeNode(join(T, 'fakebin-env'), {
+      sh: 'env > "$CW_REPORT_DIR/../env-$$.txt"',
+      js: "writeFileSync(join(process.env.CW_REPORT_DIR, '..', `env-${process.pid}.txt`), Object.entries(process.env).map(([k, v]) => `${k}=${v}`).join('\\n') + '\\n'); process.exit(0);",
+    });
     const reports = join(T, 'reports-env');
-    const s = server(baseEnv({ PATH: `${fake}:${process.env.PATH}`, CW_REPORT_DIR: reports, VELD_API_KEY: 'sk-test-not-for-scanners' }));
+    const s = server(baseEnv({ ...fake, CW_REPORT_DIR: reports, VELD_API_KEY: 'sk-test-not-for-scanners' }));
     try {
       const a = { repo: GITREPO, manifest: 'quality-gates', group: 'boot-pass' };
       const sync = await s.call('run_checks', a);
@@ -187,7 +188,8 @@ describe('run_checks as a job', () => {
     for (const f of dumps) {
       const env = readFileSync(join(reports, f), 'utf8');
       assert.doesNotMatch(env, /VELD_API_KEY/, `${f}: a harness credential reached the runner`);
-      assert.match(env, /^PATH=/m, `${f}: PATH must survive`);
+      // Windows names it Path.
+      assert.match(env, process.platform === 'win32' ? /^PATH=/mi : /^PATH=/m, `${f}: PATH must survive`);
     }
   });
 

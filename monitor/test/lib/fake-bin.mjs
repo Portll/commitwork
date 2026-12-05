@@ -119,3 +119,14 @@ export function fakeDocker(dir, { info = 'ok', digests = '[]', pull = {} } = {})
 
   return emit(dir, 'docker', { sh, cmd });
 }
+
+/**
+ * A fake CLI for win32, which runs no shebang script: `<path>.cmd` runs node on `<path>.mjs`, which
+ * prints and exits. Returns the .cmd path; products reach it through lib/win-spawn.mjs. `note`
+ * changes the shim's bytes without changing what it prints.
+ */
+export function nodeShim(path, { stdout = '', stderr = '', exit = 0, note = '' } = {}) {
+  writeFileSync(`${path}.mjs`, `process.stdout.write(${JSON.stringify(stdout)});\nprocess.stderr.write(${JSON.stringify(stderr)});\nprocess.exitCode = ${exit};\n`);
+  writeFileSync(`${path}.cmd`, `${note ? `@rem ${note}\r\n` : ''}@"${process.execPath}" "${path}.mjs" %*\r\n`);
+  return `${path}.cmd`;
+}
