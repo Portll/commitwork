@@ -11,7 +11,14 @@ import { findGitRepos } from '../../lib/repo-walk.mjs';
 
 export const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const within = (p, root) => p === root || p.startsWith(root.endsWith('/') ? root : `${root}/`);
+const withinPosix = (p, root) => p === root || p.startsWith(root.endsWith('/') ? root : `${root}/`);
+// Windows paths take either separator and compare case-insensitively.
+const winForm = (p) => p.replace(/\//g, '\\').toLowerCase();
+const withinWin = (p, root) => {
+  const a = winForm(p); const r = winForm(root);
+  return a === r || a.startsWith(r.endsWith('\\') ? r : `${r}\\`);
+};
+const within = process.platform === 'win32' ? withinWin : withinPosix;
 const overlaps = (a, b) => within(a, b) || within(b, a);
 const realOr = (p) => { try { return realpathSync(p); } catch { return p; } };
 // One output root or several: the sidecar, and an --out named somewhere else.
@@ -21,8 +28,10 @@ const outBases = (outBase) => [].concat(outBase || []).filter(Boolean).map(realO
  *  where each resolves to when it is a link. */
 export function credentialStores(home) {
   const h = realOr(home);
-  const stores = [...FORBIDDEN_SEGMENTS.map((s) => `${h}/${s}`), `${h}/Library/Keychains`, '/Library/Keychains',
-    ...DECLARABLE_CREDENTIALS.map((s) => `${h}/${s}`)];
+  // On Windows, join so a store and its realpath share one spelling and deduplicate.
+  const at = process.platform === 'win32' ? (s) => join(h, s) : (s) => `${h}/${s}`;
+  const stores = [...FORBIDDEN_SEGMENTS.map(at), at('Library/Keychains'), '/Library/Keychains',
+    ...DECLARABLE_CREDENTIALS.map(at)];
   return [...new Set(stores.flatMap((s) => [s, realOr(s)]))];
 }
 
@@ -98,7 +107,7 @@ export function scanOutDir({ checkout = CHECKOUT } = {}) {
   catch (e) { return no(`${want} is not an existing directory (${e.code || e.message})`); }
   let cw = checkout;
   try { cw = realpathSync(checkout); } catch { /* compared lexically */ }
-  if (base === cw || base.startsWith(`${cw}/`)) return no(`${want} is inside the commitwork checkout ${cw}`);
+  if (process.platform === 'win32' ? withinWin(base, cw) : (base === cw || base.startsWith(`${cw}/`))) return no(`${want} is inside the commitwork checkout ${cw}`);
   return { ok: true, base, dir: at(base) };
 }
 

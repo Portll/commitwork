@@ -11,7 +11,7 @@ test('returns null context when the assessment file does not exist', () => {
   try {
     const result = loadBetterleaksContext(dir);
     assert.equal(result.context, null);
-    assert.ok(result.path.endsWith('monitor/private/betterleaks-assessment.md'));
+    assert.ok(result.path.endsWith(join('monitor', 'private', 'betterleaks-assessment.md')));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -48,7 +48,7 @@ test('throws an error with the error code when the assessment path is a director
   }
 });
 
-test('throws an error with the error code when reading the file fails with permission denied', () => {
+test('throws an error with the error code when reading the file fails with permission denied', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'loadBetterleaksContext-'));
   try {
     const first = loadBetterleaksContext(dir);

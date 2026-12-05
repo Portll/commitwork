@@ -234,7 +234,7 @@ test('a baseline of the wrong SHAPE is unreadable, not an empty baseline', () =>
   }
 });
 
-test('an unreadable directory is a failure, not an empty tree', { skip: process.getuid && process.getuid() === 0 }, () => {
+test('an unreadable directory is a failure, not an empty tree', { skip: (process.getuid && process.getuid() === 0) || (process.platform === 'win32' && 'POSIX chmod cannot make a directory unreadable to its owner on NTFS') }, () => {
   const root = tree({ 'a.mjs': '', 'locked/x.mjs': '' });
   chmodSync(join(root, 'locked'), 0o000);
   try { assert.throws(() => collectFiles(root), (e) => e.code === 'EACCES'); }

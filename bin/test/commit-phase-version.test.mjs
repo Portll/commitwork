@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseSemver, bumpPatch, compareSemver, readVersion, setVersion, sameModuloVersion,
@@ -213,6 +213,7 @@ function scratch(t, { packageJson = pkg('0.1.0') } = {}) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   g(dir, ['init', '-q', '-b', 'main']);
   g(dir, ['config', 'user.email', 'test@example.invalid']);
+  g(dir, ['config', 'core.autocrlf', 'false']); // Git for Windows defaults to true, which rewrites LF fixtures as CRLF
   g(dir, ['config', 'user.name', 'test']);
   writeFileSync(join(dir, 'mine.txt'), 'base\n');
   if (packageJson !== null) writeFileSync(join(dir, 'package.json'), packageJson);
@@ -262,7 +263,7 @@ describe('every commit path stamps', () => {
 
   test('--from-blob stamps, and its own path still reads and writes no working tree', (t) => {
     const dir = scratch(t);
-    const src = join(dir, '..', `${dir.split('/').pop()}-content`);
+    const src = join(dir, '..', `${basename(dir)}-content`);
     writeFileSync(src, 'from a blob\n');
     t.after(() => rmSync(src, { force: true }));
     const r = cli(dir, ['--from-blob', `mine.txt=${src}`, '-m', 'test: commit content only']);

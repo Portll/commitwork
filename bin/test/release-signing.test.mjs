@@ -38,8 +38,8 @@ test('checksumFor reads a goreleaser checksums file and ignores other assets', (
 
 test('cosignArgv binds certificate, signature, identity and issuer to the checksums file', () => {
   const argv = cosignArgv(SIGNING, '/d');
-  assert.deepEqual(argv.slice(1), ['verify-blob', '--certificate', '/d/zz_1.0.0_checksums.txt.pem', '--signature', '/d/zz_1.0.0_checksums.txt.sig',
-    '--certificate-identity-regexp', SIGNING.identity, '--certificate-oidc-issuer', GITHUB_ACTIONS_ISSUER, '/d/zz_1.0.0_checksums.txt']);
+  assert.deepEqual(argv.slice(1), ['verify-blob', '--certificate', join('/d', 'zz_1.0.0_checksums.txt.pem'), '--signature', join('/d', 'zz_1.0.0_checksums.txt.sig'),
+    '--certificate-identity-regexp', SIGNING.identity, '--certificate-oidc-issuer', GITHUB_ACTIONS_ISSUER, join('/d', 'zz_1.0.0_checksums.txt')]);
   assert.deepEqual(signingAssets(SIGNING), { checksums: 'zz_1.0.0_checksums.txt', signature: 'zz_1.0.0_checksums.txt.sig', certificate: 'zz_1.0.0_checksums.txt.pem' });
 });
 

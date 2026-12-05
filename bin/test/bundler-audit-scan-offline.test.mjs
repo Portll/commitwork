@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCAN = join(REPO, 'bin', 'bundler-audit-scan.mjs');
+const posix = { skip: process.platform === 'win32' && 'the fake bundle-audit is a sh script, which Windows cannot exec' };
 
 // The fake answers by MODE, and only ever misbehaves when --update is present — that is the whole
 // distinction the script draws: a failed FETCH is retryable, a failed SCAN is not.
@@ -68,7 +69,7 @@ function run(s, mode) {
   return { code: typeof r.status === 'number' ? r.status : -1, stderr: r.stderr ?? '' };
 }
 
-test('a FAILED FETCH falls back to the cached database and still writes an artifact', () => {
+test('a FAILED FETCH falls back to the cached database and still writes an artifact', posix, () => {
   const s = scratch();
   try {
     const { code, stderr } = run(s, 'fetch-fail');
@@ -79,7 +80,7 @@ test('a FAILED FETCH falls back to the cached database and still writes an artif
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('the offline fallback SAYS SO on stderr — a stale database is a weaker witness', () => {
+test('the offline fallback SAYS SO on stderr — a stale database is a weaker witness', posix, () => {
   const s = scratch();
   try {
     const { stderr } = run(s, 'fetch-fail');
@@ -88,7 +89,7 @@ test('the offline fallback SAYS SO on stderr — a stale database is a weaker wi
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('a real findings run is NOT retried — exit 1 with output is an answer, not a failure', () => {
+test('a real findings run is NOT retried — exit 1 with output is an answer, not a failure', posix, () => {
   const s = scratch();
   try {
     const { code, stderr } = run(s, 'findings');
@@ -101,7 +102,7 @@ test('a real findings run is NOT retried — exit 1 with output is an answer, no
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('a hard tool failure is NOT retried and writes NO artifact', () => {
+test('a hard tool failure is NOT retried and writes NO artifact', posix, () => {
   const s = scratch();
   try {
     const { code } = run(s, 'hard-fail');
@@ -111,7 +112,7 @@ test('a hard tool failure is NOT retried and writes NO artifact', () => {
   } finally { rmSync(s.d, { recursive: true, force: true }); }
 });
 
-test('a successful fetch reports no offline warning', () => {
+test('a successful fetch reports no offline warning', posix, () => {
   const s = scratch();
   try {
     const { code, stderr } = run(s, 'online');

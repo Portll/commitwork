@@ -95,7 +95,7 @@ test('every bin/*.sh that hands a container or the sandbox CLI a path exports th
 // refused lane writes no env to read. Neither tool is ever run by `env > file`, so a fake of each
 // goes first on PATH and the docker probe cache is the fixture's own: the gate is satisfied by the
 // fixture, not by what this machine has installed.
-test('a lane runs with its env untouched on this platform', async () => {
+test('a lane runs with its env untouched on this platform', async (t) => {
   const T = mkdtempSync(join(tmpdir(), 'cw-win-env-'));
   try {
     const repo = join(T, 'repo'); mkdirSync(repo);
@@ -119,13 +119,21 @@ test('a lane runs with its env untouched on this platform', async () => {
       let o = ''; c.stdout.on('data', (d) => { o += d; }); c.stderr.on('data', (d) => { o += d; });
       c.on('close', () => res(o));
     });
+    const checks = { py: { requires: { tools: ['semgrep'] } }, box: { requires: { tools: ['docker'], docker: true } } };
     for (const id of ['py', 'box']) {
+      // Off Windows nothing is added; on win32 exactly what laneWindowsEnv declares for the lane.
+      const wanted = new Set(Object.keys(laneWindowsEnv(checks[id], {}, { container: id === 'box' })));
+      // A PATH spawn on win32 does not find the .cmd fake, so the box lane needs a real daemon.
+      if (id === 'box' && process.platform === 'win32' && /docker daemon not running/.test(out)) {
+        t.diagnostic('box lane not measured: no docker daemon on this Windows host');
+        continue;
+      }
       let text;
       try { text = readFileSync(join(reports, `${id}.env`), 'utf8'); } catch (e) { assert.fail(`the ${id} lane wrote no env (${e.message}):\n${out}`); }
       const keys = new Set(text.split('\n').filter(Boolean).map((l) => l.slice(0, l.indexOf('='))));
       assert.ok(keys.has('CW_REPORT_DIR'), `the ${id} lane did not run with a report dir, so the absences below prove nothing`);
       for (const k of ['PYTHONUTF8', 'MSYS_NO_PATHCONV', 'MSYS2_ARG_CONV_EXCL']) {
-        assert.equal(keys.has(k), false, `${k} reached a lane on ${process.platform}, where nothing reads it`);
+        assert.equal(keys.has(k), wanted.has(k), `${k} ${wanted.has(k) ? 'did not reach' : 'reached'} the ${id} lane on ${process.platform}`);
       }
     }
   } finally { rmSync(T, { recursive: true, force: true }); }

@@ -15,7 +15,7 @@ test('returns null when the file does not exist', () => {
   }
 });
 
-test('rethrows open errors other than a missing file', () => {
+test('rethrows open errors other than a missing file', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'readTailLine-'));
   try {
     const file = join(dir, 'plain.txt');

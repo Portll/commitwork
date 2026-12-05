@@ -27,7 +27,7 @@ test('returns linkage-unknown when backlog file is absent', () => {
   }
 });
 
-test('returns linkage-unknown when backlog file is unreadable', () => {
+test('returns linkage-unknown when backlog file is unreadable', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'checkLinkage-'));
   try {
     const backlogPath = join(dir, 'backlog.md');

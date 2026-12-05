@@ -11,7 +11,7 @@
  *   node bin/guard-jackson-caseinsensitive.mjs [rootDir]   (default: the current directory)
  */
 import { readFileSync, readdirSync, statSync, lstatSync } from 'node:fs';
-import { join, relative, dirname, basename } from 'node:path';
+import { join, relative, dirname, basename, sep } from 'node:path';
 import { classifyWorktreePath } from '../monitor/worktree-paths.mjs';
 import { linkPolicy, LINK_DANGLING } from './lib/walk-links.mjs';
 
@@ -34,7 +34,9 @@ const unreadable = [];
 let scanned = 0;
 // fix: every read failure was a silent skip, so a 000 config that enabled the feature reported OK.
 // Only ENOENT (gone between readdir and stat) is legitimately absent.
-const unread = (p, e) => { if (e?.code !== 'ENOENT') unreadable.push(`${p}: ${e?.code || e?.message || e}`); };
+// Hits are named with '/' on every platform; the lane's parser reads them that way.
+const shown = (p) => p.split(sep).join('/');
+const unread = (p, e) => { if (e?.code !== 'ENOENT') unreadable.push(`${shown(p)}: ${e?.code || e?.message || e}`); };
 const SKIP_NAMES = new Set(['node_modules', 'build', '.git', 'out']);
 const links = linkPolicy(ROOT);
 const linksNotFollowed = [];
@@ -51,7 +53,7 @@ function walkEntries(dir, entries, statOf) {
     let st; try { st = statOf(p); } catch (e) { unread(p, e); continue; }
     if (st.isSymbolicLink()) {
       const reason = links.link(p);
-      if (reason) linksNotFollowed.push(`${p}: ${reason === LINK_DANGLING ? 'link to nothing' : 'link out of the scanned tree'}`);
+      if (reason) linksNotFollowed.push(`${shown(p)}: ${reason === LINK_DANGLING ? 'link to nothing' : 'link out of the scanned tree'}`);
       continue;
     }
     if (st.isDirectory()) { if (!isNestedCheckout(p)) walk(p); continue; }
@@ -61,7 +63,7 @@ function walkEntries(dir, entries, statOf) {
     scanned++;
     const pats = name.endsWith('.java') ? JAVA_ON : CONFIG_ON;
     txt.split('\n').forEach((line, i) => {
-      if (pats.some(re => re.test(line))) violations.push(`${p}:${i + 1}: ${line.trim()}`);
+      if (pats.some(re => re.test(line))) violations.push(`${shown(p)}:${i + 1}: ${line.trim()}`);
     });
   }
 }

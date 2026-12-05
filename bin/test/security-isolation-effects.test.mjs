@@ -894,6 +894,8 @@ describe('scanner records carry the boundary', () => {
     rmSync(dir, { recursive: true, force: true });
     assert.ok(!existsSync(dir));
     assert.deepEqual(readdirSync(homedir()).filter((n) => n.startsWith('.cw-boundary-') || n === 'commitwork-boundary'), [], 'probe scratch left in HOME');
+    // win32 has no POSIX uid, so no scratch base (scratchBase is null), and no `ps`.
+    if (process.platform === 'win32') return;
     const base = scratchBase();
     assert.deepEqual(readdirSync(base).filter((n) => /^\.cw-(boundary|listener)-/.test(n) && !alivePid(Number(n.split('-')[2]))), [], 'scratch of a finished run left in the base');
     const marked = spawnSync('ps', ['-A', '-o', 'ppid=,command='], { encoding: 'utf8' }).stdout.split('\n').filter((l) => l.includes(LISTENER_MARK) && l.trim().startsWith('1 '));

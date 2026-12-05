@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir } from 'node:os';
+import { resolvePosixShell } from '../../lib/posix-shell.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BIN = join(REPO, 'bin');
@@ -60,7 +61,9 @@ test('a lane that already has DOCKER_CONFIG keeps it', () => {
 });
 
 test('an unresolvable helper leaves the lane runnable rather than unset under set -u', () => {
-  const r = spawnSync('bash', ['-c', 'set -uo pipefail; . "$DOCKER_CONFIG_SH"; echo "ran:${DOCKER_CONFIG:-none}"'],
+  // A POSIX PATH cannot find bash on Windows, so name the shell by its path there.
+  const bash = process.platform === 'win32' ? resolvePosixShell()?.path || 'bash' : 'bash';
+  const r = spawnSync(bash, ['-c', 'set -uo pipefail; . "$DOCKER_CONFIG_SH"; echo "ran:${DOCKER_CONFIG:-none}"'],
     { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: process.env.HOME, DOCKER_CONFIG_SH } });
   assert.equal(r.status, 0, `the lane died when node was unreachable: ${r.stderr}`);
   assert.match(r.stdout, /^ran:/m);

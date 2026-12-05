@@ -15,16 +15,20 @@ function withSessions(files, fn) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'labelFor-')));
   const savedHome = process.env.HOME;
   const savedCfg = process.env.CLAUDE_CONFIG_DIR;
+  const savedProfile = process.env.USERPROFILE;
   try {
     const cwd = join(dir, 'repo');
     mkdirSync(cwd, { recursive: true });
     process.env.HOME = dir;
+    // os.homedir() reads USERPROFILE on Windows, HOME elsewhere.
+    if (process.platform === 'win32') process.env.USERPROFILE = dir;
     process.env.CLAUDE_CONFIG_DIR = join(dir, '.claude');
     const slugs = new Set([
       cwd.replace(/[^a-zA-Z0-9]/g, '-'),
       cwd.split('/').join('-'),
       cwd.replace(/[/.]/g, '-'),
-    ]);
+    // A drive colon cannot sit in a Windows file name.
+    ].filter((s) => !(process.platform === 'win32' && s.includes(':'))));
     const targets = [cwd, join(cwd, 'transcripts'), ...[...slugs].map((s) => join(dir, '.claude', 'projects', s))];
     for (const t of targets) {
       mkdirSync(t, { recursive: true });
@@ -34,6 +38,7 @@ function withSessions(files, fn) {
   } finally {
     restoreEnv('HOME', savedHome);
     restoreEnv('CLAUDE_CONFIG_DIR', savedCfg);
+    if (process.platform === 'win32') restoreEnv('USERPROFILE', savedProfile);
     rmSync(dir, { recursive: true, force: true });
   }
 }

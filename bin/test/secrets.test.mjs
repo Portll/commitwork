@@ -52,7 +52,8 @@ describe('the ref table', () => {
     setRef('VELD_API_KEY', 'keychain:commitwork/VELD_API_KEY', { file: f });
     const raw = readFileSync(f, 'utf8');
     assert.match(raw, /keychain:commitwork\/VELD_API_KEY/);
-    assert.equal((statSync(f).mode & 0o777), 0o600, 'a pointer table is still not world-readable');
+    // NTFS has no POSIX mode bits to assert.
+    if (process.platform !== 'win32') assert.equal((statSync(f).mode & 0o777), 0o600, 'a pointer table is still not world-readable');
     assert.equal(loadTable(f).secrets.VELD_API_KEY, 'keychain:commitwork/VELD_API_KEY');
   });
 
@@ -65,7 +66,7 @@ describe('the ref table', () => {
 });
 
 describe('resolution', () => {
-  test('an UNREADABLE table throws instead of silently resolving nothing', () => {
+  test('an UNREADABLE table throws instead of silently resolving nothing', { skip: process.platform === 'win32' && 'chmod cannot make a file unreadable to its owner on NTFS' }, () => {
     const f = scratch();
     saveTable({ version: 1, secrets: { A: 'keychain:commitwork/A' } }, f);
     chmodSync(f, 0o000);

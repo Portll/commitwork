@@ -38,7 +38,7 @@ test('a relative CW_SIDECAR is refused and its dir gains reports/scan-path', () 
     process.env.CW_SIDECAR = 'relative/sidecar';
     assert.deepEqual(scanOutDir({ checkout: join(dir, 'checkout') }), {
       ok: false,
-      dir: 'relative/sidecar/reports/scan-path',
+      dir: join('relative/sidecar', 'reports', 'scan-path'),
       error: refused('CW_SIDECAR is not an absolute path: relative/sidecar', 'relative/sidecar'),
     });
   });

@@ -85,7 +85,7 @@ test('a verified install is published whole, verifies by itself, and a second in
   const receipt = JSON.parse(readFileSync(join(dir, 'install.json'), 'utf8'));
   assert.equal(receipt.commit, COMMIT);
   assert.equal(receipt.capabilities.identity, 'cobolwork/v1');
-  assert.ok(statSync(join(dir, 'package', 'bin', 'cobolwork.mjs')).mode & 0o100, 'the bin a lane runs is executable');
+  if (process.platform !== 'win32') assert.ok(statSync(join(dir, 'package', 'bin', 'cobolwork.mjs')).mode & 0o100, 'the bin a lane runs is executable'); // NTFS has no exec bit
   const before = statSync(join(dir, 'install.json')).mtimeMs;
 
   const again = await install({ env: s.env, from: join(s.dir, 'no-such.tgz') });

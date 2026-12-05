@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
-import { join, dirname, sep } from 'node:path';
+import { join, dirname, sep, isAbsolute } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildBrief, renderBriefText, renderBriefMarkdown, renderBriefHtml } from '../lib/brief.mjs';
@@ -133,7 +133,7 @@ test('brief --dry-run lists the repositories under a directory', () => {
   const out = realpathSync(mkdtempSync(join(tmpdir(), 'cw-brief-out-')));
   const r = cli(['brief', root, '--dry-run'], { CW_SCAN_PATH_OUT: out });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.stdout.trim().split('\n').filter((l) => l.startsWith('/')), [join(root, 'nest/two'), join(root, 'one')]);
+  assert.deepEqual(r.stdout.trim().split('\n').filter((l) => isAbsolute(l)), [join(root, 'nest/two'), join(root, 'one')]);
 });
 
 test('brief --dry-run refuses a directory holding the checkout', (t) => {
@@ -171,11 +171,13 @@ test('the walk takes several output roots, so an --out elsewhere does not unguar
   const d = discoverPcRepos({ home, checkout: join(home, 'cw'), outBase: [join(home, 'sidecar'), join(home, 'elsewhere')] });
   assert.deepEqual(d.repos, [join(home, 'proj/a')]);
   assert.deepEqual(d.excluded.map((e) => e.reason).sort(), [`overlaps ${join(home, 'elsewhere')}, where scan output goes`, `overlaps ${join(home, 'sidecar')}, where scan output goes`]);
-  const r = cli(['brief', '--pc', '--dry-run', '--out', join(home, 'elsewhere', 'out', 'run')], { HOME: home, CW_SCAN_PATH_OUT: '', CW_SIDECAR: join(home, 'sidecar') });
+  // os.homedir() reads USERPROFILE on Windows, HOME elsewhere.
+  const r = cli(['brief', '--pc', '--dry-run', '--out', join(home, 'elsewhere', 'out', 'run')], { HOME: home, ...(process.platform === 'win32' && { USERPROFILE: home }), CW_SCAN_PATH_OUT: '', CW_SIDECAR: join(home, 'sidecar') });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(r.stdout.split('\n').filter((l) => l.startsWith('/')), [join(home, 'proj/a')], 'the panel passes --out, and the sidecar or the --out tree was scanned');
-  assert.match(r.stdout, new RegExp(`excluded ${join(home, 'sidecar')}: overlaps ${join(home, 'sidecar')}, where scan output goes`));
-  assert.match(r.stdout, new RegExp(`excluded ${join(home, 'elsewhere', 'out')}: overlaps ${join(home, 'elsewhere', 'out', 'run')}, where scan output goes`));
+  assert.deepEqual(r.stdout.split('\n').filter((l) => isAbsolute(l)), [join(home, 'proj/a')], 'the panel passes --out, and the sidecar or the --out tree was scanned');
+  // includes, not a RegExp built from a path: a Windows path is full of backslashes.
+  assert.ok(r.stdout.includes(`excluded ${join(home, 'sidecar')}: overlaps ${join(home, 'sidecar')}, where scan output goes`), r.stdout);
+  assert.ok(r.stdout.includes(`excluded ${join(home, 'elsewhere', 'out')}: overlaps ${join(home, 'elsewhere', 'out', 'run')}, where scan output goes`), r.stdout);
 });
 
 test('an advisory link is drawn only for http(s); anything else is the id as text', () => {

@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasForbiddenTrailer, stripForbiddenTrailers } from '../commit-phase.mjs';
+import { resolvePosixShell } from '../../lib/posix-shell.mjs';
 
 const CW = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TRAILER = 'Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>';
@@ -130,6 +131,9 @@ const readIfPresent = (p) => {
 };
 const INSTALLER_MARKER = 'commitwork self-monitor (installed by monitor/install-git-hook.mjs';
 const hook = join(HOOKS, 'commit-msg');
+// Windows cannot exec a shebang hook; git runs it through its sh, so the test does too.
+const HOOK_SH = process.platform === 'win32' ? resolvePosixShell() : null;
+const runHook = (msg) => (HOOK_SH ? spawnSync(HOOK_SH.path, [hook, msg], { encoding: 'utf8' }) : spawnSync(hook, [msg], { encoding: 'utf8' }));
 const hookText = readIfPresent(hook);
 // A clone carries no hooks, so a checkout nobody ran the installer in has neither of the two it
 // writes. It writes commit-msg FIRST, so its post-commit standing without a commit-msg means the
@@ -153,8 +157,8 @@ describe('the installed commit-msg hook (the bare `git commit` half)', {
     try {
       const bad = join(d, 'bad'); writeFileSync(bad, `subj\n\n${TRAILER}\n`);
       const good = join(d, 'good'); writeFileSync(good, 'fix(bin): refuse a forbidden trailer\n\nbody\n');
-      assert.notEqual(spawnSync(hook, [bad], { encoding: 'utf8' }).status, 0, 'hook must reject the trailer');
-      assert.equal(spawnSync(hook, [good], { encoding: 'utf8' }).status, 0, 'hook must pass a clean message');
+      assert.notEqual(runHook(bad).status, 0, 'hook must reject the trailer');
+      assert.equal(runHook(good).status, 0, 'hook must pass a clean message');
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
 });

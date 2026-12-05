@@ -6,7 +6,8 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, utimesSync, realpathSync
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 
-const ENV = ['HOME', 'CLAUDE_CONFIG_DIR'];
+// os.homedir() reads USERPROFILE on Windows, HOME elsewhere.
+const ENV = ['HOME', 'CLAUDE_CONFIG_DIR', ...(process.platform === 'win32' ? ['USERPROFILE'] : [])];
 
 function slugsFor(p) {
   return [
@@ -24,10 +25,12 @@ function run(files, fn) {
     const home = join(dir, 'home');
     mkdirSync(cwd);
     process.env.HOME = home;
+    if (process.platform === 'win32') process.env.USERPROFILE = home;
     process.env.CLAUDE_CONFIG_DIR = join(home, '.claude');
     const slugs = new Set();
     for (const p of [cwd, realpathSync(cwd)]) {
-      for (const s of slugsFor(p)) slugs.add(s);
+      // A drive colon cannot sit in a Windows file name.
+      for (const s of slugsFor(p)) if (!(process.platform === 'win32' && s.includes(':'))) slugs.add(s);
     }
     for (const slug of slugs) {
       const t = join(home, '.claude', 'projects', slug);

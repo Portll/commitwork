@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCANNER = join(dirname(fileURLToPath(import.meta.url)), '..', 'deps-content.mjs');
 function scan(root, env = {}) { return JSON.parse(execFileSync('node', [SCANNER, root], { env: { ...process.env, ...env } }).toString()); }
@@ -69,7 +69,7 @@ test('filesScanned counts the packages examined plus the lockfile itself', () =>
 });
 
 test('every finding carries a sev in {crit,high,med,low} and a CWE from RULE_CWE', async () => {
-  const { RULE_CWE, RULE_SEV } = await import(SCANNER);
+  const { RULE_CWE, RULE_SEV } = await import(pathToFileURL(SCANNER).href);
   assert.deepEqual(RULE_CWE, {
     'dep-install-exec': 'CWE-829', 'dep-install-script': 'CWE-829',
     'dep-missing-integrity': 'CWE-494', 'dep-weak-integrity': 'CWE-494',

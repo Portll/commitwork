@@ -12,14 +12,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, resolve, sep } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const MODULE = process.env.CW_GUARD_UNDER_TEST
   ? pathToFileURL(resolve(process.env.CW_GUARD_UNDER_TEST)).href
   : new URL('../hooks/guard-destructive.mjs', import.meta.url).href;
 const G = await import(MODULE);
-const HOOK = new URL(MODULE).pathname;
+const HOOK = fileURLToPath(MODULE);
 
 delete process.env.CW_GUARD_UNATTENDED;   // the attended tiers are what these tables state
 // and the unattended ones are the declared default posture, A, read from a store that does not exist
@@ -170,7 +170,7 @@ for (const [cmd, want, ctx = AT_HOME] of [
   ['git up', 'ask'],
   ['git rp', 'ask', { ...AT_HOME, cwd: REPO }],
   ['git rp', 'ask', { ...AT_HOME, cwd: LINKED }],
-  [`git -C ${REPO} rp`, 'ask'],
+  [`git -C ${REPO.split(sep).join('/')} rp`, 'ask'], // a shell reads Windows backslashes as escapes
   ['git -c alias.zz=push zz', 'ask', QUIET],
   [`git -c alias.zz='!git push' zz`, 'ask', QUIET],
   ['GIT_DIR=x git p', 'ask'],

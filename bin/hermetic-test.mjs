@@ -68,7 +68,8 @@ export function parseCargoTest(log) {
   for (const raw of stripAnsi(log).split('\n')) {
     const line = raw.trimEnd();
     const run = /^\s*Running (?:unittests )?(\S+) \(/.exec(line);
-    if (run) { binary = run[1]; binaries++; continue; }
+    // cargo on Windows names the source with '\'; findings name paths with '/'.
+    if (run) { binary = process.platform === 'win32' ? run[1].replaceAll('\\', '/') : run[1]; binaries++; continue; }
     const doc = /^\s*Doc-tests (\S+)/.exec(line);
     if (doc) { binary = `doc-tests ${doc[1]}`; binaries++; continue; }
     const fail = /^test (.+) \.\.\. FAILED$/.exec(line);

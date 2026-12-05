@@ -52,7 +52,7 @@ test('skips files that vanish between walk and read', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('throws a descriptive error for permission-denied files', () => {
+test('throws a descriptive error for permission-denied files', { skip: process.platform === 'win32' && 'chmod cannot make a file unreadable to its owner on NTFS' }, () => {
   const dir = setup({ 'a.mjs': 'function f() { try { } catch { } }' });
   try {
     chmodSync(join(dir, 'a.mjs'), 0o000);

@@ -24,8 +24,10 @@ exit 3
   return p;
 }
 
+const posix = { skip: process.platform === 'win32' && 'the fake gh is a sh script, which win32 cannot exec' };
+
 describe('offbox-fetch', () => {
-  test('verified: evidence and receipt are written, attested:true', () => {
+  test('verified: evidence and receipt are written, attested:true', posix, () => {
     const env = { ...process.env, CW_GH: fakeGh('gh-ok'), CW_OFFBOX_EVIDENCE: join(T, 'ok', 'probe-results.json') };
     const r = fetchAndVerify({ env });
     assert.equal(r.ok, true, r.reason);
@@ -38,7 +40,7 @@ describe('offbox-fetch', () => {
     assert.equal(JSON.parse(readFileSync(w.dest, 'utf8')).vantage, 'github-actions');
   });
 
-  test('unverified attestation is REFUSED, and nothing is written', () => {
+  test('unverified attestation is REFUSED, and nothing is written', posix, () => {
     const dest = join(T, 'refused', 'probe-results.json');
     const env = { ...process.env, CW_GH: fakeGh('gh-bad', { verifyExit: 1 }), CW_OFFBOX_EVIDENCE: dest };
     const r = fetchAndVerify({ env });
@@ -48,7 +50,7 @@ describe('offbox-fetch', () => {
     assert.ok(!existsSync(dest));
   });
 
-  test('CW_OFFBOX_ALLOW_UNATTESTED=1 accepts it deliberately, and the receipt says attested:false', () => {
+  test('CW_OFFBOX_ALLOW_UNATTESTED=1 accepts it deliberately, and the receipt says attested:false', posix, () => {
     const env = { ...process.env, CW_GH: fakeGh('gh-bad2', { verifyExit: 1 }), CW_OFFBOX_ALLOW_UNATTESTED: '1', CW_OFFBOX_EVIDENCE: join(T, 'unatt', 'probe-results.json') };
     const r = fetchAndVerify({ env });
     assert.equal(r.ok, true);
@@ -57,7 +59,7 @@ describe('offbox-fetch', () => {
     assert.equal(JSON.parse(readFileSync(`${w.dest}.receipt.json`, 'utf8')).attested, false);
   });
 
-  test('attestation UNAVAILABLE (private-repo 404) is refused by default but names the opt-in', () => {
+  test('attestation UNAVAILABLE (private-repo 404) is refused by default but names the opt-in', posix, () => {
     const env = { ...process.env, CW_GH: fakeGh('gh-404', { verifyExit: 1, verifyErr: 'HTTP 404: Feature not available for user-owned private repositories' }), CW_OFFBOX_EVIDENCE: join(T, 'u404', 'probe-results.json') };
     delete env.CW_OFFBOX_ATTEST_OPTIONAL; delete env.CW_OFFBOX_ALLOW_UNATTESTED;
     const r = fetchAndVerify({ env });
@@ -65,7 +67,7 @@ describe('offbox-fetch', () => {
     assert.match(r.reason, /CW_OFFBOX_ATTEST_OPTIONAL=1/);
   });
 
-  test('CW_OFFBOX_ATTEST_OPTIONAL=1 accepts UNAVAILABLE attestation, receipt attestationState:unavailable', () => {
+  test('CW_OFFBOX_ATTEST_OPTIONAL=1 accepts UNAVAILABLE attestation, receipt attestationState:unavailable', posix, () => {
     const env = { ...process.env, CW_GH: fakeGh('gh-opt', { verifyExit: 1, verifyErr: 'no attestations found' }), CW_OFFBOX_ATTEST_OPTIONAL: '1', CW_OFFBOX_EVIDENCE: join(T, 'opt', 'probe-results.json') };
     const r = fetchAndVerify({ env });
     assert.equal(r.ok, true, r.reason);
@@ -75,7 +77,7 @@ describe('offbox-fetch', () => {
     assert.equal(JSON.parse(readFileSync(`${w.dest}.receipt.json`, 'utf8')).attestationState, 'unavailable');
   });
 
-  test('CW_OFFBOX_ATTEST_OPTIONAL=1 still REFUSES a present-but-INVALID attestation (tamper stays fatal)', () => {
+  test('CW_OFFBOX_ATTEST_OPTIONAL=1 still REFUSES a present-but-INVALID attestation (tamper stays fatal)', posix, () => {
     const env = { ...process.env, CW_GH: fakeGh('gh-tamper', { verifyExit: 1, verifyErr: 'verification failed: signature does not match' }), CW_OFFBOX_ATTEST_OPTIONAL: '1', CW_OFFBOX_EVIDENCE: join(T, 'tamper', 'probe-results.json') };
     delete env.CW_OFFBOX_ALLOW_UNATTESTED;
     const r = fetchAndVerify({ env });
@@ -83,7 +85,7 @@ describe('offbox-fetch', () => {
     assert.match(r.reason, /tampering/);
   });
 
-  test('no successful run is a refusal with the reason, not an empty evidence file', () => {
+  test('no successful run is a refusal with the reason, not an empty evidence file', posix, () => {
     const env = { ...process.env, CW_GH: fakeGh('gh-none', { list: '[]' }), CW_OFFBOX_EVIDENCE: join(T, 'none', 'probe-results.json') };
     const r = fetchAndVerify({ env });
     assert.equal(r.ok, false);
@@ -96,7 +98,7 @@ describe('offbox-fetch', () => {
     assert.equal(fetchAndVerify({ env }).code, 2);
   });
 
-  test('a failed download is refused', () => {
+  test('a failed download is refused', posix, () => {
     const env = { ...process.env, CW_GH: fakeGh('gh-nodl', { download: false }), CW_OFFBOX_EVIDENCE: join(T, 'nodl', 'probe-results.json') };
     const r = fetchAndVerify({ env });
     assert.equal(r.ok, false);

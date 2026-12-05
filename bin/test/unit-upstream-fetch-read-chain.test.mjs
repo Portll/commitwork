@@ -17,7 +17,7 @@ test('returns present false and null error when file does not exist', () => {
   }
 });
 
-test('returns present false and error message when file is unreadable', () => {
+test('returns present false and error message when file is unreadable', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'readChain-'));
   try {
     const p = join(dir, 'secret.jsonl');

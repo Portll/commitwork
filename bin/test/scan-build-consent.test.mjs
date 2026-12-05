@@ -8,7 +8,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, delimiter } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -48,6 +48,8 @@ function fixture() {
   for (const t of STUBS) {
     writeFileSync(join(bin, t), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${join(marks, `${t}.log`)}'\nexit 0\n`);
     chmodSync(join(bin, t), 0o755);
+    // win32's presence probe goes through PATHEXT; the lane's sh still runs the script above.
+    if (process.platform === 'win32') writeFileSync(join(bin, `${t}.cmd`), '@exit /b 0\r\n');
   }
   const manifest = join(dir, 'm.json');
   const checks = baseline().checks.filter((c) => BUILD_LANES.includes(c.id));
@@ -57,7 +59,8 @@ function fixture() {
 }
 
 function cliEnv(f, extra = {}) {
-  const env = { ...process.env, HOME: f.home, PATH: `${f.bin}:${process.env.PATH}`, CW_SKIP_SETUP: '1', CW_SELF_SWEEP: '0',
+  // USERPROFILE: homedir() reads it, not HOME, on Windows.
+  const env = { ...process.env, HOME: f.home, USERPROFILE: f.home, PATH: `${f.bin}${delimiter}${process.env.PATH}`, CW_SKIP_SETUP: '1', CW_SELF_SWEEP: '0',
     CW_DOCKER: 'false', CW_CARGO_TARGET_ROOT: join(f.dir, 'cargo-target'), CW_SCAN_CONFIG: join(f.dir, 'none.json'), ...extra };
   for (const k of ['COMMITWORK_TRUST_REPO_MANIFEST', 'CW_TARGET_URL', 'COMMITWORK_MANIFEST', 'COMMITWORK_REPO', 'CW_SANDBOX']) if (!(k in extra)) delete env[k];
   // With no host sandbox a build lane is refused whatever the consent (sandbox-repo-code.test.mjs); consent is the subject here.

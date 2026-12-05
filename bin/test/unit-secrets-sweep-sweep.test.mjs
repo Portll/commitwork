@@ -65,7 +65,7 @@ test('a missing named path is a scan failure while an existing file is scanned',
   });
 });
 
-test('a path through a regular file fails with its own error code and message', () => {
+test('a path through a regular file fails with its own error code and message', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
   inDir((dir) => {
     writeFileSync(join(dir, 'a.txt'), 'hello\n');
     let message;

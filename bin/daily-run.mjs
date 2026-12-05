@@ -17,7 +17,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/is-main.mjs';
 import { claudeArgs, PROFILES } from '../lib/claude-spawn.mjs';
@@ -74,7 +74,7 @@ export function resolveSkill(env = process.env, link = join(homedir(), '.claude'
   const target = realpathSync(link);
   const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const top = git(dirname(target), ['rev-parse', '--show-toplevel']).trim();
-  const rel = relative(top, target);
+  const rel = relative(top, target).split(sep).join('/'); // `HEAD:<path>` takes forward slashes
   const head = git(top, ['rev-parse', 'HEAD']).trim();
   let text;
   try { text = git(top, ['show', `HEAD:${rel}`]); } catch { throw new Error(`daily: ${rel} is not committed in ${top}; the skill text is read from HEAD, never the working tree`); }

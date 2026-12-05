@@ -1,7 +1,7 @@
 // release/publish-update.mjs: the spine publisher call it makes for each channel, and its refusals.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { main, parsePublishArgs, publisherArgv, spineDir, REPO } from '../../release/publish-update.mjs';
 
 describe('parsePublishArgs', () => {
@@ -51,7 +51,7 @@ describe('publisherArgv and main', () => {
     // Act
     const argv = publisherArgv(opts, spine);
     // Assert
-    assert.deepEqual(argv.slice(1), ['/src/spine/updates/publish.mjs', '--product', 'commitwork', '--channel', 'stable', '--version', '1.2.0', '--file', '/d/commitwork-1.2.0.tgz', '--notes', '/d/n.md', '--github']);
+    assert.deepEqual(argv.slice(1), [join(spine, 'updates', 'publish.mjs'), '--product', 'commitwork', '--channel', 'stable', '--version', '1.2.0', '--file', resolve('/d/commitwork-1.2.0.tgz'), '--notes', resolve('/d/n.md'), '--github']);
   });
 
   test('SPINE_DIR names the spine checkout; unset or empty is null', () => {
@@ -60,7 +60,7 @@ describe('publisherArgv and main', () => {
     // Act
     const a = spineDir(env), b = spineDir({}), c = spineDir({ SPINE_DIR: '' });
     // Assert
-    assert.equal(a, '/x/spine');
+    assert.equal(a, resolve('/x/spine'));
     assert.equal(b, null);
     assert.equal(c, null);
   });
@@ -101,10 +101,10 @@ describe('publisherArgv and main', () => {
     // Assert
     assert.equal(code, 3);
     assert.equal(runs.length, 1);
-    assert.equal(runs[0][1], '/s/updates/publish.mjs');
+    assert.equal(runs[0][1], join(resolve('/s'), 'updates', 'publish.mjs'));
     assert.equal(runs[0].includes('--github'), false);
     assert.equal(dry, 0);
-    assert.match(logs[0], /\/s\/updates\/publish\.mjs --product commitwork --channel beta/);
+    assert.ok(logs[0].includes(`${join(resolve('/s'), 'updates', 'publish.mjs')} --product commitwork --channel beta`), logs[0]);
   });
 
   test('a missing tarball or publisher exits 21, a usage error 2, a signal 1', () => {

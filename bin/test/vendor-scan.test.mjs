@@ -47,7 +47,7 @@ test('findVendored takes vendor dirs and .min bundles, and NOTHING from node_mod
   writeFileSync(join(d, 'reports', 'out.min.js'), '// our own output');
   writeFileSync(join(d, '.claude', 'worktrees', 'agent-x', 'vendor', 'dup.js'), '// a copy of us');
   const got = findVendored(d);
-  assert.deepEqual(got, ['app.min.js', join('sitemap', 'vendor', 'lib.js')]);
+  assert.deepEqual(got, ['app.min.js', 'sitemap/vendor/lib.js']);
 });
 
 test('three.js is identified from a DEEP marker and mapped to its npm version', () => {

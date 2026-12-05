@@ -34,8 +34,10 @@ json_escape(){ local s=$1; s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; 
 # Validate on the way out. The shape is DECLARED in schema/lockfile-synth.schema.json, so a renamed
 # or misspelled key is refused here rather than reaching a consumer that reads it as absent.
 # Fails LOUD: an artifact that cannot be checked must not be published as if it had been.
-CW_SELFDIR="$(cd "$(dirname "$0")" && pwd)"
-CW_ROOT="${CW_ROOT:-$(cd "$CW_SELFDIR/.." && pwd)}"
+# With path conversion off, node on Windows needs C:/x rather than Git Bash's /c/x.
+natpwd(){ case "${OSTYPE:-}" in msys*|cygwin*) pwd -W ;; *) pwd ;; esac; }
+CW_SELFDIR="$(cd "$(dirname "$0")" && natpwd)"
+CW_ROOT="${CW_ROOT:-$(cd "$CW_SELFDIR/.." && natpwd)}"
 emit(){ printf '%s\n' "$1" > "$JSON"
   node "$CW_SELFDIR/validate-artifact.mjs" lockfile-synth "$JSON" || {
     echo "lockfile-synth: refusing to publish an artifact that does not match its schema" >&2; exit 1; }

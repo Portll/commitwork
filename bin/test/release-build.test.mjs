@@ -41,7 +41,7 @@ function fixtureRepo() {
 
 // node -e keeps argv[1] as the script, so the CLI's main guard still fires after the umask is set
 function cli(args, { repo, env = {}, umask = 0o022 } = {}) {
-  return spawnSync(process.execPath, ['-e', `process.umask(${umask}); import(process.argv[1]);`, CLI, ...args], {
+  return spawnSync(process.execPath, ['-e', `process.umask(${umask}); import(require('node:url').pathToFileURL(process.argv[1]).href);`, CLI, ...args], {
     encoding: 'utf8', env: { ...process.env, CW_REPO_ROOT: repo, ...env },
   });
 }

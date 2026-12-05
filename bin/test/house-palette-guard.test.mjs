@@ -19,7 +19,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -233,7 +233,7 @@ describe('no second palette', () => {
     const carriers = files.filter((p) => ARTEFACT.test(p) && (readWorktree(p) ?? '').includes('<style id="house-css">'));
     // The floor comes from the registry, not a count: every registered page the tree tracks must
     // carry the block. A fixed number went stale when pages moved to the private root and a sibling repo.
-    const registeredPages = COPIES.map((c) => relative(REPO, c.path())).filter((p) => /\.html?$/.test(p) && files.includes(p));
+    const registeredPages = COPIES.map((c) => relative(REPO, c.path()).split(sep).join('/')).filter((p) => /\.html?$/.test(p) && files.includes(p));
     assert.ok(registeredPages.length > 0, 'no registered house-css page is tracked, so this test checks nothing');
     assert.deepEqual(registeredPages.filter((p) => !carriers.includes(p)), [], 'a registered page lost its house-css block');
     assert.deepEqual(carriers.filter((p) => !registered.has(join(REPO, p))), [], 'a house-css block nobody regenerates is a second palette with a generated look');

@@ -99,6 +99,7 @@ function scratch(t) {
   const side = join(root, 'side');
   execFileSync('git', ['init', '-q', '-b', 'main', primary]);
   g(primary, ['config', 'user.email', 'test@example.invalid']);
+  g(primary, ['config', 'core.autocrlf', 'false']); // Git for Windows defaults to true, which rewrites LF fixtures as CRLF
   g(primary, ['config', 'user.name', 'test']);
   writeFileSync(join(primary, '.gitignore'), '.cw-test-touches.jsonl\n');
   writeFileSync(join(primary, 'mine.txt'), 'base\n');
@@ -132,12 +133,15 @@ describe('a land from a sibling worktree with --ref', () => {
     assert.equal(read(primary, 'a b [1].txt'), 'odd landed\n');
     assert.equal(read(primary, 'new.txt'), 'new\n');
     assert.equal(existsSync(join(primary, 'gone.txt')), false);
-    assert.ok(statSync(join(primary, 'run.sh')).mode & 0o100, 'the exec bit followed');
+    if (process.platform !== 'win32') assert.ok(statSync(join(primary, 'run.sh')).mode & 0o100, 'the exec bit followed');
     assert.equal(JSON.parse(read(primary, 'package.json')).version, '0.1.1');
     for (const p of ['mine.txt', 'a b [1].txt', 'new.txt', 'run.sh', 'package.json']) {
       assert.equal(indexBlob(primary, p), g(primary, ['rev-parse', `main:${p}`]), `index entry for ${p} is HEAD's`);
     }
-    assert.match(r.out, /primary has refs\/heads\/main checked out — brought 6 landed path\(s\) along/);
+    // NTFS has no exec bit, so on Windows run.sh's mode change never happens and is not landed.
+    assert.match(r.out, process.platform === 'win32'
+      ? /primary has refs\/heads\/main checked out — brought 5 landed path\(s\) along/
+      : /primary has refs\/heads\/main checked out — brought 6 landed path\(s\) along/);
     assert.doesNotMatch(r.err, /holds other content|not brought along|could not be listed|could not be read/i);
   });
 

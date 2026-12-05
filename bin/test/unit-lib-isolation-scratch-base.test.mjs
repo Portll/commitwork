@@ -6,6 +6,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// scratchBase answers null off POSIX by design: there is no uid to own the boundary on Windows.
+const posix = { skip: process.platform === 'win32' && 'the scratch base is POSIX-only; scratchBase returns null on Windows by design' };
+
 function inTmp(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'scratchBase-'));
   try {
@@ -25,7 +28,7 @@ function guarded(dir) {
   };
 }
 
-test('creates home/.cache/commitwork/boundary on linux without XDG_CACHE_HOME and returns its real path', () => {
+test('creates home/.cache/commitwork/boundary on linux without XDG_CACHE_HOME and returns its real path', posix, () => {
   inTmp((dir, base) => {
     mkdirSync(join(dir, 'home'));
     const r = scratchBase({ home: join(dir, 'home'), env: {}, platform: 'linux' });
@@ -35,7 +38,7 @@ test('creates home/.cache/commitwork/boundary on linux without XDG_CACHE_HOME an
   });
 });
 
-test('returns the boundary directory when it already exists', () => {
+test('returns the boundary directory when it already exists', posix, () => {
   inTmp((dir, base) => {
     mkdirSync(join(dir, 'home', '.cache', 'commitwork', 'boundary'), { recursive: true });
     const r = scratchBase({ home: join(dir, 'home'), env: {}, platform: 'darwin' });
@@ -43,7 +46,7 @@ test('returns the boundary directory when it already exists', () => {
   });
 });
 
-test('uses an absolute XDG_CACHE_HOME on linux instead of home/.cache', () => {
+test('uses an absolute XDG_CACHE_HOME on linux instead of home/.cache', posix, () => {
   inTmp((dir, base) => {
     mkdirSync(join(dir, 'home'));
     mkdirSync(join(dir, 'xdg'));
@@ -53,7 +56,7 @@ test('uses an absolute XDG_CACHE_HOME on linux instead of home/.cache', () => {
   });
 });
 
-test('ignores an absolute XDG_CACHE_HOME on darwin and uses home/.cache', () => {
+test('ignores an absolute XDG_CACHE_HOME on darwin and uses home/.cache', posix, () => {
   inTmp((dir, base) => {
     mkdirSync(join(dir, 'home'));
     mkdirSync(join(dir, 'xdg'));
@@ -63,7 +66,7 @@ test('ignores an absolute XDG_CACHE_HOME on darwin and uses home/.cache', () => 
   });
 });
 
-test('ignores a relative XDG_CACHE_HOME on linux and uses home/.cache', () => {
+test('ignores a relative XDG_CACHE_HOME on linux and uses home/.cache', posix, () => {
   inTmp((dir, base) => {
     mkdirSync(join(dir, 'home'));
     const r = scratchBase({ fs: guarded(dir), home: join(dir, 'home'), env: { XDG_CACHE_HOME: 'xdg' }, platform: 'linux' });
@@ -71,7 +74,7 @@ test('ignores a relative XDG_CACHE_HOME on linux and uses home/.cache', () => {
   });
 });
 
-test('ignores a non-string XDG_CACHE_HOME on linux and uses home/.cache', () => {
+test('ignores a non-string XDG_CACHE_HOME on linux and uses home/.cache', posix, () => {
   inTmp((dir, base) => {
     mkdirSync(join(dir, 'home'));
     const r = scratchBase({ fs: guarded(dir), home: join(dir, 'home'), env: { XDG_CACHE_HOME: 42 }, platform: 'linux' });

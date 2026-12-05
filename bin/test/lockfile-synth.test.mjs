@@ -14,6 +14,9 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
+// On win32 `/w` is Git Bash's spelling of the W: drive root, which no posture may mount.
+const HOST_W = process.platform === 'win32' ? 'C:/w' : '/w';
+
 const SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'lockfile-synth.sh');
 const T = mkdtempSync(join(tmpdir(), 'cw-locksynth-'));
 
@@ -95,7 +98,7 @@ test('the script REFUSES the host — resolution is container-only by constructi
   const realIds = { uid: process.getuid, gid: process.getgid };
   if (typeof process.getuid !== 'function') { process.getuid = () => 1000; process.getgid = () => 1000; }
   let args;
-  try { ({ args } = buildSandbox({ posture: 'resolve', name: 'cw-test', mounts: [{ host: '/w', path: '/work', mode: 'rw' }] })); }
+  try { ({ args } = buildSandbox({ posture: 'resolve', name: 'cw-test', mounts: [{ host: HOST_W, path: '/work', mode: 'rw' }] })); }
   finally {
     if (realIds.uid) process.getuid = realIds.uid; else delete process.getuid;
     if (realIds.gid) process.getgid = realIds.gid; else delete process.getgid;

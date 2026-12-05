@@ -1,6 +1,7 @@
 // Resolves a project's repository path, repo name and fleet names from launchlist config and fleet (bin/release-candidate.mjs projectPlan).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
 import { projectPlan } from '../release-candidate.mjs';
 
 test('rejects when the project has no entry in the config projects map', async () => {
@@ -48,7 +49,7 @@ test('returns the resolved repo path and fleet names when the config declares a 
   const r = await projectPlan('p', { config, fleet: [{ name: 'a' }, { name: 'b' }] });
   assert.deepEqual(r, {
     project: 'p',
-    repo: '/repos/p',
+    repo: resolve('/repos/p'),
     repoName: 'p',
     cfg: { repo: '/repos/p' },
     config: { projects: { p: { repo: '/repos/p' } } },
@@ -61,7 +62,7 @@ test('returns the fleet registry path when the config has no repo but the fleet 
   const r = await projectPlan('p', { config, fleet: [{ name: 'p', path: '/fleet/p' }] });
   assert.deepEqual(r, {
     project: 'p',
-    repo: '/fleet/p',
+    repo: resolve('/fleet/p'),
     repoName: 'p',
     cfg: {},
     config: { projects: { p: {} } },
@@ -74,7 +75,7 @@ test('returns the config repo path with no fleet names when the fleet is empty',
   const r = await projectPlan('p', { config, fleet: [] });
   assert.deepEqual(r, {
     project: 'p',
-    repo: '/repos/p',
+    repo: resolve('/repos/p'),
     repoName: 'p',
     cfg: { repo: '/repos/p' },
     config: { projects: { p: { repo: '/repos/p' } } },

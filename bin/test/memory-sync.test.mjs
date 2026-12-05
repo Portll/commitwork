@@ -27,7 +27,7 @@ const fixtureDir = () => {
 test('the memory directory is derived, and the env override is read at call time', () => {
   assert.equal(harnessSlug('/home/user/src/commitwork'), '-home-user-src-commitwork');
   const env = { HOME: '/home/u' };
-  assert.equal(harnessMemoryDir({ env, root: '/a/b' }), '/home/u/.claude/projects/-a-b/memory');
+  assert.equal(harnessMemoryDir({ env, root: '/a/b' }), join('/home/u', '.claude', 'projects', '-a-b', 'memory'));
   env.CW_HARNESS_MEMORY_DIR = '/elsewhere/memory';
   assert.equal(harnessMemoryDir({ env, root: '/a/b' }), '/elsewhere/memory');
 });

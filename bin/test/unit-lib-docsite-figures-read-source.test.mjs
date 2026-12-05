@@ -29,7 +29,7 @@ test('readSource returns absent true when file does not exist', () => {
   }
 });
 
-test('readSource returns error with code when read fails with non-ENOENT error', () => {
+test('readSource returns error with code when read fails with non-ENOENT error', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'readSource-'));
   try {
     const rel = 'noperm.json';

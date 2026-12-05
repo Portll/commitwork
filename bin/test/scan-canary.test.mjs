@@ -11,7 +11,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, dirname, relative } from 'node:path';
+import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = process.env.CW_CANARY_DIR
@@ -61,7 +61,7 @@ describe('scan canaries — the fixtures are what they claim', () => {
     }
     const exempt = /(README\.md)$/;
     for (const abs of walk(join(ROOT, 'dirty'))) {
-      const rel = relative(ROOT, abs);
+      const rel = relative(ROOT, abs).split(sep).join('/'); // EXPECTED.json names '/' paths
       if (exempt.test(rel) || support.has(rel)) continue;
       assert.ok(declared.has(rel), `${rel} is in the dirty tree but declares no plant in EXPECTED.json`);
     }

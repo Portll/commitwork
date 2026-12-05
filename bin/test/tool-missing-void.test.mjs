@@ -22,8 +22,12 @@ const ABSENT = 'cw-absent-tool-zz9';
 const PRESENT = 'cw-present-tool-zz9';
 const BIN = join(TMP, 'bin');
 mkdirSync(BIN);
-writeFileSync(join(BIN, PRESENT), '#!/bin/sh\nexit 0\n');
-chmodSync(join(BIN, PRESENT), 0o755);
+// win32 finds a tool through PATHEXT and refuses an extensionless script.
+if (process.platform === 'win32') writeFileSync(join(BIN, `${PRESENT}.cmd`), '@exit /b 0\r\n');
+else {
+  writeFileSync(join(BIN, PRESENT), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(BIN, PRESENT), 0o755);
+}
 
 // The command leaves a mark if it ever runs, so "never ran" is observed, not inferred.
 const lane = (id, tool, gate = {}) => ({

@@ -87,7 +87,7 @@ test('a text-named file containing a NUL byte is reported as binary content', ()
   });
 });
 
-test('a stat error other than ENOENT is reported as a failure with its code', () => {
+test('a stat error other than ENOENT is reported as a failure with its code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
   withDir((dir) => {
     writeFileSync(join(dir, 'plain.txt'), 'hello');
     const p = join(dir, 'plain.txt', 'child');
@@ -99,7 +99,7 @@ test('a stat error other than ENOENT is reported as a failure with its code', ()
   });
 });
 
-test('an unreadable regular file is reported as a read failure with its code', { skip: process.getuid?.() === 0 }, () => {
+test('an unreadable regular file is reported as a read failure with its code', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, () => {
   withDir((dir) => {
     const p = join(dir, 'locked.txt');
     writeFileSync(p, 'hello');

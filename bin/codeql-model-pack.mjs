@@ -16,7 +16,7 @@
 // fleet configuration, so they live in the private store: <models dir>/<repo dir name>/*.yml, each
 // a CodeQL data-extension file. A file joins the pack for <language> when its addsTo pack is
 // codeql/<language>-all. Shape: manifests/codeql-models.example.yml.
-import { readFileSync, readdirSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdirSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join, basename, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { codeqlModelsDirFor } from '../monitor/store-paths.mjs';
@@ -38,6 +38,10 @@ export function modelFiles(modelsDir, repo, language) {
   const dir = join(modelsDir, repo);
   let names;
   try { names = readdirSync(dir).filter((n) => /\.ya?ml$/.test(n)).sort(); } catch (e) {
+    // Windows answers ENOENT, not ENOTDIR, when the store itself is a file; that is not absence.
+    if (e.code === 'ENOENT' && existsSync(modelsDir) && !statSync(modelsDir).isDirectory()) {
+      throw Object.assign(new Error(`ENOTDIR: not a directory, scandir '${dir}'`), { code: 'ENOTDIR' });
+    }
     if (e.code === 'ENOENT') return [];
     throw e;
   }

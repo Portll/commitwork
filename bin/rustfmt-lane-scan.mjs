@@ -13,7 +13,7 @@
 
 import { readFileSync, writeFileSync, existsSync, rmSync, readdirSync, appendFileSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join, relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep, isAbsolute } from 'node:path';
 
 const arg = (name, dflt = null) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -86,10 +86,13 @@ const parseErrors = new Map();
 const rootResults = [];
 let outside = 0;
 const repoPath = (abs) => {
+  // rustfmt on Windows prints verbatim \\?\C:\ paths, which relative() cannot relate to ROOT.
+  if (process.platform === 'win32') abs = abs.replace(/^\\\\\?\\/, '');
   let real;
   try { real = realpathSync(resolve(ROOT, abs)); } catch { real = resolve(ROOT, abs); }
   const rel = relative(ROOT, real);
-  if (rel.startsWith('..')) { outside++; return null; }
+  // A path on another drive comes back absolute, never as '..'.
+  if (rel.startsWith('..') || isAbsolute(rel)) { outside++; return null; }
   return rel.split(sep).join('/');
 };
 

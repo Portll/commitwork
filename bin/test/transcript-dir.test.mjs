@@ -35,7 +35,7 @@ test('with nothing set, the directory is this checkout\'s own under the harness 
 test('both overrides are read at CALL time, and CW_TRANSCRIPT_DIR wins outright', () => {
   clean(() => {
     process.env.CW_TRANSCRIPT_ROOT = '/tmp/root-x';
-    assert.equal(transcriptDir('/a/b'), '/tmp/root-x/-a-b');
+    assert.equal(transcriptDir('/a/b'), join('/tmp/root-x', '-a-b'));
     process.env.CW_TRANSCRIPT_DIR = '/tmp/exact';
     assert.equal(transcriptDir('/a/b'), '/tmp/exact', 'the named directory is not re-slugged');
   });

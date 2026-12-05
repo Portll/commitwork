@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
-import { join, dirname, relative } from 'node:path';
+import { join, dirname, relative, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { localImportClosure, localImports, markerName } from '../lib/lane-reuse.mjs';
@@ -171,7 +171,7 @@ describe('the bundled manifest', () => {
       const closure = (c.reuse.inputs || []).filter((r) => r.endsWith('.mjs')).flatMap((r) => localImportClosure(join(ROOT, r)));
       for (const f of new Set(closure)) {
         if (f === STORE_PATHS || !localImports(f).includes(STORE_PATHS)) continue;
-        const rel = relative(ROOT, f);
+        const rel = relative(ROOT, f).split(sep).join('/'); // STORE_READERS is keyed on '/' paths
         assert.ok(STORE_READERS[rel], `${c.id} runs ${rel}, which reads a configured store that no key covers`);
         assert.equal(c.reuse.packs, STORE_READERS[rel], `${c.id} runs ${rel} without packs ${STORE_READERS[rel]}`);
       }

@@ -1,7 +1,7 @@
 // A ledger appender that writes one session touch row per call and returns 1 or 0 (bin/lib/touch-ledger-append.mjs touchAppender).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { touchAppender } from '../lib/touch-ledger-append.mjs';
@@ -69,5 +69,8 @@ test('a fractional pid leaves p out of the row', () => {
 });
 
 test('an appender whose ledger cannot be written returns 0', () => {
-  assert.equal(probe({ session: 'abcdefghi', pid: '4242', ledger: '/dev/null/commitwork-touches.jsonl' }).n, 0);
+  // On Windows /dev/null/… is C:\dev\null\…, which is writable; a path under a regular file is not.
+  let ledger = '/dev/null/commitwork-touches.jsonl';
+  if (process.platform === 'win32') { writeFileSync(join(TMP, 'a-file'), ''); ledger = join(TMP, 'a-file', 'commitwork-touches.jsonl'); }
+  assert.equal(probe({ session: 'abcdefghi', pid: '4242', ledger }).n, 0);
 });

@@ -63,7 +63,8 @@ export function startProxy({ lane, mode, allowlistPath = join(ROOT, 'manifests',
   return {
     port, url: `http://127.0.0.1:${port}`,
     stop({ waitMs: w = 3000 } = {}) {
-      try { child.kill('SIGTERM'); } catch { /* gone */ }
+      // SIGTERM on Windows is TerminateProcess, which skips the ledger; closed stdin also stops the proxy.
+      try { if (process.platform === 'win32') child.stdin.destroy(); else child.kill('SIGTERM'); } catch { /* gone */ }
       const t0 = Date.now();
       while (!existsSync(ledger) && Date.now() - t0 < w) sleep(25);
       let out;

@@ -6,6 +6,9 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, symlinkSync, realpathSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// symlinkReads feeds the Linux/macOS host sandbox, which Windows does not have.
+const posix = { skip: process.platform === 'win32' && 'the host sandbox is Linux/macOS only; symlinkReads is never reached on Windows' };
+
 const withDir = (fn) => {
   const dir = mkdtempSync(join(tmpdir(), 'symlinkReads-'));
   try { fn(realpathSync(dir)); } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -21,7 +24,7 @@ test('a repository with only plain files and directories yields no reads and no 
   });
 });
 
-test('links to the repository and inside it are skipped while a sibling sharing its name prefix is read', () => {
+test('links to the repository and inside it are skipped while a sibling sharing its name prefix is read', posix, () => {
   withDir((base) => {
     const repo = join(base, 'repo');
     dirs(join(repo, 'sub'), join(base, 'repo2'));
@@ -59,7 +62,7 @@ test('a link to the home directory is refused as overlapping its first credentia
   });
 });
 
-test('a link to a declarable store is refused naming that exact store, not one sharing its prefix', () => {
+test('a link to a declarable store is refused naming that exact store, not one sharing its prefix', posix, () => {
   withDir((base) => {
     const home = join(base, 'home');
     const a = join(base, 'a');
@@ -79,7 +82,7 @@ test('a link to a declarable store is refused naming that exact store, not one s
   });
 });
 
-test('a link into a forbidden segment is refused for its credential material with or without a home', () => {
+test('a link into a forbidden segment is refused for its credential material with or without a home', posix, () => {
   withDir((base) => {
     const home = join(base, 'home');
     const a = join(base, 'a');
@@ -110,7 +113,7 @@ test('extra reads expand home and repo prefixes, follow only symlinks, skip miss
   });
 });
 
-test('home is resolved through a symlink, and a home that cannot be resolved still guards its given path', () => {
+test('home is resolved through a symlink, and a home that cannot be resolved still guards its given path', posix, () => {
   withDir((base) => {
     const a = join(base, 'a');
     const b = join(base, 'b');

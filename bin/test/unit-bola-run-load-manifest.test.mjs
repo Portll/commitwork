@@ -32,7 +32,7 @@ test('unwraps a nested bola block when present', () => withTmp((dir) => {
 test('throws when the file cannot be read', () => withTmp((dir) => {
   const p = join(dir, 'missing.json');
   assert.throws(() => loadManifest(p), (e) => {
-    assert.match(e.message, new RegExp(`^cannot read manifest ${p}: `));
+    assert.ok(e.message.startsWith(`cannot read manifest ${p}: `), e.message);
     return true;
   });
 }));
@@ -40,7 +40,7 @@ test('throws when the file cannot be read', () => withTmp((dir) => {
 test('throws when the file is not valid JSON', () => withTmp((dir) => {
   const p = write(dir, 'bad.json', '{not json');
   assert.throws(() => loadManifest(p), (e) => {
-    assert.match(e.message, new RegExp(`^manifest ${p} is not valid JSON: `));
+    assert.ok(e.message.startsWith(`manifest ${p} is not valid JSON: `), e.message);
     return true;
   });
 }));
@@ -48,7 +48,7 @@ test('throws when the file is not valid JSON', () => withTmp((dir) => {
 test('throws when the manifest is invalid', () => withTmp((dir) => {
   const p = write(dir, 'm.json', { actors: [] });
   assert.throws(() => loadManifest(p), (e) => {
-    assert.match(e.message, new RegExp(`^manifest ${p} is invalid:`));
+    assert.ok(e.message.startsWith(`manifest ${p} is invalid:`), e.message);
     return true;
   });
 }));

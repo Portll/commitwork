@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, statSync, utimesSync, symlinkSync, chmodSync, appendFileSync, realpathSync } from 'node:fs';
-import { join, dirname, delimiter } from 'node:path';
+import { join, dirname, delimiter, basename, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import {
@@ -114,7 +114,7 @@ describe('lane identity', () => {
     writeFileSync(join(d, 'b.mjs'), "export { d } from './d.mjs';\nexport const b = 1;\n");
     writeFileSync(join(d, 'c.mjs'), 'export default 1;\n');
     writeFileSync(join(d, 'd.mjs'), 'export const d = 1;\n');
-    assert.deepEqual(localImportClosure(join(d, 'a.mjs')).map((f) => f.split('/').pop()), ['a.mjs', 'b.mjs', 'c.mjs', 'd.mjs']);
+    assert.deepEqual(localImportClosure(join(d, 'a.mjs')).map((f) => basename(f)), ['a.mjs', 'b.mjs', 'c.mjs', 'd.mjs']);
   });
 
   test('referencedEnv takes the CW_* names a command reads, minus the per-run paths', () => {
@@ -214,7 +214,7 @@ describe('lane identity', () => {
     const k = (env) => reuseKey({ check, repoPath: repo, tools: unstated, env, root: ROOT, cfg: cfgFor('/x') });
     const a = k({ PATH: bin });
     assert.equal(a.ok, true, a.why);
-    assert.equal(a.parts.tools.tool.binary.path.endsWith('/tool'), true);
+    assert.equal(a.parts.tools.tool.binary.path.endsWith(`${sep}tool`), true);
     writeFileSync(join(bin, 'tool'), '#!/bin/sh\necho upgraded\n');
     assert.notEqual(k({ PATH: bin }).key, a.key, 'a replaced executable kept its key');
     const none = k({ PATH: tmp('empty-bin') });

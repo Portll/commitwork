@@ -92,7 +92,7 @@ test('A directory named like the tool is not accepted and yields null', () => {
   });
 });
 
-test('A non-executable file is skipped in favour of an executable one in a later directory', () => {
+test('A non-executable file is skipped in favour of an executable one in a later directory', { skip: process.platform === 'win32' && 'no execute bit on Windows' }, () => {
   withDir((dir) => {
     const firstDir = join(dir, 'first');
     makeTool(firstDir, 'plain text file\n', 0o644);

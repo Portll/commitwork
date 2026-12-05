@@ -196,6 +196,7 @@ describe('the report contract', () => {
   });
   test('an unreadable instruction file is a stated skip, not a silent absence', (t) => {
     if (process.getuid && process.getuid() === 0) return t.skip('root reads everything');
+    if (process.platform === 'win32') return t.skip('POSIX chmod cannot make a file unreadable to its owner on NTFS');
     const root = tree({ 'CLAUDE.md': 'fine\n', 'docs/locked.md': 'x\n' });
     chmodSync(join(root, 'docs/locked.md'), 0o000);
     const r = run(root);

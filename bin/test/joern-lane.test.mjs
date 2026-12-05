@@ -233,7 +233,7 @@ describe('an absent or unreadable launcher is not a result', () => {
     assert.equal(runLane(srcTree({ 'a.c': '' }), dir('rd'), RX, { PATH: '/usr/bin:/bin', CW_JOERN_SCAN: join(T, 'does-not-exist') }), 127);
   });
 
-  test('a launcher the process may not read is the same void, not an EACCES out of the lane', { skip: process.getuid && process.getuid() === 0 ? 'root reads everything' : false }, () => {
+  test('a launcher the process may not read is the same void, not an EACCES out of the lane', { skip: process.platform === 'win32' ? 'chmod cannot make a file unreadable to its owner on NTFS' : process.getuid && process.getuid() === 0 ? 'root reads everything' : false }, () => {
     const p = join(dir('noperm'), 'joern-scan');
     writeFileSync(p, '#!/bin/sh\nexit 0\n');
     chmodSync(p, 0o000);
@@ -287,7 +287,9 @@ describe('two runs on one report dir do not share a workspace', () => {
 });
 
 describe('what has already run survives a kill', () => {
-  test('a lane killed mid-language leaves the finished language on disk and the rest named as unfinished', () => {
+  test('a lane killed mid-language leaves the finished language on disk and the rest named as unfinished', {
+    skip: process.platform === 'win32' && 'win32 has no SIGKILL: a killed process reports an exit code, not a signal',
+  }, () => {
     const rd = dir('rd');
     const src = srcTree({ 'a.c': 'int main(){}', 'B.java': 'class B {}' });
     const launcher = fakeLauncher({ querydb: querydb(), languages: { c: SCAN_OK(1), java: 'echo "Result: 5.0 : half: B.java:1:m"\nkill -9 "$LANE_PID"\nsleep 5\n' } });

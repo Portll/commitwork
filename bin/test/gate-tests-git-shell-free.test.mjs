@@ -7,9 +7,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, mkdtempSync, existsSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { execSync, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolvePosixShell } from '../../lib/posix-shell.mjs';
 
+// The old form ran under /bin/sh; on Windows execSync defaults to cmd.exe, which has no $(...).
+const HOST_SH = process.platform === 'win32' ? resolvePosixShell()?.path : undefined;
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GATE_SRC = readFileSync(join(REPO, 'bin', 'gate-tests.mjs'), 'utf8');
 
@@ -82,7 +85,7 @@ describe('why argv and not better quoting — the mechanism this fix relies on',
   // pins the PREMISE: JSON.stringify quoting is not a defence and argv is; scratch repo, nothing shared
   test('a command substitution in a FILENAME executes under the old form and is inert under argv', () => {
     const T = mkdtempSync(join(tmpdir(), 'cw-git-shell-'));
-    const marker = join(T, 'EXECUTED');
+    const marker = join(T, 'EXECUTED').split(sep).join('/'); // sh would read Windows backslashes as escapes
     try {
       execFileSync('git', ['init', '-q', '.'], { cwd: T });
       execFileSync('git', ['config', 'user.email', 't@t'], { cwd: T });
@@ -97,7 +100,7 @@ describe('why argv and not better quoting — the mechanism this fix relies on',
       // OLD: the exact form that shipped, JSON.stringify quoting and all.
       try {
         execSync(`git log -1 --format=%cI -- ${JSON.stringify(hostile)}`,
-          { cwd: T, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+          { cwd: T, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], shell: HOST_SH });
       } catch { /* git's own exit status is irrelevant; the substitution already ran */ }
       assert.equal(existsSync(marker), true,
         'the old shell form should demonstrably execute the payload — if this fails the demonstration is broken, not the fix');

@@ -274,7 +274,8 @@ export function reuseKey({ check, repoPath, tools, env = process.env, root, cfg 
       }
       const files = abs.endsWith('.mjs') ? localImportClosure(abs) : filesUnder(abs);
       for (const f of files) {
-        const name = relative(root, f);
+        // Slash-keyed like the tree fingerprint, so a key does not depend on the platform.
+        const name = relative(root, f).split(sep).join('/');
         if (!within(root, f)) return { ok: false, why: `${rel} imports ${f}, outside the commitwork root` };
         inputs[name] = sha(readFileSync(f));
       }

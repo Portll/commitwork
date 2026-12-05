@@ -39,7 +39,7 @@ describe('admin/static/house.css', () => {
     assert.deepEqual(COPIES.find((c) => c.name === 'panel') && [COPIES[0].path(), COPIES[0].opts], [join(REPO, 'admin', 'static', 'house.css'), { fonts: 'served' }]);
     const r = run(['--check']);
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /^fresh +\S+admin\/static\/house\.css$/m);
+    assert.match(r.out, /^fresh +\S+admin[\\/]static[\\/]house\.css$/m);
     for (const c of COPIES) assert.match(r.out, new RegExp(`^fresh +${c.path().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'), `${c.name} was not checked fresh`);
   });
 });

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -319,7 +319,7 @@ test('allowlist: future expiry suppresses; expired does not; missing expiry not 
 
   const future = mk({ repo: undefined, rule: 'bidi-homoglyph', file: rel, expires: '2099-01-01', reason: 't' });
   // unscoped entry applies only on self-scan; use repo-scoped to the temp dir basename
-  const repo = d.split('/').pop();
+  const repo = basename(d);
   writeFileSync(future, JSON.stringify({ allow: [{ repo, rule: 'bidi-homoglyph', file: rel, expires: '2099-01-01', reason: 't' }] }));
   let r = scan(d, { CW_MINIFY_ALLOWLIST: future, CW_NOW: '2026-08-11T00:00:00Z' });
   assert.ok(!new Set(r.findings.map((f) => f.rule)).has('bidi-homoglyph'), 'future expiry should suppress');

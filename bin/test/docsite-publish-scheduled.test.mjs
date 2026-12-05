@@ -21,6 +21,7 @@ const write = (root, rel, text) => { mkdirSync(dirname(join(root, rel)), { recur
 function fixtureRepo(files = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'cw-dps-repo-'));
   git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'config', 'core.autocrlf', 'false'); // git archive honours it; Git for Windows defaults to true
   write(repo, 'docsite/manifest.json', '{"docs":[]}\n');
   write(repo, 'bin/test/docsite-example.test.mjs', '// placeholder suite\n');
   for (const [rel, text] of Object.entries(files)) write(repo, rel, text);
@@ -218,6 +219,7 @@ test('the private root ships from its committed tree, and the record names that 
   const repo = fixtureRepo();
   const side = mkdtempSync(join(tmpdir(), 'cw-dps-side-'));
   git(side, 'init', '-q', '-b', 'main');
+  git(side, 'config', 'core.autocrlf', 'false');
   write(side, 'monitor/docsite/manifest.json', '{"docs":["committed"]}\n');
   git(side, 'add', '-A');
   git(side, 'commit', '-q', '-m', 'private');

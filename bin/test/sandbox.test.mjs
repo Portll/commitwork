@@ -14,6 +14,9 @@ import { join } from 'node:path';
 import { buildSandbox, assertMountAllowed, dockerHostPath, shellQuote, POSTURES } from '../lib/sandbox.mjs';
 import { coresFor } from '../../monitor/perf-tuning.mjs';
 
+// On win32 `/w` is Git Bash's spelling of the W: drive root, which no posture may mount.
+const HOST_W = process.platform === 'win32' ? 'C:/w' : '/w';
+
 const CLI = join(fileURLToPath(new URL('../..', import.meta.url)), 'bin/sandbox.mjs');
 const pairOf = (args, flag) => args.reduce((acc, a, i) => (a === flag ? [...acc, args[i + 1]] : acc), []);
 
@@ -332,7 +335,7 @@ describe('the CLI is a thin shell, not a second implementation', () => {
 
 describe('posture `resolve` — network on, host uid, no source', () => {
   test('it runs as the HOST uid:gid, resolved by the sandbox and never passed in', () => {
-    const { args } = buildSandbox({ posture: 'resolve', name: 'cw-r', mounts: [{ host: '/w', path: '/work', mode: 'rw' }] });
+    const { args } = buildSandbox({ posture: 'resolve', name: 'cw-r', mounts: [{ host: HOST_W, path: '/work', mode: 'rw' }] });
     const i = args.indexOf('--user');
     assert.ok(i > -1, 'resolve must pin a user');
     assert.equal(args[i + 1], `${process.getuid()}:${process.getgid()}`,

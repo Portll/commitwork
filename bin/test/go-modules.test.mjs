@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { findGoModules, walkGoModules, SKIP } from '../lib/go-modules.mjs';
 
 const made = [];
@@ -18,7 +18,7 @@ function tree(dirs, mod = true) {
   return root;
 }
 test.after(() => { for (const r of made) rmSync(r, { recursive: true, force: true }); });
-const rel = (root, mods) => mods.map((m) => relative(root, m) || '.');
+const rel = (root, mods) => mods.map((m) => relative(root, m).split(sep).join('/') || '.');
 
 test('a go.mod at the root is found as "."', () => {
   const root = tree(['']);

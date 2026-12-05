@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../monitor/lockfile.mjs';
 import { loadManifest, docsiteRoot, pagePath, docHref, rootOf, sourcePath } from '../lib/docsite-manifest.mjs';
 import { renderIndex, render404 } from '../lib/docsite-page.mjs';
+import { windowsSpawnPlan } from '../lib/win-spawn.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const dryRun = process.argv.includes('--dry-run');
@@ -297,8 +298,12 @@ if (dryRun) { console.log('dry run — no deploy'); process.exit(0); }
 // 7. Deploy. Wrangler holds the credentials (keychain); this script only names the bundle.
 let out;
 try {
-  out = execFileSync(wranglerBin(), ['pages', 'deploy', dist, '--project-name', project(), '--branch', branch(), '--commit-dirty=true'], {
-    cwd: REPO, timeout: 300_000, encoding: 'utf8',
+  const deployArgs = ['pages', 'deploy', dist, '--project-name', project(), '--branch', branch(), '--commit-dirty=true'];
+  // npm installs wrangler as a .cmd shim on Windows, which execFile cannot run without cmd.exe.
+  const plan = process.platform === 'win32' ? windowsSpawnPlan(wranglerBin(), deployArgs) : { file: wranglerBin(), args: deployArgs };
+  if (plan.refused || plan.absent) throw new Error(plan.reason);
+  out = execFileSync(plan.file, plan.args, {
+    cwd: REPO, timeout: 300_000, encoding: 'utf8', ...(plan.viaCmd && { windowsVerbatimArguments: true }),
   });
 } catch (e) {
   die(`wrangler deploy failed:\n${(e.stdout || '')}\n${(e.stderr || e.message)}`);

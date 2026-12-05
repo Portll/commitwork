@@ -282,6 +282,7 @@ describe('voids and failures are declared, never clean', () => {
 
   test('an unreadable workflow is counted as unreadable, not passed over', (t) => {
     if (process.getuid && process.getuid() === 0) return t.skip('root reads everything');
+    if (process.platform === 'win32') return t.skip('POSIX chmod cannot make a file unreadable to its owner on NTFS');
     const d = tree({ [`${WF}/w.yml`]: 'on: push\njobs: {}\n', [`${WF}/locked.yml`]: 'on: push\njobs: {}\n' });
     chmodSync(join(d, WF, 'locked.yml'), 0o000);
     const r = run(d);

@@ -32,8 +32,8 @@ test('two checkouts with one name get two folders; one checkout keeps one folder
     const b = sweepCargoTargetDir(join(t, 'b', 'veld'), env);
     assert.notEqual(a, b, 'same basename, different checkouts: never one folder');
     assert.equal(sweepCargoTargetDir(join(t, 'a', 'veld'), env), a, 'stable for one checkout');
-    assert.match(a, /\/root\/veld-[0-9a-f]{10}$/);
-    assert.match(sweepCargoTargetDir(join(t, 'a', 'veld'), { CW_CARGO_TARGET_ROOT: join(t, 'other') }), /\/other\//);
+    assert.match(a, /[\\/]root[\\/]veld-[0-9a-f]{10}$/);
+    assert.match(sweepCargoTargetDir(join(t, 'a', 'veld'), { CW_CARGO_TARGET_ROOT: join(t, 'other') }), /[\\/]other[\\/]/);
   } finally { rmSync(t, { recursive: true, force: true }); }
 });
 

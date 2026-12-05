@@ -11,7 +11,7 @@
 
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { join, relative, resolve, dirname } from 'node:path';
+import { join, relative, resolve, dirname, sep, isAbsolute } from 'node:path';
 import { tmpdir, availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { planSelection } from './lib/test-selection.mjs';
@@ -29,8 +29,9 @@ export function executedModules(coverageDir, repo) {
     try { doc = JSON.parse(readFileSync(join(coverageDir, f), 'utf8')); } catch { continue; }
     for (const { url } of doc.result || []) {
       if (!url?.startsWith('file://')) continue;
-      const rel = relative(repo, fileURLToPath(url.replace(/\?.*$/, '')));
-      if (!rel.startsWith('..') && !rel.includes('node_modules/') && /\.m?js$/.test(rel)) out.add(rel);
+      // Slash-separated like the repo paths it is compared with; another drive is outside too.
+      const rel = relative(repo, fileURLToPath(url.replace(/\?.*$/, ''))).split(sep).join('/');
+      if (!rel.startsWith('..') && !isAbsolute(rel) && !rel.includes('node_modules/') && /\.m?js$/.test(rel)) out.add(rel);
     }
   }
   return out;

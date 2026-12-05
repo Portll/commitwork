@@ -10,9 +10,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolvePosixShell } from '../../lib/posix-shell.mjs';
 
 const run = promisify(execFile);
 const SCRIPT = fileURLToPath(new URL('../tls-proxy.sh', import.meta.url));
+// Git's bash on win32: a PATH lookup of `bash` can land on the WSL launcher.
+const BASH = process.platform === 'win32' ? path.join(path.dirname(resolvePosixShell().path), 'bash.exe') : null;
 
 let dir, log;
 
@@ -39,8 +42,8 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const sh = (args, env = {}) => {
   fs.writeFileSync(log, '');
-  return run('bash', [SCRIPT, ...args], {
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, CW_UPSTREAM: '', CW_TARGET_URL: '', ...env },
+  return run(BASH ?? 'bash', [SCRIPT, ...args], {
+    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, CW_UPSTREAM: '', CW_TARGET_URL: '', ...env },
   }).then(
     (r) => ({ code: 0, ...r }),
     (e) => ({ code: e.code, stdout: e.stdout || '', stderr: e.stderr || '' }),
@@ -140,7 +143,7 @@ describe('tls-proxy — "up" means listening', () => {
     // builtins alone. Not /bin: on merged-/usr Linux it is /usr/bin, and curl is there.
     const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'cw-nocurl-'));
     fs.writeFileSync(path.join(bare, 'docker'), '#!/bin/bash\ncase "$1" in run) echo deadbeef ;; esac\nexit 0\n', { mode: 0o755 });
-    const r = await run('/bin/bash', [SCRIPT, 'up'], {
+    const r = await run(BASH ?? '/bin/bash', [SCRIPT, 'up'], {
       env: { PATH: bare, CW_UPSTREAM: 'x:80', CW_TARGET_URL: '' },
     }).catch((e) => e);
     fs.rmSync(bare, { recursive: true, force: true });

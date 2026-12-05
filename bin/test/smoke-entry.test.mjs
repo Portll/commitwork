@@ -96,7 +96,9 @@ test('a panel that never answers fails the smoke, which kills the panel it spawn
   assert.deepEqual(scratchLeft(s), [], 'the cw-smoke-* scratch is removed on failure');
 });
 
-test('a smoke stopped by SIGTERM still kills its panel and removes its scratch', async (t) => {
+test('a smoke stopped by SIGTERM still kills its panel and removes its scratch', {
+  skip: process.platform === 'win32' && 'win32 delivers no SIGTERM: kill() terminates the process before any handler runs',
+}, async (t) => {
   const s = sandbox(t);
   const h = hangPanel(t, s);
   const child = spawn(process.execPath, [SMOKE], { env: { ...h.env, CW_SMOKE_TIMEOUT_MS: '120000' }, cwd: CW, stdio: 'ignore' });

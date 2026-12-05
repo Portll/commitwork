@@ -51,7 +51,7 @@ test('keeps letters digits dots underscores and hyphens unchanged', () => {
 test('falls back to the name repo when the path is the filesystem root', () => {
   withDir((dir) => {
     const env = { CW_CARGO_TARGET_ROOT: join(dir, 'target') };
-    assert.equal(sweepCargoTargetDir('/', env), join(dir, 'target', `repo-${h('/')}`));
+    assert.equal(sweepCargoTargetDir('/', env), join(dir, 'target', `repo-${h(realpathSync('/'))}`));
   });
 });
 

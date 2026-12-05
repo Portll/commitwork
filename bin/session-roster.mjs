@@ -54,11 +54,23 @@ export const nameFromTitle = (title) => {
  * of this store — so it is counted and surfaced, never swallowed. `readRoster` keeps the array
  * shape its callers expect; `readRosterDetailed` carries the torn count.
  */
+// Windows reports a path through a FILE as ENOENT, where POSIX says ENOTDIR; tell the two apart.
+function throughFile(path) {
+  for (let d = dirname(path); d !== dirname(d); d = dirname(d)) {
+    try { return !statSync(d).isDirectory(); } catch (e) { if (e.code !== 'ENOENT') return false; }
+  }
+  return false;
+}
+
 export function readRosterDetailed(path = rosterPath()) {
   let raw;
   // Only ENOENT is legitimately "no roster yet". A permission fault must not read as an empty one.
   try { raw = readFileSync(path, 'utf8'); }
-  catch (e) { if (e.code === 'ENOENT') return { rows: [], torn: 0 }; throw e; }
+  catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+    if (process.platform === 'win32' && throughFile(path)) throw Object.assign(new Error(`ENOTDIR: not a directory, open '${path}'`), { code: 'ENOTDIR' });
+    return { rows: [], torn: 0 };
+  }
   const rows = [];
   let torn = 0;
   for (const line of raw.split('\n')) {

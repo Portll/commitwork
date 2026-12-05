@@ -16,7 +16,7 @@
 //       cannot be resolved) · 2 usage
 
 import { existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/is-main.mjs';
 import { writeAtomic } from '../monitor/lockfile.mjs';
@@ -97,7 +97,8 @@ export function buildRegistry({ registryPath, roots = [], repos = [], schemaPath
     return { name, area: 'local', path: p, manifest: 'security-baseline' };
   });
   return {
-    $schema: relative(dirname(registryPath), schemaPath),
+    // A URI reference, so slash-separated on every platform.
+    $schema: relative(dirname(registryPath), schemaPath).split(sep).join('/'),
     reportsRoot: 'reports',
     defaultManifest: 'security-baseline',
     // The empty prefix claims every name. Without it a root-discovered repo resolves to an area of

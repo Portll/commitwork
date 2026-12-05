@@ -73,7 +73,7 @@ describe('the installed hook, end to end on a bare git commit', () => {
     assert.equal(r.ok, true, r.line);
     assert.equal(g(dir, ['config', '--get', 'commitwork.rules']), 'ironwork');
     const hook = join(dir, '.git', 'hooks', 'commit-msg');
-    assert.ok(statSync(hook).mode & 0o100, 'the hook is executable');
+    if (process.platform !== 'win32') assert.ok(statSync(hook).mode & 0o100, 'the hook is executable'); // NTFS has no exec bit
 
     const refused = commit(dir, 'feat: the parser lowers OCCURS DEPENDING ON');
     assert.notEqual(refused.status, 0);

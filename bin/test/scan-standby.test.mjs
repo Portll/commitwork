@@ -16,8 +16,12 @@ after(() => rmSync(TMP, { recursive: true, force: true }));
 
 const BIN = join(TMP, 'bin');
 mkdirSync(BIN);
-writeFileSync(join(BIN, 'cw-present-zz9'), '#!/bin/sh\nexit 0\n');
-chmodSync(join(BIN, 'cw-present-zz9'), 0o755);
+// win32 finds a tool through PATHEXT and refuses an extensionless script.
+if (process.platform === 'win32') writeFileSync(join(BIN, 'cw-present-zz9.cmd'), '@exit /b 0\r\n');
+else {
+  writeFileSync(join(BIN, 'cw-present-zz9'), '#!/bin/sh\nexit 0\n');
+  chmodSync(join(BIN, 'cw-present-zz9'), 0o755);
+}
 
 // The ids are the real alias pair; CHECK_ALIASES declares sast-opengrep a standby for sast.
 const lane = (id, tool) => ({

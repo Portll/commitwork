@@ -32,7 +32,9 @@ function fixture() {
   writeFileSync(join(d, 'theirs.txt'), 'base\n');
   writeFileSync(join(d, 'package.json'), PKG);
   writeFileSync(join(d, 's.sh'), '#!/bin/sh\necho v1\n'); chmodSync(join(d, 's.sh'), 0o755);
-  g('add', '-A'); g('commit', '-q', '-m', 'test: base');
+  g('add', '-A');
+  if (process.platform === 'win32') g('update-index', '--chmod=+x', 's.sh'); // NTFS has no exec bit for add to read
+  g('commit', '-q', '-m', 'test: base');
   // CW_TOUCH_LEDGER is set here, at the helper, not in each test. commit-phase records what it
   // LANDS, so without it every run would append rows under a scratch tree-id to the real
   // .claude/store/touches.jsonl, and a reader that does not check `r` would report them to a
@@ -98,8 +100,10 @@ describe('the file mode is read from HEAD, never assumed', () => {
     try {
       const exec = content('d', '#!/bin/sh\necho new\n'); chmodSync(exec, 0o755);
       const plain = content('e', 'just text\n');
-      assert.equal(f.run('--from-blob', `new.sh=${exec}`, '-m', 'test: add an executable').status, 0);
-      assert.equal(f.mode('new.sh'), '100755');
+      if (process.platform !== 'win32') { // NTFS has no exec bit to read off the supplied file
+        assert.equal(f.run('--from-blob', `new.sh=${exec}`, '-m', 'test: add an executable').status, 0);
+        assert.equal(f.mode('new.sh'), '100755');
+      }
       assert.equal(f.run('--from-blob', `new.txt=${plain}`, '-m', 'test: add a plain file').status, 0);
       assert.equal(f.mode('new.txt'), '100644');
     } finally { rmSync(f.d, { recursive: true, force: true }); }

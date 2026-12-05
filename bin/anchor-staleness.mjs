@@ -21,7 +21,7 @@
 import { hashLine } from '../lib/anchor-hash.mjs';
 import { readFileSync, writeFileSync, existsSync, renameSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join, dirname, resolve, relative, basename } from 'node:path';
+import { join, dirname, resolve, relative, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/is-main.mjs';
 import { auditDirFor } from '../monitor/store-paths.mjs';
@@ -83,7 +83,8 @@ export function historyFor(path, root = REPO_ROOT) {
   try { dir = realpathSync(dirname(join(root, path))); } catch { return { cwd: root, rel: path } }
   try {
     const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return { cwd: top, rel: relative(realpathSync(top), join(dir, basename(path))) };
+    // `<ref>:<path>` takes forward slashes on every platform.
+    return { cwd: top, rel: relative(realpathSync(top), join(dir, basename(path))).split(sep).join('/') };
   } catch { return { cwd: root, rel: path }; }
 }
 

@@ -51,6 +51,8 @@ const withEnv = (vars, fn) => {
 
 // ── the bound ───────────────────────────────────────────────────────────────────────────────────
 
+const fakeDockerRuns = { skip: process.platform === 'win32' && 'the fake docker is a sh script, which Windows cannot exec' };
+
 test('timeoutSec resolves manifest → env → default, and a nonsense value never disables the bound', () => {
   withEnv({ CW_CHECK_TIMEOUT_SEC: null }, () => {
     assert.equal(checkTimeoutSec({ id: 'x' }), 1800, 'the default is above every measured lane maximum on the 100-repo corpus');
@@ -114,7 +116,7 @@ test('the partial report is set aside and the exit witness says 124 — a trunca
   });
 });
 
-test('the containers the check started are removed by name — killing sh leaves them running', () => {
+test('the containers the check started are removed by name — killing sh leaves them running', fakeDockerRuns, () => {
   withDocker({ running: ['cw-cli-repo-slow-scan'] }, (calls) => {
     const dir = tmp();
     const r = withEnv({ CW_REPORT_DIR: dir, CW_SLICE: null, CW_REPO_SLUG: null }, () =>
@@ -125,7 +127,7 @@ test('the containers the check started are removed by name — killing sh leaves
   });
 });
 
-test('a leftover container is removed BEFORE the command starts, or `docker run --name` would refuse', () => {
+test('a leftover container is removed BEFORE the command starts, or `docker run --name` would refuse', fakeDockerRuns, () => {
   withDocker({ running: ['cw-cli-repo-fast-scan'] }, (calls) => {
     const dir = tmp();
     withEnv({ CW_REPORT_DIR: dir }, () => runCheckLocal({ id: 'fast', local: ['true'] }, dir));
@@ -157,7 +159,7 @@ test('container names are deterministic and path-safe, so a kill can find them w
     assert.equal(containerName('x'), 'cw-cli-repo-x', 'outside a sweep the slice is `cli`, never blank'));
 });
 
-test('the reaper spares every LIVE slice and removes only the rest — concurrent areas are not orphans', () => {
+test('the reaper spares every LIVE slice and removes only the rest — concurrent areas are not orphans', fakeDockerRuns, () => {
   withDocker({ running: ['cw-sweep-A-r1-deps-osv', 'cw-sweep-B-r2-sast', 'cw-sweep-DEAD-r3-sast'] }, (calls) => {
     const r = reapOrphans(['sweep-A', 'sweep-B']);
     assert.deepEqual(r.orphans, ['cw-sweep-DEAD-r3-sast']);

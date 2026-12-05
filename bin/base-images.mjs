@@ -12,7 +12,7 @@
 // env, read at call time: CW_TRIVY_TIMEOUT_MS (per image, default 300000), CW_BASE_IMAGES_MAX (images
 //   per repository, default 20), CW_TRIVY (the trivy binary, default `trivy`)
 import { readFileSync, readdirSync, writeFileSync, lstatSync } from 'node:fs';
-import { join, relative, basename, resolve } from 'node:path';
+import { join, relative, basename, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { classifyWorktreePath } from '../monitor/worktree-paths.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
@@ -59,7 +59,7 @@ function* walk(root, dir = root, depth = 0) {
   let entries; try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
   for (const e of entries) {
     const p = join(dir, e.name);
-    const rel = relative(root, p);
+    const rel = relative(root, p).split(sep).join('/'); // SARIF uris and the worktree rule read '/'
     if (e.isDirectory()) {
       if (SKIP_DIRS.has(e.name) || depth >= DEPTH_MAX) continue;
       if (classifyWorktreePath(`${rel}/x/y`).worktree && rel.split('/').length >= 2) continue;

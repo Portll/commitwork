@@ -21,7 +21,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, dirname, relative } from 'node:path';
+import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -105,7 +105,7 @@ test('every pin is 0 or a named constant — never a bare non-zero literal', () 
       // `0` is the pin. A bare non-zero number is a sampling temperature and is a deliberate
       // operator choice, so it is named here rather than failed — this test's job is to make it
       // VISIBLE, and the list below is the record of what was chosen on purpose.
-      const rel = relative(REPO, file);
+      const rel = relative(REPO, file).split(sep).join('/'); // SAMPLING is keyed on '/' paths
       if (/^(0|[A-Za-z_][A-Za-z0-9_]*)$/.test(site.value)) continue;
       if (SAMPLING.get(rel) === site.value) continue;   // deliberate, recorded above
       loose.push(`${rel}:${site.line} → ${site.value}`);

@@ -58,6 +58,9 @@ test('A hidden plugin directory and a symlinked plugin are flagged without being
   });
 }));
 
+// NTFS has no mode bits: chmod 0644 leaves a file reading as 0666.
+const FILE_MODE = process.platform === 'win32' ? 0o100666 : 0o100644;
+
 test('Root files in plugins read headers only from non-hidden php files', () => withDir((dir) => {
   const pl = join(dir, 'plugins');
   mkdirSync(pl);
@@ -68,9 +71,9 @@ test('Root files in plugins read headers only from non-hidden php files', () => 
   assert.deepEqual(inventory(dir), {
     ...empty(),
     rootFiles: [
-      { name: '.dot.php', abs: join(pl, '.dot.php'), pluginName: '', version: '', mode: 0o100644 },
-      { name: 'readme.txt', abs: join(pl, 'readme.txt'), pluginName: '', version: '', mode: 0o100644 },
-      { name: 'standalone.php', abs: join(pl, 'standalone.php'), pluginName: 'Standalone', version: '3.0', mode: 0o100644 },
+      { name: '.dot.php', abs: join(pl, '.dot.php'), pluginName: '', version: '', mode: FILE_MODE },
+      { name: 'readme.txt', abs: join(pl, 'readme.txt'), pluginName: '', version: '', mode: FILE_MODE },
+      { name: 'standalone.php', abs: join(pl, 'standalone.php'), pluginName: 'Standalone', version: '3.0', mode: FILE_MODE },
     ],
   });
 }));

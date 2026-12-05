@@ -16,7 +16,10 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 # No external command here: the no-probe test runs this under a PATH holding only the shell, and
 # `dirname` is not a builtin.
-here="${BASH_SOURCE[0]%/*}"; [ "$here" = "${BASH_SOURCE[0]}" ] && here=.
+src="${BASH_SOURCE[0]}"
+# A Windows caller may name this script with backslashes.
+case "${OSTYPE:-}" in msys*|cygwin*) src="${src//\\//}" ;; esac
+here="${src%/*}"; [ "$here" = "$src" ] && here=.
 . "$here/lib/docker-config.sh"
 
 PORT="${TLS_PROXY_PORT:-8444}"

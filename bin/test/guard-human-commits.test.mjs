@@ -9,7 +9,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { judge, judgeFileWrite, commitMessageApproval, COMMIT_QUESTION } from '../hooks/guard-destructive.mjs';
 import { setSettings } from '../../monitor/settings.mjs';
@@ -187,12 +187,13 @@ test('a replay, rebase, merge or cherry-pick lists every message it lands, and t
 
   const ledger = process.env.CW_COMMIT_GATE_LEDGER;
   rmSync(ledger, { force: true });
+  const shRepo = repo.split(sep).join('/'); // a shell reads Windows backslashes as escapes
   const both = /first lane change[\s\S]*second lane change\n\s+\n\s+A body line written by the lane\./;
   for (const [cmd, cwd] of [
     ['node bin/commit-phase.mjs --onto main', repo],
     ['git rebase main', repo],
-    [`cd ${repo} && node /abs/bin/commit-phase.mjs --onto main`, dir],
-    [`git -C ${repo} rebase main`, dir],
+    [`cd ${shRepo} && node /abs/bin/commit-phase.mjs --onto main`, dir],
+    [`git -C ${shRepo} rebase main`, dir],
   ]) {
     const v = judge(cmd, { env: ON, permissionMode: 'default', cwd, transcriptPath: transcript(), now: NOW });
     assert.equal(v?.decision, 'ask', cmd);
@@ -237,7 +238,7 @@ test('the decision ledger records every judged commit, and an approval it cannot
   const rows = readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   assert.deepEqual(rows.map((r) => [r.decision, r.why, r.what]), [['allow', 'chosen', 'git commit'], ['ask', 'no-message-to-choose', 'git commit'], ['deny', 'unanswered', 'git commit']], 'one row per judged commit, none for git status');
   assert.equal(rows[0].messageSha256, createHash('sha256').update('fix: ledgered').digest('hex'));
-  assert.equal(rows[0].transcript, p.split('/').pop());
+  assert.equal(rows[0].transcript, basename(p));
   assert.equal(rows[0].at, new Date(NOW).toISOString());
   assert.equal(rows[1].messageSha256, null, 'no message to hash on the prompt path');
 

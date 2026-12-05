@@ -15,7 +15,7 @@
 // empty inventory would say "this repo resolves nothing from git", which is the false clean.
 
 import { readFileSync, writeFileSync, existsSync, renameSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { parseYarnLock, parsePackageLock, RESOLUTION } from '../monitor/dep-provenance.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
 
@@ -47,7 +47,8 @@ export function collect(root) {
   }
   const packages = {}; const lockfiles = []; const unreadable = [];
   for (const lock of locks) {
-    const rel = relative(root, lock) || lock;
+    // Slash-separated so a slice reads the same whichever platform wrote it.
+    const rel = relative(root, lock).split(sep).join('/') || lock;
     let parsed;
     try {
       const text = readFileSync(lock, 'utf8');

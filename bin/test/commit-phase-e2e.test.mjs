@@ -55,6 +55,7 @@ function scratch() {
   const dir = mkdtempSync(join(tmpdir(), 'cw-commit-phase-'));
   g(dir, ['init', '-q', '-b', 'main']);
   g(dir, ['config', 'user.email', 'test@example.invalid']);
+  g(dir, ['config', 'core.autocrlf', 'false']); // Git for Windows defaults to true, which rewrites LF fixtures as CRLF
   g(dir, ['config', 'user.name', 'test']);
   writeFileSync(join(dir, 'mine.txt'), 'base\n');
   writeFileSync(join(dir, 'theirs.txt'), 'their original\n');
@@ -259,6 +260,7 @@ function diverged() {
   const dir = mkdtempSync(join(tmpdir(), 'cw-onto-'));
   g(dir, ['init', '-q', '-b', 'main']);
   g(dir, ['config', 'user.email', 'test@example.invalid']);
+  g(dir, ['config', 'core.autocrlf', 'false']); // Git for Windows defaults to true, which rewrites LF fixtures as CRLF
   g(dir, ['config', 'user.name', 'test']);
   writeFileSync(join(dir, 'shared.txt'), 'base\n');
   writeFileSync(join(dir, 'mine.txt'), 'base\n');

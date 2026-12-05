@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CW = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -24,10 +24,10 @@ function scan(files) {
     mkdirSync(join(dir, dirname(rel)), { recursive: true });
     writeFileSync(join(dir, rel), body);
   }
-  const report = join(dir, '..', `${dir.split('/').pop()}.json`);
+  const report = join(dir, '..', `${basename(dir)}.json`);
   const r = spawnSync('gitleaks', ['dir', dir, '--config', join(CW, '.gitleaks.toml'), '--no-banner', '--report-format', 'json', '--report-path', report, '--exit-code', '0'], { encoding: 'utf8' });
   assert.equal(r.status, 0, `gitleaks did not run:\n${r.stderr}`);
-  return JSON.parse(readFileSync(report, 'utf8')).filter((f) => f.RuleID === 'generic-api-key').map((f) => f.File.slice(dir.length + 1)).sort();
+  return JSON.parse(readFileSync(report, 'utf8')).filter((f) => f.RuleID === 'generic-api-key').map((f) => f.File.slice(dir.length + 1).split(sep).join('/')).sort();
 }
 
 test('a worklist slug is exempt in the worklist and matches anywhere else', (t) => {

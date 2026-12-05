@@ -36,6 +36,8 @@ if (n === 1) out.notActioned.push({ findingId: '0123456789abcdef', reason: 'low-
 console.log(JSON.stringify({ is_error: false, subtype: 'success', structured_output: out, total_cost_usd: 0.25, usage: { input_tokens: 100, cache_read_input_tokens: 50, output_tokens: 10 }, modelUsage: { 'claude-test': { outputTokens: 10 } } }));
 `;
 
+const stubBins = { skip: process.platform === 'win32' && 'the fake claude and osascript are shebang scripts, which Windows cannot exec' };
+
 /**
  * Snapshot process.env and put it back IN PLACE after the test. Reassigning process.env (`process.env =
  * saved`) swaps the live environment for a plain object; from Node 26 child_process no longer reads that
@@ -79,7 +81,7 @@ test('envelopeFor counts from the digest and lists every lane that did not run',
   assert.deepEqual(env.coverage.map((c) => c.state), ['failed', 'tool-changed']);
 });
 
-test('a scheduled run writes a validated report after one refusal, files the todos, and a re-run does nothing', async (t) => {
+test('a scheduled run writes a validated report after one refusal, files the todos, and a re-run does nothing', stubBins, async (t) => {
   const fx = dailyFixture({ previousRows: { sastSemgrep: [rows.gone] }, currentRows: { sastSemgrep: [rows.exec, rows.renamed] } });
   const bin = join(fx.root, 'bin');
   mkdirSync(bin);
@@ -135,7 +137,7 @@ test('a scheduled run writes a validated report after one refusal, files the tod
   assert.equal(veld.todos.length, 1);
 });
 
-test('a model that never answers within the schema leaves a failed run record and no report', async (t) => {
+test('a model that never answers within the schema leaves a failed run record and no report', stubBins, async (t) => {
   // Arrange. The stubs drain stdin before answering. A stub that exits first races the prompt write,
   // and the run then fails on EPIPE instead of on the missing schema.
   const fx = dailyFixture({ previousRows: {}, currentRows: { sastSemgrep: [rows.exec] } });
@@ -166,7 +168,7 @@ test('a model that never answers within the schema leaves a failed run record an
   assert.equal(notices(), 1, 'the same failure within a day does not notify twice');
 });
 
-test('a run the area lock is held against does nothing, and leaves the holder its lock', async (t) => {
+test('a run the area lock is held against does nothing, and leaves the holder its lock', stubBins, async (t) => {
   const fx = dailyFixture({ previousRows: {}, currentRows: { sastSemgrep: [rows.exec] } });
   const bin = join(fx.root, 'bin');
   mkdirSync(bin);
@@ -204,7 +206,7 @@ test('a refused suggestions file leaves no run record, and one for a reported ba
   assert.equal(await main(['--area', AREA, '--no-todos', '--suggestions', good, '--force']), 0);
 });
 
-test('a failure notifies when it appears, when it changes, and once a day while it lasts', (t) => {
+test('a failure notifies when it appears, when it changes, and once a day while it lasts', stubBins, (t) => {
   // Arrange
   const root = mkdtempSync(join(tmpdir(), 'cw-daily-notice-'));
   const bin = join(root, 'bin');

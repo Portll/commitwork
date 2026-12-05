@@ -39,8 +39,9 @@ test('a path under test/fixtures is refused but a path under mytest/fixtures is 
   withDir((dir) => {
     mkdirSync(join(dir, 'test', 'fixtures'), { recursive: true });
     mkdirSync(join(dir, 'mytest', 'fixtures'), { recursive: true });
-    const fx = join(dir, 'test', 'fixtures', 'c.txt');
-    const other = join(dir, 'mytest', 'fixtures', 'c.txt');
+    // Slash-joined like the git paths classify() receives in production.
+    const fx = `${dir}/test/fixtures/c.txt`;
+    const other = `${dir}/mytest/fixtures/c.txt`;
     writeFileSync(fx, 'x');
     writeFileSync(other, 'x');
     assert.deepEqual(classify([fx, other], new Set([fx, other]), new Set()), [

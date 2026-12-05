@@ -82,5 +82,5 @@ test('the working-tree gate skips only where no sidecar exists, and fails when a
   mkdirSync(empty);
   const missing = runGate({ CW_SIDECAR: empty });
   assert.notEqual(missing.status, 0, 'a present sidecar without the map must not pass');
-  assert.match(missing.stdout, /release manifest absent at .*empty-sidecar\/monitor\/release-redactions\.json — a sidecar is present, so this is a missing input/);
+  assert.match(missing.stdout, /release manifest absent at .*empty-sidecar[\\/]monitor[\\/]release-redactions\.json — a sidecar is present, so this is a missing input/);
 });

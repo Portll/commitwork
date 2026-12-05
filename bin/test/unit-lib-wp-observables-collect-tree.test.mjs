@@ -80,7 +80,7 @@ test('collectTree respects maxDepth and does not find installs deeper than the l
   }
 });
 
-test('collectTree reports unreadable wp-config.php in partial without throwing', () => {
+test('collectTree reports unreadable wp-config.php in partial without throwing', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'collectTree-'));
   try {
     const site = join(dir, 'site');

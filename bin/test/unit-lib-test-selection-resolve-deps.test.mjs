@@ -2,7 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveDeps } from '../lib/test-selection.mjs';
-import { join, dirname } from 'node:path';
+import { posix } from 'node:path';
+
+// resolveDeps works on git paths, '/'-separated on every platform.
+const { join, dirname } = posix;
 
 test('returns empty array when specs is empty', () => {
   const r = resolveDeps('/a/b/c.mjs', [], () => true);

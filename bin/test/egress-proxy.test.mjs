@@ -92,7 +92,8 @@ test('CLI: writes the port file when listening, serves, and writes the ledger on
   assert.equal((await viaProxy(port, `http://127.0.0.1:${tg.port}/cli`)).status, 403, 'the CLI proxy refuses loopback');
   assert.deepEqual(tg.hits, []);
   const exit = new Promise((r) => child.on('exit', (code) => r(code)));
-  child.kill('SIGTERM');
+  // Windows SIGTERM is TerminateProcess; closing stdin is the proxy's other stop.
+  if (process.platform === 'win32') child.stdin.end(); else child.kill('SIGTERM');
   assert.equal(await exit, EXIT.ok);
   const l = JSON.parse(readFileSync(ledger, 'utf8'));
   assert.deepEqual([l.lane, l.mode, l.coverage, l.destinations.length, l.destinations[0].local, l.destinations[0].allowed], ['fixture-lane', 'observe', COVERAGE, 1, 1, 0]);

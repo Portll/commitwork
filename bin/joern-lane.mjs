@@ -25,6 +25,7 @@ import { join, delimiter, relative } from 'node:path';
 import { repoDirExcluder } from './scan-exclusions.mjs';
 import { writeAtomic } from '../monitor/lockfile.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
+import { resolvePosixShell } from '../lib/posix-shell.mjs';
 
 export const TMP_LOG = '/tmp/joern-scan-log.txt';
 
@@ -81,6 +82,8 @@ export function resolveLauncher(env = process.env) {
 // The patched launcher text and its path travel in the environment, never in a shell line: the
 // inner shell runs the text with `$0` set to the launcher, as if it had been exec'd.
 const TRAMPOLINE = 'exec /bin/sh -c "$CW_JOERN_TEXT" "$CW_JOERN_LAUNCHER" "$@"';
+// win32 has no /bin/sh to spawn; Git's sh does, inside its own root.
+const outerShell = () => (process.platform === 'win32' && resolvePosixShell()?.path) || '/bin/sh';
 
 /** One joern-scan invocation. stdout → outPath, the JVM's stderr → errPath when captured. */
 export function runJoern(launcher, args, { cwd, outPath, errPath, env = process.env }) {
@@ -88,7 +91,7 @@ export function runJoern(launcher, args, { cwd, outPath, errPath, env = process.
   const out = openSync(outPath, 'w');
   try {
     const r = launcher.captured
-      ? spawnSync('/bin/sh', ['-c', TRAMPOLINE, 'joern-lane', ...args], {
+      ? spawnSync(outerShell(), ['-c', TRAMPOLINE, 'joern-lane', ...args], {
         cwd, stdio: ['ignore', out, 'pipe'],
         env: { ...runEnv, CW_JOERN_TEXT: launcher.text.split(TMP_LOG).join(shq(errPath)), CW_JOERN_LAUNCHER: launcher.path },
       })

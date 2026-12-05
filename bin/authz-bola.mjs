@@ -36,15 +36,18 @@ const CANARY_B = process.env.CW_BOLA_CANARY_B || null;
 // A probe that could not run emits a VOID, never a verdict — an empty findings[] must not read
 // as clean. Skip shape is repeated inside `summary` because the panel/rollup read summary.verdict.
 // Exit 0: a void is not a tool failure.
-const skip = (reason) => {
+const writeVoid = (reason) => {
   process.stdout.write(`${JSON.stringify({
     tool: 'authz-bola', ran: false, skipped: true, reason,
     summary: { base: base || null, ran: false, skipped: true, reason, endpointsProbed: 0, findings: 0,
       verdict: `NOT RUN — ${reason}` },
     findings: [], tested: [],
   }, null, 2)}\n`);
-  process.exit(0);
 };
+const skip = (reason) => { writeVoid(reason); process.exit(0); };
+// Once fetch has run, end by falling off the module, not process.exit: Node on Windows can abort in
+// exit teardown (libuv win/async.c assertion) after several fetches.
+let voided = false;
 if (!base) skip('no target: pass a base URL or set CW_TARGET_URL (there is no default — probing localhost would attack an unrelated service and file its posture under this repo)');
 
 const get = async (path, headers = {}) => {
@@ -92,7 +95,8 @@ let candidates = [...spec.object, ...spec.collection].slice(0, 20);
 if (!candidates.length) {
   const named = (process.env.CW_BOLA_PATHS || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!named.length) {
-    skip(`no object-level endpoints to probe — ${spec.specAt
+    voided = true;
+    writeVoid(`no object-level endpoints to probe — ${spec.specAt
       ? `the OpenAPI at ${base}${spec.specAt} declares no GET paths`
       : `no OpenAPI reachable at ${base} (tried /v3/api-docs, /v3/api-docs/swagger-config, /swagger-resources)${A ? '' : '; the spec may be auth-gated — set CW_BEARER_A'}`
     }. Set CW_BOLA_PATHS=/a,/b/{id} to name this app's object paths; the probe will not guess them.`);
@@ -170,4 +174,4 @@ const summary = {
     : AUTHED ? 'no cross-tenant leak on probed endpoints (authenticated matrix: each tenant\'s token cannot read the other\'s resources; unauth=401)'
       : `no unauth exposure on the ${tested.length} probed endpoint(s) (${spec.specAt ? `enumerated from ${spec.specAt}` : 'named via CW_BOLA_PATHS'}) — set CW_BEARER_A/B for the authenticated cross-tenant matrix`,
 };
-process.stdout.write(`${JSON.stringify({ tool: 'authz-bola', summary, findings, tested }, null, 2)}\n`);
+if (!voided) process.stdout.write(`${JSON.stringify({ tool: 'authz-bola', summary, findings, tested }, null, 2)}\n`);

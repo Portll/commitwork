@@ -74,7 +74,8 @@ test('the exported run path sends an enveloped prompt to the claude seam (stub r
   const text = readFileSync(join(CORPUS, f), 'utf8');
   const rec = join(TMP, 'stdin.txt');
   const prev = process.env.CW_CODEQL_CLAUDE_CMD;
-  process.env.CW_CODEQL_CLAUDE_CMD = `${process.execPath} ${STUB} ${rec}`;
+  // Quoted: the seam splits on spaces, and Windows' node lives under "Program Files".
+  process.env.CW_CODEQL_CLAUDE_CMD = `"${process.execPath}" "${STUB}" "${rec}"`;
   let r;
   try { r = await reviewFinding(findingFor('tool', text), ctxFor(text), { cwd: TMP }); }
   finally { if (prev === undefined) delete process.env.CW_CODEQL_CLAUDE_CMD; else process.env.CW_CODEQL_CLAUDE_CMD = prev; }

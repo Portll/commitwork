@@ -23,13 +23,15 @@ set -uo pipefail
 # would name a host directory. Inert off Windows. See lib/posix-shell.mjs.
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 . "$(dirname "${BASH_SOURCE[0]}")/lib/docker-config.sh"
+# With conversion off, node cannot read an MSYS /c/... path; hand it C:/... instead.
+hostpwd(){ case "${OSTYPE:-}" in msys*|cygwin*) cygpath -m "$PWD" ;; *) pwd ;; esac; }
 
 SRC="${1:-${CW_BOOT_SRC:-$PWD}}"
 KEEP="${2:-}"
 TIMEOUT="${CW_BOOT_TIMEOUT:-300}"
 READY_TRIES="${CW_BOOT_READY_TRIES:-30}"
 
-OUT="${CW_REPORT_DIR:-$(cd "$(dirname "$0")/.." && pwd)/reports/runtime-latest}"; mkdir -p "$OUT"
+OUT="${CW_REPORT_DIR:-$(cd "$(dirname "$0")/.." && hostpwd)/reports/runtime-latest}"; mkdir -p "$OUT"
 TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 JSON="$OUT/boot-harness.json"
 STAMP="cwboot-$$"
@@ -38,8 +40,8 @@ json_escape(){ local s=$1; s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; 
 # Validate on the way out. The shape is DECLARED in schema/boot-harness.schema.json, so a renamed
 # or misspelled key is refused here rather than reaching a consumer that reads it as absent.
 # Fails LOUD: an artifact that cannot be checked must not be published as if it had been.
-CW_SELFDIR="$(cd "$(dirname "$0")" && pwd)"
-CW_ROOT="${CW_ROOT:-$(cd "$CW_SELFDIR/.." && pwd)}"
+CW_SELFDIR="$(cd "$(dirname "$0")" && hostpwd)"
+CW_ROOT="${CW_ROOT:-$(cd "$CW_SELFDIR/.." && hostpwd)}"
 emit(){ printf '%s\n' "$1" > "$JSON"
   node "$CW_SELFDIR/validate-artifact.mjs" boot-harness "$JSON" || {
     echo "boot-harness: refusing to publish an artifact that does not match its schema" >&2; exit 1; }

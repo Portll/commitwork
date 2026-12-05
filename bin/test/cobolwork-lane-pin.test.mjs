@@ -82,7 +82,7 @@ test('with the pin not installed, the lane is a blocked void naming the install,
   assert.equal(existsSync(MARK), false, 'the cobolwork on PATH was not run');
 });
 
-test('CW_COBOLWORK_BIN is what the lane runs when it is set, and the provenance says so', () => {
+test('CW_COBOLWORK_BIN is what the lane runs when it is set, and the provenance says so', { skip: process.platform === 'win32' && 'the override is a sh script, which the provenance probe execs directly' }, () => {
   const bin = join(TMP, 'override-cobolwork');
   const mark = join(TMP, 'override-ran');
   writeFileSync(bin, writer(mark, 'override').replace('#!/bin/sh\n', '#!/bin/sh\n[ "$1" = "--version" ] && { echo 1.2.3; exit 0; }\n'));

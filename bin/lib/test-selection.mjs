@@ -18,7 +18,7 @@
 // Every case the edges cannot decide runs the full suite and names the reason. A selector that
 // silently selects nothing is worse than the cost it removes.
 
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, posix } from 'node:path';
 import { measuredExec, measuredRun } from '../measured.mjs';
 
 // A change to anything that decides selection or runs the suite cannot be judged by the selector.
@@ -149,8 +149,9 @@ export function freshFailures(names, lastFullNames) {
 export function resolveDeps(fromFile, specs, exists) {
   const out = [];
   for (const spec of specs) {
-    const base = join(dirname(fromFile), spec);
-    const hit = [base, `${base}.mjs`, `${base}.js`, join(base, 'index.mjs'), join(base, 'index.js')].find(exists);
+    // Module keys are git paths, '/'-separated on every platform.
+    const base = posix.join(posix.dirname(fromFile), spec);
+    const hit = [base, `${base}.mjs`, `${base}.js`, posix.join(base, 'index.mjs'), posix.join(base, 'index.js')].find(exists);
     if (hit) out.push(hit);
   }
   return out;

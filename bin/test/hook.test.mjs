@@ -166,7 +166,7 @@ describe('hook install / uninstall', () => {
       const p = join(t.r, '.githooks', 'pre-commit');
       assert.ok(readFileSync(p, 'utf8').includes(HOOK_MARKER));
       assert.equal(existsSync(join(t.r, '.git', 'hooks', 'pre-commit')), false);
-      assert.equal(statSync(p).mode & 0o111, 0o111);
+      if (process.platform !== 'win32') assert.equal(statSync(p).mode & 0o111, 0o111); // NTFS has no exec bit
       const before = readFileSync(p, 'utf8');
       assert.match(hook(t.r, ['install']).stdout, /unchanged/);
       assert.equal(readFileSync(p, 'utf8'), before);

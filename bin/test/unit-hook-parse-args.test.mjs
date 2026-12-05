@@ -14,8 +14,8 @@ test('returns the defaults with the current directory as repo when no arguments 
 });
 
 test('takes the repo from --repo or -r and resolves it to an absolute path', () => {
-  assert.deepEqual(parseArgs(['--repo', '/tmp/r']), base({ repo: '/tmp/r' }));
-  assert.deepEqual(parseArgs(['-r', '/tmp/a/../b']), base({ repo: '/tmp/b' }));
+  assert.deepEqual(parseArgs(['--repo', '/tmp/r']), base({ repo: resolve('/tmp/r') }));
+  assert.deepEqual(parseArgs(['-r', '/tmp/a/../b']), base({ repo: resolve('/tmp/b') }));
 });
 
 test('takes a relative repo from the --repo= form and resolves it against the current directory', () => {

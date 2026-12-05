@@ -30,7 +30,7 @@ test('a repo with no wrapper is n/a AND still carries findings:[] — a consumer
   assert.deepEqual(r.findings, [], 'an absent array and an empty one are the same claim; only one throws');
 });
 
-test('an UNREADABLE properties file infers nothing from it', () => {
+test('an UNREADABLE properties file infers nothing from it', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a file unreadable to its owner on NTFS' }, () => {
   // The first cut emitted four findings here — "url absent" and "checksum undeclared" among them,
   // both assertions about a file nobody read. an unsupported finding, in the lane built to
   // refuse exactly that.

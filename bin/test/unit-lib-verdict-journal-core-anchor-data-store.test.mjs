@@ -32,7 +32,7 @@ test('a missing store returns ok false with the ENOENT code and writes no anchor
   assert.equal(existsSync(anchors), false);
 }));
 
-test('an unreadable store returns ok false with the EACCES code', () => withDir((dir) => {
+test('an unreadable store returns ok false with the EACCES code', { skip: process.platform === 'win32' && 'POSIX modes cannot make a file unreadable on NTFS' }, () => withDir((dir) => {
   const file = join(dir, 'locked.json');
   writeFileSync(file, 'x', { mode: 0o000 });
   const r = anchorDataStore(file, 'append-only', { path: join(dir, 'anchors.jsonl') });

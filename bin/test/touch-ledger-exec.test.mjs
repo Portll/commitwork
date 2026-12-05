@@ -260,7 +260,7 @@ test('a command with no heredoc is untouched by the stripper', () => {
 test('the chain is enumerated to any depth, oldest generation first', () => {
   const dir = () => ['touches.jsonl', 'touches.jsonl.1', 'touches.jsonl.2', 'touches.jsonl.3'];
   assert.deepEqual(ledgerChainPaths('/s/touches.jsonl', { readdirSync: dir }), [
-    '/s/touches.jsonl.3', '/s/touches.jsonl.2', '/s/touches.jsonl.1', '/s/touches.jsonl',
+    join('/s', 'touches.jsonl.3'), join('/s', 'touches.jsonl.2'), join('/s', 'touches.jsonl.1'), '/s/touches.jsonl',
   ], 'higher N is older, so it must come first');
 });
 
@@ -269,7 +269,7 @@ test('generations sort NUMERICALLY — .10 is older than .2, not between .1 and 
   // puts "10" after "1" and before "2", which silently reorders the chain once it passes nine.
   const dir = () => ['touches.jsonl', 'touches.jsonl.1', 'touches.jsonl.2', 'touches.jsonl.10'];
   assert.deepEqual(ledgerChainPaths('/s/touches.jsonl', { readdirSync: dir }), [
-    '/s/touches.jsonl.10', '/s/touches.jsonl.2', '/s/touches.jsonl.1', '/s/touches.jsonl',
+    join('/s', 'touches.jsonl.10'), join('/s', 'touches.jsonl.2'), join('/s', 'touches.jsonl.1'), '/s/touches.jsonl',
   ]);
 });
 
@@ -278,5 +278,5 @@ test('only this ledger\'s generations are returned — the false-positive direct
   // the two tests above on its own.
   const dir = () => ['touches.jsonl', 'touches.jsonl.1', 'spine.jsonl.1', 'touches.jsonl.bak', 'README'];
   assert.deepEqual(ledgerChainPaths('/s/touches.jsonl', { readdirSync: dir }),
-    ['/s/touches.jsonl.1', '/s/touches.jsonl']);
+    [join('/s', 'touches.jsonl.1'), '/s/touches.jsonl']);
 });

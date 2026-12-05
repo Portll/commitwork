@@ -26,7 +26,7 @@
 // evaluations), CW_CITE_MAIN (ref rewritten commits are looked up on, default main).
 import { scannedGit, scannedGitOut } from './lib/git-env.mjs';
 import { readdirSync, readFileSync, writeFileSync, renameSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { isMainModule } from '../lib/is-main.mjs';
 
 const TOKEN = /\b(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g;
@@ -120,7 +120,7 @@ export function sweep({ repo, dir, main = 'main' }) {
     const text = readFileSync(f, 'utf8');
     for (const { token } of tokensIn(text)) {
       if (!where.has(token)) where.set(token, new Set());
-      where.get(token).add(relative(dir, f));
+      where.get(token).add(relative(dir, f).split(sep).join('/')); // reported with '/' on every platform
     }
   }
   const subjectIndex = buildSubjectIndex(repo, main);

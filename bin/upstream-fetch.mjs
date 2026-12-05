@@ -28,7 +28,7 @@ import { isMainModule } from '../lib/is-main.mjs';
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, chmodSync, mkdtempSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { join, dirname, basename, relative, isAbsolute } from 'node:path';
+import { join, dirname, basename, relative, isAbsolute, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
@@ -42,9 +42,10 @@ const cacheDir = () => process.env.CW_UPSTREAM_CACHE || join(root(), 'reports', 
 // An absolute path here would write the fetching machine's home directory into an append-only
 // record that ships, and the records already in the chain had to be redacted by hand for that.
 // `path` is outside eventBody, so its form is not part of any hash: old records stay as they are.
+// Slash-separated so the record reads the same whichever platform fetched.
 export function recordedPath(out, base = root()) {
   const rel = relative(base, out);
-  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : out;
+  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel.split(sep).join('/') : out;
 }
 
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');

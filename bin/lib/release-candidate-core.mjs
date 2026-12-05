@@ -48,8 +48,12 @@ function walkFiles(root, dir = root, out = []) {
 export function extractSnapshot(repo, sha, dest) {
   mkdirSync(dest, { recursive: true });
   if (readdirSync(dest).length) throw new Error(`${dest} is not empty`);
-  const tar = execFileSync('git', ['-C', repo, 'archive', '--format=tar', sha], { maxBuffer: 1 << 30 });
-  execFileSync('tar', ['-x', '-C', dest], { input: tar, maxBuffer: 1 << 30 });
+  // git archive applies autocrlf, which Git for Windows turns on system-wide; blobs must ship as committed.
+  const eol = process.platform === 'win32' ? ['-c', 'core.autocrlf=false'] : [];
+  const tar = execFileSync('git', ['-C', repo, ...eol, 'archive', '--format=tar', sha], { maxBuffer: 1 << 30 });
+  // GNU tar from Git for Windows reads `C:\…` after -C as a remote host; extract from inside instead.
+  if (process.platform === 'win32') execFileSync('tar', ['-x', '-f', '-'], { input: tar, cwd: dest, maxBuffer: 1 << 30 });
+  else execFileSync('tar', ['-x', '-C', dest], { input: tar, maxBuffer: 1 << 30 });
   const tracked = trackedEntries(repo, sha);
   const files = walkFiles(dest).sort();
   const present = new Set(files);

@@ -119,7 +119,7 @@ test('no yarn.lock is exit 2, with no request and no report', (t) => {
   const s = sandbox(t, { lock: null });
   const r = run(s, [s.repo, '--out', s.out]);
   assert.equal(r.code, 2);
-  assert.match(r.err, /yarn-audit: no yarn\.lock at .*repo\/yarn\.lock/);
+  assert.match(r.err, /yarn-audit: no yarn\.lock at .*repo[\\/]yarn\.lock/);
   assert.deepEqual(calls(s), []);
   assert.equal(existsSync(s.out), false);
 });

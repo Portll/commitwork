@@ -49,7 +49,8 @@ export function findVendored(root, { skipDirs = SKIP_DIRS } = {}) {
         walk(p);
       } else if (SCANNABLE.test(e.name)) {
         const rel = relative(root, p);
-        if (VENDOR_HINT.test(sep + rel) || /\.min\.(js|css)$/i.test(e.name)) out.push(rel);
+        // Slash-separated: it becomes a report file and a vendored:<file> subject id.
+        if (VENDOR_HINT.test(sep + rel) || /\.min\.(js|css)$/i.test(e.name)) out.push(rel.split(sep).join('/'));
       }
     }
   };

@@ -14,7 +14,8 @@ const execResult = (source) => ({
     ok: false,
     exit: 1,
     digest: `sha256:${createHash('sha256').update('\n').digest('hex').slice(0, 16)}`,
-    detail: 'spawnSync /bin/sh ENOENT',
+    // shell: true spawns cmd.exe on Windows.
+    detail: `spawnSync ${process.platform === 'win32' ? (process.env.ComSpec || 'cmd.exe') : '/bin/sh'} ENOENT`,
   },
 });
 

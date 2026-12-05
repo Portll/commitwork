@@ -36,7 +36,7 @@ test('a store that still exists is not retired', () => {
   });
 });
 
-test('a stat failure other than ENOENT reports that the store state is unknown with the error code', () => {
+test('a stat failure other than ENOENT reports that the store state is unknown with the error code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
   withDir((dir, _file, path) => {
     const blocker = join(dir, 'blocker');
     writeFileSync(blocker, 'x');

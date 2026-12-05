@@ -6,7 +6,9 @@ import { mkdtempSync, rmSync, mkdirSync, chmodSync, symlinkSync, writeFileSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const uid = process.getuid();
+const uid = typeof process.getuid === 'function' ? process.getuid() : null;
+// The base is a POSIX directory checked by owner uid and mode bits; Windows has neither.
+const posix = { skip: process.platform === 'win32' && 'uid and POSIX modes do not exist on Windows' };
 
 function withRoot(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'checkScratchBase-'));
@@ -39,13 +41,13 @@ test('a null uid makes the base unsafe before the filesystem is consulted', () =
   });
 });
 
-test('a base that does not exist reports no-scratch', () => {
+test('a base that does not exist reports no-scratch', posix, () => {
   withRoot((root) => {
     assert.equal(checkScratchBase(join(root, 'missing'), { uid }), 'no-scratch');
   });
 });
 
-test('a symbolic link to an owner-only directory is unsafe', () => {
+test('a symbolic link to an owner-only directory is unsafe', posix, () => {
   withRoot((root) => {
     const target = makeDir(join(root, 'target'), 0o700);
     const link = join(root, 'link');
@@ -54,7 +56,7 @@ test('a symbolic link to an owner-only directory is unsafe', () => {
   });
 });
 
-test('an owner-only regular file is unsafe because it is not a directory', () => {
+test('an owner-only regular file is unsafe because it is not a directory', posix, () => {
   withRoot((root) => {
     const file = join(root, 'file.txt');
     writeFileSync(file, 'data');
@@ -63,14 +65,14 @@ test('an owner-only regular file is unsafe because it is not a directory', () =>
   });
 });
 
-test('an owner-only directory owned by a different uid is unsafe', () => {
+test('an owner-only directory owned by a different uid is unsafe', posix, () => {
   withRoot((root) => {
     const sub = makeDir(join(root, 'sub'), 0o700);
     assert.equal(checkScratchBase(sub, { uid: uid + 1 }), 'scratch-base-unsafe');
   });
 });
 
-test('any group or other permission bit makes the directory unsafe', () => {
+test('any group or other permission bit makes the directory unsafe', posix, () => {
   withRoot((root) => {
     const otherExec = makeDir(join(root, 'other-exec'), 0o701);
     const groupAll = makeDir(join(root, 'group-all'), 0o770);
@@ -79,7 +81,7 @@ test('any group or other permission bit makes the directory unsafe', () => {
   });
 });
 
-test('a directory reached through a symlinked parent is unsafe because its real path differs', () => {
+test('a directory reached through a symlinked parent is unsafe because its real path differs', posix, () => {
   withRoot((root) => {
     const real = makeDir(join(root, 'real'), 0o700);
     makeDir(join(real, 'sub'), 0o700);
@@ -88,7 +90,7 @@ test('a directory reached through a symlinked parent is unsafe because its real 
   });
 });
 
-test('an owner-only directory owned by the caller is safe with or without trailing slashes', () => {
+test('an owner-only directory owned by the caller is safe with or without trailing slashes', posix, () => {
   withRoot((root) => {
     const sub = makeDir(join(root, 'sub'), 0o700);
     assert.equal(checkScratchBase(sub, { uid }), null);
@@ -96,7 +98,7 @@ test('an owner-only directory owned by the caller is safe with or without traili
   });
 });
 
-test('the current process uid is used when no uid is given', () => {
+test('the current process uid is used when no uid is given', posix, () => {
   withRoot((root) => {
     const sub = makeDir(join(root, 'sub'), 0o700);
     assert.equal(checkScratchBase(sub), null);

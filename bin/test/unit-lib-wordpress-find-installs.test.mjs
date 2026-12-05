@@ -112,7 +112,7 @@ test('a skip entry matches a bare directory name at any depth or an exact relati
   });
 });
 
-test('a directory that cannot be listed is reported as unreadable by its relative path', () => {
+test('a directory that cannot be listed is reported as unreadable by its relative path', { skip: process.platform === 'win32' && 'POSIX chmod cannot make a directory unlistable on NTFS' }, () => {
   inTmp((root) => {
     const locked = join(root, 'locked');
     mkdirSync(locked, { recursive: true });

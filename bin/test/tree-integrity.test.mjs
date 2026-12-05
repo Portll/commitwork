@@ -147,7 +147,8 @@ describe('git drift on a deployed web root', () => {
     const root = repo(base);
     writeFileSync(join(root, 'shell.php'), '<?php\n');
     const home = tree({ 'global-ignore': '*.php\n' });
-    writeFileSync(join(home, '.gitconfig'), `[core]\n\texcludesFile = ${join(home, 'global-ignore')}\n`);
+    // A backslash is an escape in git config; git accepts forward slashes on Windows.
+    writeFileSync(join(home, '.gitconfig'), `[core]\n\texcludesFile = ${join(home, 'global-ignore').replace(/\\/g, '/')}\n`);
     const saved = { HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL };
     process.env.HOME = home;
     delete process.env.XDG_CONFIG_HOME;
@@ -256,6 +257,7 @@ describe('git drift on a deployed web root', () => {
 
   test('an unreadable tracked file is a partial read, never a clean one', (t) => {
     if (process.getuid && process.getuid() === 0) return t.skip('root reads a mode-000 file, so the condition cannot be built');
+    if (process.platform === 'win32') return t.skip('chmod cannot make a file unreadable to its owner on NTFS');
     const root = repo({ 'a.php': '<?php\n', 'b.php': '<?php\n' });
     chmodSync(join(root, 'b.php'), 0o000);
     try {

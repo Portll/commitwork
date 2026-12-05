@@ -58,7 +58,7 @@ test('a directory in place of the transcript is reported as unreadable with its 
   }
 });
 
-test('a path running through a regular file is reported as unreadable with ENOTDIR', () => {
+test('a path running through a regular file is reported as unreadable with ENOTDIR', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'assessFile-'));
   try {
     const filePath = join(dir, 'plain.txt');

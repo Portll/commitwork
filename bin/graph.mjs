@@ -291,7 +291,8 @@ export function openFresh({ file = dbPath(), attempts = 3 } = {}) {
         return { db, rebuilt, meta: { generated: meta.generated, fingerprint: meta.fingerprint, status: JSON.parse(meta.status) } };
       }
     } catch (e) {
-      if (e.code !== 'ENOENT' && !/unable to open|no such table|not a database/i.test(String(e.message))) throw e;
+      // Close before rethrowing: an open handle keeps Windows from removing the store.
+      if (e.code !== 'ENOENT' && !/unable to open|no such table|not a database/i.test(String(e.message))) { db?.close(); throw e; }
     }
     db?.close();
     build({ file, inputs });

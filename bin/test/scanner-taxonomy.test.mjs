@@ -180,11 +180,11 @@ test('$CW_SIDECAR in a reference set path is expanded at call time, and names th
     delete process.env.CW_SIDECAR;
     const unset = resolveSetPath('$CW_SIDECAR/documents/x.json', '/public/clone/commitwork');
     assert.equal(unset.path, null);
-    assert.match(unset.why, /^missing input: CW_SIDECAR is unset and its default \/public\/clone\/commitwork-sidecar does not exist$/,
+    assert.equal(unset.why, `missing input: CW_SIDECAR is unset and its default ${resolve('/public/clone/commitwork-sidecar')} does not exist`,
       'a public clone is told which input it lacks, not that a file inside the repo is absent');
 
     assert.equal(resolveSetPath('monitor/failure-taxonomy.json', '/public/clone/commitwork').path,
-      '/public/clone/commitwork/monitor/failure-taxonomy.json', 'a repo-relative path is unaffected');
+      resolve('/public/clone/commitwork/monitor/failure-taxonomy.json'), 'a repo-relative path is unaffected');
   } finally {
     if (prev === undefined) delete process.env.CW_SIDECAR; else process.env.CW_SIDECAR = prev;
     rmSync(dir, { recursive: true, force: true });

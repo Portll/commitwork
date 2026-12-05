@@ -170,7 +170,13 @@ describe('docsite publish bundle', () => {
 
   test('deploy invokes the wrangler override with the bundle and project', () => {
     const { env } = setup();
-    const r = run({ ...env, CW_DOCSITE_PROJECT: 'test-project', CW_WRANGLER: '/bin/echo' });
+    // Windows has no /bin/echo; a batch echo also exercises the .cmd shim path a real wrangler takes.
+    let echo = '/bin/echo';
+    if (process.platform === 'win32') {
+      echo = join(mkdtempSync(join(tmpdir(), 'cw-wrangler-')), 'wrangler.cmd');
+      writeFileSync(echo, '@echo %*\r\n');
+    }
+    const r = run({ ...env, CW_DOCSITE_PROJECT: 'test-project', CW_WRANGLER: echo });
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /pages deploy .*--project-name test-project/, 'echo shows the exact deploy call');
   });

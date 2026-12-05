@@ -448,7 +448,8 @@ for (const home of ['.spine', '.substrate']) {
     mkdirSync(join(d, home));
     const live = join(d, home, 'tasks.db');
     await fixtureStore(live);
-    const env = { ...BASE_ENV, HOME: d, CW_SPINE_LEDGER: led, CW_NOW: '2026-09-07T00:00:00.000Z' };
+    // USERPROFILE: homedir() reads it, not HOME, on Windows.
+    const env = { ...BASE_ENV, HOME: d, USERPROFILE: d, CW_SPINE_LEDGER: led, CW_NOW: '2026-09-07T00:00:00.000Z' };
     const before = await readStore(live);
     assert.throws(
       () => execFileSync(process.execPath, [CLI, '--apply', '--target', live], { encoding: 'utf8', env, stdio: 'pipe' }),

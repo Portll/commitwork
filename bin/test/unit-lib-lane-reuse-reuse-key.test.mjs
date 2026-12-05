@@ -71,7 +71,10 @@ test('a missing input is refused by name and an input that cannot be stated is r
     assert.deepEqual(run(dir, plain), { ok: false, why: 'declared input bin/lib/sandbox.mjs is missing' });
     seed(dir);
     assert.deepEqual(run(dir, { ...plain, reuse: { inputs: ['lanes/gone.txt'] } }), { ok: false, why: 'declared input lanes/gone.txt is missing' });
-    assert.deepEqual(run(dir, { ...plain, reuse: { inputs: ['bin/lib/sandbox.mjs/x'] } }), { ok: false, why: 'a declared input is unreadable (ENOTDIR)' });
+    // Windows answers ENOENT, not ENOTDIR, for a path that runs through a file.
+    assert.deepEqual(run(dir, { ...plain, reuse: { inputs: ['bin/lib/sandbox.mjs/x'] } }), process.platform === 'win32'
+      ? { ok: false, why: 'declared input bin/lib/sandbox.mjs/x is missing' }
+      : { ok: false, why: 'a declared input is unreadable (ENOTDIR)' });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

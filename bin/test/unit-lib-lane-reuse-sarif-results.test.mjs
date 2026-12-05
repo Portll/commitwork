@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { sarifResults } from '../lib/lane-reuse.mjs';
 import { fileURLToPath } from 'node:url';
 import { Buffer } from 'node:buffer';
+import { devNull } from 'node:os';
 
 const fs = process.getBuiltinModule('node:fs');
 const { syncBuiltinESMExports } = process.getBuiltinModule('node:module');
@@ -36,7 +37,7 @@ test('a path that does not exist reports the missing state', () => {
 });
 
 test('a file with no content reports the empty state', () => {
-  assert.equal(sarifResults('/dev/null'), 'state:empty');
+  assert.equal(sarifResults(devNull), 'state:empty');
 });
 
 test('a result loses its rule indexes and its artifact index becomes the uri it points to', () => {

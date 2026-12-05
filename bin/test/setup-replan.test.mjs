@@ -43,7 +43,9 @@ const TOOLS = {
   'zz-audit': { why: 'installable only by cargo', cargo: 'cargo install zz-audit --locked', url: 'https://example.invalid/zz-audit' },
 };
 
-test('a tool whose manager arrives during the run is installed in the same --yes run', (t) => {
+test('a tool whose manager arrives during the run is installed in the same --yes run', {
+  skip: process.platform === 'win32' && 'setup does not consult brew on win32, and the stub managers are sh scripts',
+}, (t) => {
   const { bin, run } = rig(t, TOOLS);
   const out = run(['--yes']);
   assert.ok(existsSync(join(bin, 'cargo')), out);

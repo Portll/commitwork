@@ -8,7 +8,7 @@
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve, dirname, posix, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -36,7 +36,8 @@ export function suiteTests(repo) {
     try { entries = readdirSync(join(repo, d), { recursive: true }); } catch (e) { if (e.code === 'ENOENT') continue; throw e; }
     for (const rel of entries) {
       const p = String(rel);
-      if (p.endsWith('.test.mjs') && !p.includes('node_modules')) out.push(join(d, p));
+      // '/'-separated, to match the git paths the plan compares against.
+      if (p.endsWith('.test.mjs') && !p.includes('node_modules')) out.push(posix.join(d, p.split(sep).join('/')));
     }
   }
   return out.sort();

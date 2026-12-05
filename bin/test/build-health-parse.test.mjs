@@ -9,6 +9,7 @@ import { execSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { resolvePosixShell } from '../../lib/posix-shell.mjs';
 import {
   PHASE_MARKER, TOOLCHAIN_STATUSES, buildPhaseScript, parsePhases, countTests, foldPhases,
   workspaceStep, shQuote, WORKSPACE_PHASE, WORKSPACE_EXCLUDES,
@@ -214,8 +215,10 @@ test('every status foldPhases can return is a declared member of the closed voca
 
 // The script runs inside a Linux container, where timeout always exists. A host without one (GitHub's
 // macOS image) gets a pass-through shim, so these tests still cross the real sh -c boundary there.
+// execSync's default shell on Windows is cmd.exe, which has no single quotes.
+const HOST_SH = process.platform === 'win32' ? resolvePosixShell()?.path : undefined;
 const SH_ENV = (() => {
-  try { execSync('command -v timeout', { stdio: 'ignore' }); return process.env; } catch { /* no timeout on this host */ }
+  try { execSync('command -v timeout', { stdio: 'ignore', shell: HOST_SH }); return process.env; } catch { /* no timeout on this host */ }
   const dir = mkdtempSync(join(tmpdir(), 'cw-timeout-shim-'));
   writeFileSync(join(dir, 'timeout'), '#!/bin/sh\nshift\nexec "$@"\n', { mode: 0o755 });
   return { ...process.env, PATH: `${dir}:${process.env.PATH}` };
@@ -229,7 +232,7 @@ test('the script survives a REAL sh -c round trip — the shell variables reach 
     { name: 'build', cmd: 'exit 3' },
     { name: 'test', cmd: 'true' },
   ]);
-  const out = execSync(`sh -c ${shQuote(script)}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: SH_ENV });
+  const out = execSync(`sh -c ${shQuote(script)}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: SH_ENV, shell: HOST_SH });
   const parsed = parsePhases(out);
   assert.equal(parsed.complete, true, 'the terminator must arrive');
   assert.deepEqual(parsed.phases, [
@@ -243,7 +246,7 @@ test('the script survives a REAL sh -c round trip — the shell variables reach 
 
 test('a phase that PASSES is reported as attempted with exit 0 — not as skipped', () => {
   // the old failure's shape: everything "not attempted", folding to no-tests
-  const out = execSync(`sh -c ${shQuote(buildPhaseScript([{ name: 'test', cmd: 'true' }]))}`, { encoding: 'utf8', env: SH_ENV });
+  const out = execSync(`sh -c ${shQuote(buildPhaseScript([{ name: 'test', cmd: 'true' }]))}`, { encoding: 'utf8', env: SH_ENV, shell: HOST_SH });
   const { phases } = parsePhases(out);
   assert.equal(phases.length, 1);
   assert.deepEqual(phases[0], { name: 'test', attempted: true, exit: 0, green: true });
@@ -251,7 +254,7 @@ test('a phase that PASSES is reported as attempted with exit 0 — not as skippe
 
 test('shQuote closes a single-quoted string against a command that contains quotes', () => {
   const nasty = `echo 'it'\\''s here'; echo "$HOME"`;
-  const out = execSync(`sh -c ${shQuote(`printf '%s' ${shQuote(nasty)}`)}`, { encoding: 'utf8' });
+  const out = execSync(`sh -c ${shQuote(`printf '%s' ${shQuote(nasty)}`)}`, { encoding: 'utf8', shell: HOST_SH });
   assert.equal(out, nasty, 'the payload must arrive byte-identical — no host expansion, no early close');
 });
 

@@ -10,13 +10,17 @@ const line = (o) => JSON.stringify(o);
 
 function run(files) {
   const dir = mkdtempSync(join(tmpdir(), 'sessions-'));
-  const keys = ['HOME', 'CLAUDE_CONFIG_DIR'];
+  // os.homedir() reads USERPROFILE on Windows, HOME elsewhere.
+  const keys = ['HOME', 'CLAUDE_CONFIG_DIR', ...(process.platform === 'win32' ? ['USERPROFILE'] : [])];
   const saved = keys.map((k) => process.env[k]);
   try {
     const cwd = realpathSync(dir);
     process.env.HOME = dir;
+    if (process.platform === 'win32') process.env.USERPROFILE = dir;
     process.env.CLAUDE_CONFIG_DIR = join(dir, '.claude');
-    const names = new Set([cwd.replace(/[^a-zA-Z0-9]/g, '-'), cwd.replace(/[\\/]/g, '-'), cwd.replace(/[\\/.]/g, '-')]);
+    // A drive colon cannot sit in a Windows file name, so those spellings are not candidates there.
+    const names = new Set([cwd.replace(/[^a-zA-Z0-9]/g, '-'), cwd.replace(/[\\/]/g, '-'), cwd.replace(/[\\/.]/g, '-')]
+      .filter((n) => !(process.platform === 'win32' && n.includes(':'))));
     for (const base of [join(dir, '.claude'), join(dir, '.config', 'claude')]) {
       for (const n of files ? names : []) {
         const tdir = join(base, 'projects', n);

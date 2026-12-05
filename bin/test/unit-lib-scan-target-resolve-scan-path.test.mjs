@@ -41,7 +41,8 @@ test('A path running through a file is rejected with the resolve error code', ()
   withDir((dir) => {
     writeFileSync(join(dir, 'afile.txt'), 'data');
     const input = join(dir, 'afile.txt', 'sub');
-    assert.deepEqual(resolveScanPath(input), { ok: false, error: `${input} could not be resolved (ENOTDIR)` });
+    // Windows answers ENOENT, not ENOTDIR, for a path that runs through a file.
+    assert.deepEqual(resolveScanPath(input), { ok: false, error: process.platform === 'win32' ? `no such path: ${input}` : `${input} could not be resolved (ENOTDIR)` });
   });
 });
 

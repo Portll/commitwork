@@ -78,7 +78,7 @@ test('adds nothing for extraWrites that is not an array or is empty', () => {
   assert.deepEqual(laneWriteRoots({ reportDir: '/work/report', extraWrites: [] }, { fs: fakeFs() }), expected);
 });
 
-test('resolves real paths on disk and keeps a missing dir as given', () => {
+test('resolves real paths on disk and keeps a missing dir as given', { skip: process.platform === 'win32' && 'sandbox write roots are POSIX absolute paths; Windows has no host sandbox' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'laneWriteRoots-'));
   try {
     mkdirSync(join(dir, 'report'));

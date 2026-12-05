@@ -199,7 +199,7 @@ describe('macOS profile text', () => {
   });
 });
 
-describe('symlink targets', () => {
+describe('symlink targets', { skip: process.platform === 'win32' && 'the host sandbox is POSIX-only, and so are the paths it reasons about' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'cw-sbx-links-'));
   const repo = join(dir, 'repo'); const outside = join(dir, 'sidecar', 'evaluations'); const home = join(dir, 'home');
   mkdirSync(join(repo, 'sub', 'deep'), { recursive: true }); mkdirSync(outside, { recursive: true });
@@ -434,7 +434,7 @@ describe('Linux denies what macOS denies', () => {
     assert.throws(() => hostSandboxArgv(spec({ platform: 'linux', fs: fakeFs({ [`${H}/.kube`]: eacces }) })), /cannot tell whether the credential store \/home\/op\/\.kube exists \(EACCES\)/);
   });
 
-  test('without an injected fs the real disk decides: a home bound back has its stores masked by type, a linked one at its target', () => {
+  test('without an injected fs the real disk decides: a home bound back has its stores masked by type, a linked one at its target', { skip: process.platform === 'win32' && 'the host sandbox is POSIX-only, and so are the paths it reasons about' }, () => {
     const home = realpathSync(mkdtempSync(join(tmpdir(), 'cw-sbx-home-')));
     mkdirSync(join(home, '.ssh')); writeFileSync(join(home, '.netrc'), 'machine x password y');
     mkdirSync(join(home, 'dotfiles-kube')); symlinkSync(join(home, 'dotfiles-kube'), join(home, '.kube'));

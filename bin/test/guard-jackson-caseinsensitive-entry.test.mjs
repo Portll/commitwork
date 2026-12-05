@@ -55,7 +55,8 @@ test('enabling the feature in Java or Spring config fails the guard and names ev
   assert.match(r.err, /Config\.java:4: .*\.enable\(MapperFeature\.ACCEPT_CASE_INSENSITIVE_PROPERTIES\)/);
   assert.match(r.err, /application\.yml:4: accept-case-insensitive-properties: true/);
   assert.match(r.err, /application\.properties:1: /);
-  assert.equal(r.err.split('\n').filter((l) => /^ {2}\//.test(l)).length, 4, 'exactly the four enabling lines');
+  // Hit lines carry an absolute path; on Windows it starts at the drive.
+  assert.equal(r.err.split('\n').filter((l) => /^ {2}(\/|[A-Za-z]:\/)/.test(l)).length, 4, 'exactly the four enabling lines');
 });
 
 test('disabling or merely mentioning the feature is clean, and OK carries the scanned count', (t) => {

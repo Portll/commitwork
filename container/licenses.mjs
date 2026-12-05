@@ -12,7 +12,7 @@
 import { readFileSync, mkdirSync, copyFileSync, existsSync, readdirSync, lstatSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { dirname, join, relative, resolve, basename } from 'node:path';
+import { dirname, join, relative, resolve, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/is-main.mjs';
 import { writeAtomic } from '../monitor/lockfile.mjs';
@@ -88,7 +88,7 @@ export const pep503 = (n) => String(n).toLowerCase().replace(/[-_.]+/g, '-');
 function walk(dir, base = dir) {
   return readdirSync(dir).sort().flatMap((n) => {
     const p = join(dir, n);
-    return lstatSync(p).isDirectory() ? walk(p, base) : [relative(base, p)];
+    return lstatSync(p).isDirectory() ? walk(p, base) : [relative(base, p).split(sep).join('/')]; // '/' on every platform
   });
 }
 /** Files in a dist-info directory that carry a licence or notice. */

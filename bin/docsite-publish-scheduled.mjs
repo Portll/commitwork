@@ -26,7 +26,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/is-main.mjs';
 import { acquireLock, writeAtomic } from '../monitor/lockfile.mjs';
@@ -80,7 +80,8 @@ export function bundleDigest(dir) {
 function exportTree(repo, treeish, dest) {
   const tar = join(dest, '..', `${dest.split(sep).pop()}.tar`);
   git(repo, ['archive', '--format=tar', '-o', tar, treeish]);
-  try { execFileSync('tar', ['-x', '-f', tar, '-C', dest], { stdio: ['ignore', 'pipe', 'pipe'] }); } finally { rmSync(tar, { force: true }); }
+  // Relative to cwd: GNU tar (Git for Windows) reads the `C:` of an absolute -f path as a remote host.
+  try { execFileSync('tar', ['-x', '-f', basename(tar), '-C', dest], { cwd: dirname(tar), stdio: ['ignore', 'pipe', 'pipe'] }); } finally { rmSync(tar, { force: true }); }
 }
 
 /**
