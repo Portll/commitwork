@@ -7,9 +7,10 @@
 // against is a row with no verdict acquiring a severity — in either direction.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { assertOwnerOnly, denyAclChange, openToUsers } from '../../lib/test/lib/win-acl-fixture.mjs';
 import { verifyCandidates, verifiedRawSet, seenRawSet, severityFor, candidateKey, candidatesFrom, isRedacted, rawMatches, keyEncryption, isKeyContainer, sharedStaticRefs } from '../secret-verify.mjs';
 
 const th = (raw, verified) => JSON.stringify({ Raw: raw, Verified: verified, DetectorName: 'X' });
@@ -169,7 +170,27 @@ test('the temp tree holding live credentials is removed, even when the runner th
   assert.deepEqual(after, [], 'a crash must not leave live credentials on disk');
 });
 
-test('candidate files are written 0600 while they exist', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
+test('candidate files are written 0600 while they exist, or owner-only by ACL on Windows', () => {
+  if (process.platform === 'win32') {
+    // os.tmpdir() reads TEMP per call: point it at a directory Users may read, so the ACL is the product's.
+    const open = mkdtempSync(join(tmpdir(), 'cw-sv-acl-'));
+    openToUsers(open);
+    const saved = { TEMP: process.env.TEMP, TMP: process.env.TMP };
+    process.env.TEMP = open; process.env.TMP = open;
+    let seen = false; let failure = null;
+    try {
+      // The control goes beside the candidate tree: inside it, a new file inherits the owner-only DACL.
+      verifyCandidates([{ secret: 'A', rule: 'r', file: 'f', line: 1 }], {
+        run: (dir) => { try { assertOwnerOnly(join(dir, readdirSync(dir)[0]), open); seen = true; } catch (e) { failure = e; } return ''; },
+      });
+    } finally {
+      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+      rmSync(open, { recursive: true, force: true });
+    }
+    if (failure) throw failure;
+    assert.ok(seen, 'the verifier ran against the candidate tree');
+    return;
+  }
   let mode = null;
   verifyCandidates([{ secret: 'A', rule: 'r', file: 'f', line: 1 }], {
     run: (dir) => {
@@ -179,6 +200,22 @@ test('candidate files are written 0600 while they exist', { skip: process.platfo
     },
   });
   assert.equal(mode, 0o600, 'another user on a shared host must not be able to read the candidate');
+});
+
+test('a candidate tree that cannot be made owner-only is never handed to the verifier', { skip: process.platform !== 'win32' && 'a Windows DACL refusal' }, () => {
+  const denied = mkdtempSync(join(tmpdir(), 'cw-sv-deny-'));
+  denyAclChange(denied);
+  const saved = { TEMP: process.env.TEMP, TMP: process.env.TMP };
+  process.env.TEMP = denied; process.env.TMP = denied;
+  let ran = false; let r;
+  try {
+    r = verifyCandidates([{ secret: 'A', rule: 'r', file: 'f', line: 1 }], { run: () => { ran = true; return ''; } });
+  } finally {
+    for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    rmSync(denied, { recursive: true, force: true });
+  }
+  assert.equal(ran, false, 'the verifier must not see a tree others may read');
+  assert.equal(r.unknown, 1, 'fail closed: unknown, never refuted');
 });
 
 // ---- the redaction trap ------------------------------------------------------------------------

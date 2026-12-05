@@ -50,7 +50,8 @@
 // env: CW_SESSION_STORE overrides the path, read at CALL time so a test that sets it after import
 // is actually obeyed.
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, renameSync, chmodSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync, chmodSync, unlinkSync, rmSync } from 'node:fs';
+import { restrictToOwner } from '../lib/win-acl.mjs';
 import { homedir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 
@@ -186,6 +187,7 @@ export function persistSessions(sessions, { force = false, now = Date.now(), onN
     // log the operator out, and the mode is what keeps it to this account.
     const tmp = `${path}.tmp-${process.pid}`;
     writeFileSync(tmp, JSON.stringify(doc, null, 2), { mode: 0o600 });
+    try { restrictToOwner(tmp); } catch (e) { rmSync(tmp, { force: true }); throw e; }
     renameSync(tmp, path);
     try { chmodSync(path, 0o600); } catch { /* best-effort on odd filesystems */ }
     lastWriteAt = now;

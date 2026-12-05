@@ -104,3 +104,13 @@ test('the current process uid is used when no uid is given', posix, () => {
     assert.equal(checkScratchBase(sub), null);
   });
 });
+
+// Windows has no host sandbox and scratchBase() returns null there, so no base can be vouched for.
+test('on Windows every base is unsafe, even a fresh directory of this user', { skip: process.platform !== 'win32' && 'the Windows refusal' }, () => {
+  withRoot((root) => {
+    const sub = join(root, 'sub');
+    mkdirSync(sub);
+    assert.equal(checkScratchBase(sub), 'scratch-base-unsafe');
+    assert.equal(checkScratchBase(sub.replace(/\\/g, '/')), 'scratch-base-unsafe');
+  });
+});

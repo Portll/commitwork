@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, readFileSync, statSync, mkdirSync, readdirSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { denyWrite } from '../../lib/fs-unreadable.mjs';
+import { assertOwnerOnly, denyAclChange, openToUsers } from '../../lib/test/lib/win-acl-fixture.mjs';
 
 test('returns false when not forced and within flush interval', () => {
   const dir = mkdtempSync(join(tmpdir(), 'persistSessions-'));
@@ -157,16 +158,35 @@ test('uses atomic write with tmp file and rename', () => {
   }
 });
 
-test('writes file with 0600 permissions', { skip: process.platform === 'win32' && 'NTFS has no POSIX modes' }, () => {
+test('a session table that cannot be made owner-only is not written', { skip: process.platform !== 'win32' && 'a Windows DACL refusal' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'persistSessions-'));
+  const originalSessionStore = process.env.CW_SESSION_STORE;
+  process.env.CW_SESSION_STORE = join(dir, 'sessions.json');
+  try {
+    denyAclChange(dir);
+    const notes = [];
+    const result = persistSessions(new Map([['s9', { provider: 'github', user: 'u', createdAt: 1, lastSeenAt: 2 }]]), { force: true, now: 700000, onNote: (n) => notes.push(n) });
+    assert.equal(result, false);
+    assert.match(notes.join(' '), /cannot restrict/);
+    assert.deepEqual(readdirSync(dir), [], 'no table and no tmp');
+  } finally {
+    if (originalSessionStore === undefined) delete process.env.CW_SESSION_STORE;
+    else process.env.CW_SESSION_STORE = originalSessionStore;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('writes file with 0600 permissions, or an owner-only ACL on Windows', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'persistSessions-'));
+  if (process.platform === 'win32') openToUsers(dir);
   const originalSessionStore = process.env.CW_SESSION_STORE;
   process.env.CW_SESSION_STORE = join(dir, 'sessions.json');
   try {
     const sessions = new Map([['s8', { provider: 'github', user: 'u', createdAt: 1, lastSeenAt: 2 }]]);
     const result = persistSessions(sessions, { force: true, now: 600000 });
     assert.equal(result, true);
-    const stats = statSync(join(dir, 'sessions.json'));
-    assert.equal(stats.mode & 0o777, 0o600);
+    if (process.platform === 'win32') assertOwnerOnly(join(dir, 'sessions.json'));
+    else assert.equal(statSync(join(dir, 'sessions.json')).mode & 0o777, 0o600);
   } finally {
     if (originalSessionStore === undefined) delete process.env.CW_SESSION_STORE;
     else process.env.CW_SESSION_STORE = originalSessionStore;

@@ -5,10 +5,11 @@
 
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, statSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, statSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { assertOwnerOnly, denyAclChange, openToUsers } from '../../lib/test/lib/win-acl-fixture.mjs';
 
 const MOD = new URL('../integrations.mjs', import.meta.url).href;
 
@@ -83,12 +84,22 @@ describe('store basics', () => {
     });
   });
 
-  test('the store file is written 0600', { skip: process.platform === 'win32' && 'NTFS has no POSIX modes' }, async () => {
+  test('the store file is written 0600, or owner-only by ACL on Windows', async () => {
     await withStore(async (storePath) => {
+      if (process.platform === 'win32') openToUsers(dirname(storePath));
       const { setSourceKey, testKey } = await import(`${MOD}?t=${Math.random()}`);
       setSourceKey('vulncheck', testKey());
-      const mode = statSync(storePath).mode & 0o777;
-      assert.equal(mode, 0o600);
+      if (process.platform === 'win32') assertOwnerOnly(storePath);
+      else assert.equal(statSync(storePath).mode & 0o777, 0o600);
+    });
+  });
+
+  test('a store that cannot be made owner-only is not written', { skip: process.platform !== 'win32' && 'a Windows DACL refusal' }, async () => {
+    await withStore(async (storePath) => {
+      denyAclChange(dirname(storePath));
+      const { setSourceKey, testKey } = await import(`${MOD}?t=${Math.random()}`);
+      assert.throws(() => setSourceKey('vulncheck', testKey()), /cannot restrict/);
+      assert.deepEqual(readdirSync(dirname(storePath)).filter((f) => f.startsWith('integrations.json')), [], 'no store and no tmp');
     });
   });
 });

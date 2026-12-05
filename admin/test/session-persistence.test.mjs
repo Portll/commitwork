@@ -16,11 +16,13 @@
 //      bootstrap; here, empty means "everybody is signed out".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, rmSync, statSync, mkdtempSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { assertOwnerOnly, openToUsers } from '../../lib/test/lib/win-acl-fixture.mjs';
 import { panelSource } from './lib/panel-source.mjs';
 import { serverSource } from './lib/server-source.mjs';
 
@@ -103,10 +105,24 @@ test('the store is keyed by the hash, and the id itself appears nowhere in it', 
   assert.ok(JSON.parse(raw).sessions[S.sessionKey(sid)], 'the hashed key is not the key actually written');
 });
 
-test('the file is 0600 — the same mode as the credential store beside it', { skip: process.platform === 'win32' && 'NTFS has no POSIX modes' }, () => {
+test('the file is 0600 — the same mode as the credential store beside it; owner-only by ACL on Windows', () => {
   fresh();
-  S.persistSessions(new Map([[S.sessionKey('x'), { user: 'a@example.com', createdAt: Date.now(), lastSeenAt: Date.now() }]]), { force: true });
-  assert.equal(statSync(STORE).mode & 0o777, 0o600);
+  const rec = new Map([[S.sessionKey('x'), { user: 'a@example.com', createdAt: Date.now(), lastSeenAt: Date.now() }]]);
+  if (process.platform !== 'win32') {
+    S.persistSessions(rec, { force: true });
+    assert.equal(statSync(STORE).mode & 0o777, 0o600);
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'cw-sessions-acl-'));
+  openToUsers(dir);
+  process.env.CW_SESSION_STORE = join(dir, 'sessions.json');
+  try {
+    assert.equal(S.persistSessions(rec, { force: true }), true);
+    assertOwnerOnly(process.env.CW_SESSION_STORE);
+  } finally {
+    process.env.CW_SESSION_STORE = STORE;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // ── 2. a provider access token is never written ───────────────────────────────────────────────

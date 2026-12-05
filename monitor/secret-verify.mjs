@@ -30,6 +30,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomBytes, createHash } from 'node:crypto';
 import { isMainModule } from '../lib/is-main.mjs';
+import { restrictToOwner } from '../lib/win-acl.mjs';
 
 /** Per-invocation salt. Never persisted, never returned. */
 const newSalt = () => randomBytes(16).toString('hex');
@@ -112,6 +113,7 @@ export function verifyCandidates(candidates, { run, salt = newSalt() } = {}) {
     // 0700 on the directory and 0600 on every file: this tree holds live credentials for the
     // duration of one scan and must not be readable by another user on a shared host.
     mkdirSync(dir, { recursive: true, mode: 0o700 });
+    restrictToOwner(dir, { dir: true }); // Windows: the files below inherit it
     list.forEach((c, i) => {
       // One candidate per file. Batching them into one file makes a verifier's line attribution
       // ambiguous, and an ambiguous verdict on a credential is worse than no verdict.

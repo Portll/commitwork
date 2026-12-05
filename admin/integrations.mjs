@@ -15,7 +15,8 @@
 // calls the vendor API (getSourceKey), never for display.
 
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync, renameSync, chmodSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync, chmodSync, rmSync } from 'node:fs';
+import { restrictToOwner } from '../lib/win-acl.mjs';
 import { dirname } from 'node:path';
 import { integrationsStorePath } from '../monitor/store-paths.mjs';
 import { acquireLock } from '../monitor/lockfile.mjs';
@@ -75,6 +76,8 @@ function saveStore(store) {
   mkdirSync(dirname(target), { recursive: true });
   const tmp = `${target}.tmp-${process.pid}`;
   writeFileSync(tmp, JSON.stringify(store, null, 2), { mode: 0o600 });
+  // The Windows form of the mode; a key store that cannot be made owner-only is not written.
+  try { restrictToOwner(tmp); } catch (e) { rmSync(tmp, { force: true }); throw e; }
   renameSync(tmp, target);
   try { chmodSync(target, 0o600); } catch { /* best-effort on odd filesystems */ }
 }
