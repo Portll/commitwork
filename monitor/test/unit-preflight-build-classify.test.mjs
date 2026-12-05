@@ -5,6 +5,7 @@ import { classify } from '../preflight-build.mjs';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 
 const VOID = ' could not be read (permissions, or a broken symlink) \u2014 this is a VOID, not a clean repo and not a missing lockfile; building will not fix it';
 const GO_WHY = 'go.sum is the checksum database the vulnerability scanners resolve module versions through';
@@ -112,12 +113,20 @@ test('an unreadable manifest is a void naming the first manifest even when the l
     put(repo, 'go.sum');
     assert.deepEqual(classify(repo), [goBlind(`go.mod${VOID}`)]);
   });
-  // Windows reports ENOENT, not ENOTDIR, for a path below a file, so this arm reads as absent there.
-  if (process.platform !== 'win32') inTemp((repo) => {
-    put(repo, 'gradle');
-    assert.deepEqual(classify(repo), [
-      { eco: 'jvm-gradle', state: 'blind', lockMissing: 'gradle.lockfile', lockSource: null, buildable: true, why: `build.gradle${VOID}` },
-    ]);
+  inTemp((repo) => {
+    let lock = null;
+    if (process.platform === 'win32') {
+      // A path below a file is ENOENT on Windows: a gradle/ that refuses reads stats its catalog EPERM instead.
+      mkdirSync(join(repo, 'gradle'));
+      put(repo, join('gradle', 'libs.versions.toml'));
+      lock = denyRead(join(repo, 'gradle'));
+      assert.ok(lock.ok, lock.why);
+    } else put(repo, 'gradle');
+    try {
+      assert.deepEqual(classify(repo), [
+        { eco: 'jvm-gradle', state: 'blind', lockMissing: 'gradle.lockfile', lockSource: null, buildable: true, why: `build.gradle${VOID}` },
+      ]);
+    } finally { lock?.restore(); }
   });
 });
 

@@ -3,10 +3,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, existsSync } from 'node:fs';
-import { join, basename, resolve, sep } from 'node:path';
+import { join, basename, resolve, sep, dirname } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 
 import { classify, verdictFor, preflight, buildOne, sidecarLockRoot, sidecarLockDir } from '../preflight-build.mjs';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const mk = (files, prefix = 'cw-pfs-') => {
   const d = mkdtempSync(join(tmpdir(), prefix));
@@ -63,12 +64,17 @@ describe('a sidecar lock makes the ecosystem ok, and the verdict says where the 
     } finally { rmSync(d, { recursive: true, force: true }); rmSync(lockDir, { recursive: true, force: true }); }
   });
 
-  test('a sidecar path that cannot be read is a VOID, not a missing lock — blind, with the cause', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+  test('a sidecar path that cannot be read is a VOID, not a missing lock — blind, with the cause', (t) => {
     const d = mk({ 'package.json': NODE_MANIFEST });
-    // fact: a file there stats ENOTDIR
+    // fact: a file there stats ENOTDIR (POSIX); on Windows a sidecar dir that refuses reads stats its lock EPERM
     const notADir = mk({ 'sidecar-is-a-file': 'x' }, 'cw-pfs-notdir-');
     try {
-      const e = classify(d, { lockDir: join(notADir, 'sidecar-is-a-file') })[0];
+      let e;
+      if (process.platform === 'win32') {
+        const r = withRefusedPath(notADir, 'package-lock.json', (p) => classify(d, { lockDir: dirname(p) })[0], { content: '{}' });
+        if (!r.ran) return t.skip(r.why);
+        e = r.value;
+      } else e = classify(d, { lockDir: join(notADir, 'sidecar-is-a-file') })[0];
       assert.equal(e.state, 'blind');
       assert.equal(e.lockSource, null);
       assert.match(e.why, /could not be read/, 'unknown must not silently become "no lockfile"');

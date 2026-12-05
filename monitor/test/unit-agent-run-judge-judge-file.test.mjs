@@ -5,6 +5,7 @@ import { judgeFile } from '../agent-run-judge.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 async function withDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'judgeFile-'));
@@ -31,8 +32,17 @@ test('a missing file is reported as vanished', async () => {
   });
 });
 
-test('a path under a regular file is reported as unreadable with its error code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, async () => {
+test('a path under a regular file is reported as unreadable with its error code', async (t) => {
   await withDir(async (dir) => {
+    if (process.platform === 'win32') {
+      const r = await withRefusedPath(dir, 'child.jsonl', async (f) => {
+        const res = await judgeFile(f);
+        assert.equal(res.file, f);
+        assert.match(res.why, /^unreadable \((EPERM|EACCES)\)$/);
+      });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const plain = join(dir, 'plain.txt');
     writeFileSync(plain, 'x');
     const f = join(plain, 'child.jsonl');

@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { denyRead } from '../../lib/fs-unreadable.mjs';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 // A denied read: EPERM through a Windows deny ACE, EACCES through chmod 000 (lib/fs-unreadable.mjs).
 const DENIED = process.platform === 'win32' ? 'EPERM: EPERM: operation not permitted' : 'EACCES: EACCES: permission denied';
@@ -91,8 +92,17 @@ test('a text-named file containing a NUL byte is reported as binary content', ()
   });
 });
 
-test('a stat error other than ENOENT is reported as a failure with its code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
+test('a stat error other than ENOENT is reported as a failure with its code', (t) => {
   withDir((dir) => {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'child', (p) => assert.deepEqual(scanFile(p, 'locked/child'), {
+        rel: 'locked/child',
+        failure: `${DENIED}, stat '${p}'`,
+        findings: [],
+      }));
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     writeFileSync(join(dir, 'plain.txt'), 'hello');
     const p = join(dir, 'plain.txt', 'child');
     assert.deepEqual(scanFile(p, 'plain.txt/child'), {

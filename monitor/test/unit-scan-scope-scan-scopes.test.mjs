@@ -5,6 +5,7 @@ import { scanScopes } from '../scan-scope.mjs';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REFUSED_ERRNO, withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const D = '\u2014';
 const TOML = '[[allowlists]]\ndescription = "d"\npaths = ["p"]\n';
@@ -131,17 +132,30 @@ test('follows codeql filter files and fails closed when one is missing, unreadab
   assert.deepEqual(pre(result.agentConfig), { known: true, source: b, blocks: nl, notes: [`analyses python only ${D} o`, 'the python extractor app'] });
 }));
 
-test('reports a gitleaks path under a file as unreadable and states probe-host, pack, ruleset and metrics bounds', () => inDir((dir) => {
+test('reports a gitleaks path under a file as unreadable and states probe-host, pack, ruleset and metrics bounds', (t) => inDir((dir) => {
   writeFileSync(join(dir, 'plain'), 'x');
   const { b } = setup(dir, { checks: [
     { id: 'a11y-wcag', local: ['nuclei -ept dns,ssl --metrics=off', '--config p/x --config=p/y'] },
     { id: 'actions-gaps', local: ['semgrep --config p/a --config auto --metrics auto'] },
   ] });
-  const g = join(dir, 'plain', 'gitleaks.toml');
-  process.env.CW_GITLEAKS_CONFIG = g;
-  const result = scanScopes();
-  // Windows reports ENOENT, not ENOTDIR, for a path below a file.
-  if (process.platform !== 'win32') assert.deepEqual(result.secrets, { known: false, reason: 'unreadable', source: g, detail: 'ENOTDIR' });
+  let result;
+  if (process.platform === 'win32') {
+    // A path below a file is ENOENT on Windows; a refused read is the unreadable case there.
+    const r = withRefusedPath(dir, 'gitleaks.toml', (g) => {
+      process.env.CW_GITLEAKS_CONFIG = g;
+      const res = scanScopes();
+      assert.deepEqual({ ...res.secrets, detail: null }, { known: false, reason: 'unreadable', source: g, detail: null });
+      assert.match(res.secrets.detail, REFUSED_ERRNO);
+      return res;
+    });
+    if (!r.ran) return t.skip(r.why);
+    result = r.value;
+  } else {
+    const g = join(dir, 'plain', 'gitleaks.toml');
+    process.env.CW_GITLEAKS_CONFIG = g;
+    result = scanScopes();
+    assert.deepEqual(result.secrets, { known: false, reason: 'unreadable', source: g, detail: 'ENOTDIR' });
+  }
   assert.deepEqual(pre(result.accessibility), { known: true, source: b, blocks: [], notes: ['template types dns,ssl a', 'runs 2 named registry pa', 'sends NO usage telemetry'] });
   assert.equal(result.accessibility.notes[1].slice(0, 41), `runs 2 named registry pack(s) ${D} p/x, p/y.`);
   assert.deepEqual(pre(result.actionsGaps), { known: true, source: b, blocks: [], notes: ['the rule set is chosen R', 'sends pseudonymous usage'] });

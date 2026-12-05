@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assessFile } from '../turn-gate.mjs';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -58,9 +59,18 @@ test('a directory in place of the transcript is reported as unreadable with its 
   }
 });
 
-test('a path running through a regular file is reported as unreadable with ENOTDIR', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
+test('a path running through a regular file is reported as unreadable with ENOTDIR', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'assessFile-'));
   try {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'inner.jsonl', (p) => {
+        const result = assessFile(p);
+        assert.match(result.reason, /^transcript is unreadable \((EPERM|EACCES)\)$/);
+        assert.deepEqual({ ...result, reason: null }, { file: p, outcome: 'unknown', reason: null, verdicts: [], tokens: null });
+      });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const filePath = join(dir, 'plain.txt');
     writeFileSync(filePath, 'data');
     const badPath = join(filePath, 'inner.jsonl');

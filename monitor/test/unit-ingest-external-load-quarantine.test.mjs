@@ -5,6 +5,7 @@ import { loadQuarantine } from '../ingest-external.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const EMPTY_DOC = {
   note: 'commitwork external-ingest QUARANTINE \u2014 every judgement the return path refused, with '
@@ -38,14 +39,21 @@ test('A missing file yields the empty quarantine document', () => {
   });
 });
 
-test('Read failures other than absence are refused with their error code', () => {
+test('Read failures other than absence are refused with their error code', (t) => {
   withDir((dir) => {
     assert.throws(() => loadQuarantine({ path: dir }), {
       name: 'Error',
       message: `ingest quarantine at ${dir} is unreadable (EISDIR); refusing to treat it as empty`,
     });
-    // Windows reports ENOENT, not ENOTDIR, for a path below a file.
-    if (process.platform === 'win32') return;
+    if (process.platform === 'win32') {
+      // A path below a file is ENOENT on Windows; a refused read is its non-absence error.
+      const r = withRefusedPath(dir, 'child.json', (child) => assert.throws(() => loadQuarantine({ path: child }), {
+        name: 'Error',
+        message: /is unreadable \((EPERM|EACCES)\); refusing to treat it as empty$/,
+      }), { content: '{"entries":[]}' });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const file = join(dir, 'plain.json');
     writeFileSync(file, '{"entries":[]}');
     const child = join(file, 'child.json');

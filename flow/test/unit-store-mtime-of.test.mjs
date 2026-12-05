@@ -5,6 +5,7 @@ import { mtimeOf } from '../store.mjs';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 test('returns the mtime of an existing file as an ISO string', () => {
   const dir = mkdtempSync(join(tmpdir(), 'mtimeOf-'));
@@ -62,15 +63,24 @@ test('returns null for a path under a parent directory that does not exist', () 
   }
 });
 
-// POSIX only. Measured on Windows 11 / Node 24.14: stat of `<file>\child` and of a 300-character name
-// both fail with ENOENT, the one code mtimeOf reads as absent. The OS gives no distinct code to fail
-// closed on there, so these two cases can only be asserted where it does.
+// Measured on Windows 11 / Node 24.14: stat of `<file>\child` and of a 300-character name both fail
+// with ENOENT, the one code mtimeOf reads as absent. The first case uses a refused stat there instead.
 const POSIX_ONLY = process.platform === 'win32'
-  && 'Windows stat reports ENOENT for a path through a regular file and for an over-long name (measured), so there is no distinct code to assert';
+  && 'Windows stat reports ENOENT for an over-long name (measured), so there is no ENAMETOOLONG to assert';
 
-test('throws CW_FLOW_STAT_FAILED naming ENOTDIR when the path goes through a regular file', { skip: POSIX_ONLY }, () => {
+test('throws CW_FLOW_STAT_FAILED naming ENOTDIR when the path goes through a regular file', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'mtimeOf-'));
   try {
+    if (process.platform === 'win32') {
+      // A refused stat is Windows' non-ENOENT case.
+      const r = withRefusedPath(dir, 'child', (p) => assert.throws(() => mtimeOf(p), {
+        name: 'Error',
+        message: /^flow cannot stat .*: (EPERM|EACCES)$/,
+        code: 'CW_FLOW_STAT_FAILED',
+      }));
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const f = join(dir, 'plain.txt');
     writeFileSync(f, 'data');
     const p = join(f, 'child');

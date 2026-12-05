@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url));
 const SCHEMA = join(TEST_DIR, '..', '..', 'schema', 'disk-encryption.schema.json');
@@ -65,7 +66,18 @@ test('a baseline path that is a directory reports not-permitted with the EISDIR 
   );
 }));
 
-test('a baseline path that runs through a regular file reports not-permitted with the ENOTDIR code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => withDir((dir) => {
+test('a baseline path that runs through a regular file reports not-permitted with the ENOTDIR code', (t) => withDir((dir) => {
+  if (process.platform === 'win32') {
+    const w = withRefusedPath(dir, 'baseline.json', (p) => {
+      const r = load(p);
+      assert.deepEqual(
+        [mentions(r, 'not-permitted'), mentions(r, 'no-reference'), ['EPERM', 'EACCES'].some((c) => endsWithDetail(r, `cannot read ${p}: ${c}`))],
+        [true, false, true],
+      );
+    }, { content: '{}' });
+    if (!w.ran) t.skip(w.why);
+    return;
+  }
   const file = join(dir, 'plain.json');
   writeFileSync(file, '{}');
   const p = join(file, 'baseline.json');

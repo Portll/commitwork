@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
@@ -9,6 +9,7 @@ import { judgeEvents, replayCorpus, corpusFiles, claudeArgv, diffAddedLines, wit
 import { acquireLock } from '../lockfile.mjs';
 import { readEnvelopeWitness } from '../stpa-sweep.mjs';
 import { PREAMBLE, ENVELOPE_OPEN } from '../../lib/prompt-envelope.mjs';
+import { denyWrite } from '../../lib/fs-unreadable.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STUB = join(ROOT, 'bin', 'test', 'fixtures', 'claude-stub-stream.mjs');
@@ -203,11 +204,23 @@ test('CLI: a replay already running is a skip that names the lock and writes not
     assert.equal(failing.status, EXIT.couldNotRun, failing.out);
     assert.equal(existsSync(join(d, REPLAY_LOCK)), false, 'a replay that could not run releases the lock too');
 
-    writeFileSync(join(d, 'not-a-dir'), '');
-    const blocked = runCli([], { ...stub, CW_STPA_ENVELOPE_WITNESS: join(d, 'not-a-dir', 'witness.json') });
-    assert.equal(blocked.status, EXIT.couldNotRun, blocked.out);
-    // Windows reports ENOENT, not ENOTDIR, for a path below a file.
-    assert.match(blocked.out, process.platform === 'win32' ? /the replay lock .* is unavailable \((ENOTDIR|EEXIST|ENOENT)/ : /the replay lock .* is unavailable \((ENOTDIR|EEXIST)/);
+    if (process.platform === 'win32') {
+      // A path below a file is ENOENT on Windows; a directory that refuses new entries is its unusable lock.
+      const ro = join(d, 'ro');
+      mkdirSync(ro);
+      const lock = denyWrite(ro);
+      assert.ok(lock.ok, lock.why);
+      try {
+        const blocked = runCli([], { ...stub, CW_STPA_ENVELOPE_WITNESS: join(ro, 'witness.json') });
+        assert.equal(blocked.status, EXIT.couldNotRun, blocked.out);
+        assert.match(blocked.out, /the replay lock .* is unavailable \((EPERM|EACCES)/);
+      } finally { lock.restore(); }
+    } else {
+      writeFileSync(join(d, 'not-a-dir'), '');
+      const blocked = runCli([], { ...stub, CW_STPA_ENVELOPE_WITNESS: join(d, 'not-a-dir', 'witness.json') });
+      assert.equal(blocked.status, EXIT.couldNotRun, blocked.out);
+      assert.match(blocked.out, /the replay lock .* is unavailable \((ENOTDIR|EEXIST)/);
+    }
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 

@@ -5,10 +5,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { join, basename, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { classify, verdictFor, preflight, buildOne, ECOSYSTEMS } from '../preflight-build.mjs';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const mk = (files) => {
   const d = mkdtempSync(join(tmpdir(), 'cw-pf-'));
@@ -194,11 +195,17 @@ describe('only ENOENT means absent — a lookup that FAILED is not a repo that i
   // existsSync answers false for "not there" and "could not look" alike — a failed manifest lookup
   // must read blind, not no-surface. Provoked with ENOTDIR, not chmod (chmod needs cleanup and
   // differs under root).
-  test('a manifest path that errors for a reason other than absence is blind, never no-surface', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+  test('a manifest path that errors for a reason other than absence is blind, never no-surface', (t) => {
     const d = mkdtempSync(join(tmpdir(), 'cw-pf-enotdir-'));
-    writeFileSync(join(d, 'wall'), 'not a directory');
+    if (process.platform !== 'win32') writeFileSync(join(d, 'wall'), 'not a directory');
     try {
-      const v = verdictFor({ name: 'r', path: join(d, 'wall') });
+      let v;
+      if (process.platform === 'win32') {
+        // A path below a file is ENOENT here: the repo dir refuses reads instead, so its manifest stats EPERM.
+        const r = withRefusedPath(d, 'package.json', (p) => verdictFor({ name: 'r', path: dirname(p) }), { content: '{"dependencies":{"a":"1"}}' });
+        if (!r.ran) return t.skip(r.why);
+        v = r.value;
+      } else v = verdictFor({ name: 'r', path: join(d, 'wall') });
       // path exists (a file), so not `missing`; lookups under it raise ENOTDIR
       assert.notEqual(v.state, 'no-surface', 'a failed lookup must never present as an empty repo');
       assert.equal(v.state, 'blind');

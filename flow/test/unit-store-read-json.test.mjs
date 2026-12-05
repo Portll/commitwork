@@ -5,6 +5,7 @@ import { readJson } from '../store.mjs';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 test('A missing file yields the absent state with null data', () => {
   const dir = mkdtempSync(join(tmpdir(), 'readJson-'));
@@ -56,13 +57,19 @@ test('A directory path throws the unreadable error naming the EISDIR code', () =
   }
 });
 
-// POSIX only: measured on Windows 11 / Node 24.14, a read beneath a regular file fails with ENOENT,
-// the one code readJson reads as absent, so the OS gives no distinct code to fail closed on there.
-test('A path beneath a regular file throws the unreadable error naming the ENOTDIR code', {
-  skip: process.platform === 'win32' && 'Windows reports ENOENT for a path beneath a regular file (measured)',
-}, () => {
+// Windows answers a read beneath a regular file with ENOENT (absent here); its non-ENOENT case is a denied read.
+test('A path beneath a regular file throws the unreadable error naming the ENOTDIR code', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'readJson-'));
   try {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'inner.json', (p) => assert.throws(() => readJson(p), {
+        name: 'Error',
+        message: /^flow store unreadable .*: (EPERM|EACCES)$/,
+        code: 'CW_FLOW_STORE_UNREADABLE',
+      }), { content: '{}' });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const f = join(dir, 'plain.json');
     writeFileSync(f, '{}');
     const p = join(f, 'inner.json');

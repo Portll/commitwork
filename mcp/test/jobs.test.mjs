@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createJobQueue, jobLimits, JOB_STORE_SCHEMA } from '../jobs.mjs';
 import { validateAgainstSchema } from '../../monitor/registry.mjs';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 function harness(limitsOverride = {}) {
   let t = Date.parse('2026-01-01T00:00:00Z');
@@ -249,7 +250,12 @@ describe('the job store: results outlive the process, in-flight jobs come back i
     assert.deepEqual(readdirSync(dir), [], 'aaa is past retention and its process is gone; ccc has written nothing yet');
   });
 
-  test('a store that cannot be listed refuses the queue by name', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path under a file' }, () => {
+  test('a store that cannot be listed refuses the queue by name', (t) => {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'jobs', (p) => assert.throws(() => queue('aaa', { store: () => p }), /job store .* cannot be listed \((EPERM|EACCES)\)/), { content: null });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     writeFileSync(join(dir, 'file'), 'not a directory');
     assert.throws(() => queue('aaa', { store: () => join(dir, 'file', 'jobs') }), /job store .* cannot be listed \(ENOTDIR\)/);
   });

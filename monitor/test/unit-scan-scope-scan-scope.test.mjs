@@ -5,6 +5,7 @@ import { scanScope } from '../scan-scope.mjs';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REFUSED_ERRNO, withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const ONE = ['[[allowlists]]', "description = 'd'", "paths = ['a']", ''].join('\n');
 const D = { description: 'd', paths: ['a'], targetRules: null };
@@ -30,8 +31,18 @@ test('a missing scope file is reported absent with the ENOENT code', () => {
   });
 });
 
-test('a scope path under a regular file is unreadable with the stat error code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+test('a scope path under a regular file is unreadable with the stat error code', (t) => {
   inDir((dir) => {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'gitleaks.toml', (scope) => {
+        process.env.CW_GITLEAKS_CONFIG = scope;
+        const result = scanScope();
+        assert.deepEqual({ ...result, detail: null }, { known: false, reason: 'unreadable', source: scope, detail: null });
+        assert.match(result.detail, REFUSED_ERRNO);
+      });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     writeFileSync(join(dir, 'plain'), 'x');
     const scope = join(dir, 'plain', 'gitleaks.toml');
     process.env.CW_GITLEAKS_CONFIG = scope;

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import { REFUSED_ERRNO, withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 function inDir(fn, maxBytes) {
   const dir = mkdtempSync(join(tmpdir(), 'sweep-'));
@@ -65,8 +66,20 @@ test('a missing named path is a scan failure while an existing file is scanned',
   });
 });
 
-test('a path through a regular file fails with its own error code and message', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
+test('a path through a regular file fails with its own error code and message', (t) => {
   inDir((dir) => {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'a.txt', (p) => {
+        let code; let message;
+        try { lstatSync(p); } catch (e) { code = e.code; message = e.message; }
+        assert.match(String(code), REFUSED_ERRNO);
+        assert.deepEqual(sweep(['locked/a.txt']), report(dir, 'paths', ['locked/a.txt'], {
+          failures: [{ file: 'locked/a.txt', failure: `${code}: ${message}` }],
+        }));
+      }, { content: 'hello\n' });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     writeFileSync(join(dir, 'a.txt'), 'hello\n');
     let message;
     try { lstatSync(join(dir, 'a.txt', 'x')); } catch (e) { message = e.message; }

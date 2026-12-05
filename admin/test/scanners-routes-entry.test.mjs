@@ -17,6 +17,9 @@ import { resetProfileCache } from '../../monitor/perf-tuning.mjs';
 
 const TMP = mkdtempSync(join(tmpdir(), 'cw-scanners-entry-'));
 const BIN = join(TMP, 'bin');
+// Windows runs a tool by its extension, so the fixture tool is a batch file there.
+const WIN = process.platform === 'win32';
+const TOOL = join(BIN, WIN ? 'cwfixtool.cmd' : 'cwfixtool');
 const SETTINGS = join(TMP, 'settings.json');
 const REG = join(TMP, 'projects.json');
 const NOW = '2026-09-24T00:00:00.000Z';
@@ -36,11 +39,11 @@ const LANE = {
 before(() => {
   for (const k of KEYS) saved[k] = process.env[k];
   mkdirSync(BIN, { recursive: true });
-  writeFileSync(join(BIN, 'cwfixtool'), '#!/bin/sh\necho "cwfixtool 9.8.7"\n');
-  chmodSync(join(BIN, 'cwfixtool'), 0o755);
+  writeFileSync(TOOL, WIN ? '@echo cwfixtool 9.8.7\r\n' : '#!/bin/sh\necho "cwfixtool 9.8.7"\n');
+  chmodSync(TOOL, 0o755);
   // present on PATH so an install action can be OFFERED; the route never runs it
-  writeFileSync(join(BIN, 'brew'), '#!/bin/sh\nexit 97\n');
-  chmodSync(join(BIN, 'brew'), 0o755);
+  writeFileSync(join(BIN, WIN ? 'brew.cmd' : 'brew'), WIN ? '@exit /b 97\r\n' : '#!/bin/sh\nexit 97\n');
+  chmodSync(join(BIN, WIN ? 'brew.cmd' : 'brew'), 0o755);
   writeFileSync(join(TMP, 'sb.json'), JSON.stringify(LANE));
   writeFileSync(join(TMP, 'perf.json'), JSON.stringify({ scanners: {} }));
   mkdirSync(join(TMP, 'manifests'), { recursive: true });
@@ -58,7 +61,8 @@ before(() => {
     CW_BASELINE_MANIFEST: join(TMP, 'sb.json'), CW_PERF_PROFILES: join(TMP, 'perf.json'),
     CW_MANIFESTS_DIR: join(TMP, 'manifests'), CW_INSTALL_CATALOG: join(TMP, 'catalog.json'),
     CW_SCANNER_ACTIONS_DIR: join(TMP, 'actions'), CW_REGISTRY: REG, CW_SETTINGS: SETTINGS, CW_NOW: NOW,
-    PATH: BIN,
+    // Windows: a batch file runs through cmd.exe, which is looked up on PATH.
+    PATH: WIN ? `${BIN};${join(process.env.SystemRoot || 'C:\\Windows', 'System32')}` : BIN,
   });
   for (const k of ['CW_SETTINGS_STORE', 'CW_SCAN_DEPTH', 'CW_SCAN_INTENSITY', 'CW_REPO_TUNING']) delete process.env[k];
   resetProfileCache();
@@ -99,9 +103,7 @@ describe('GET /api/scanners/provenance', () => {
     }
   });
 
-  // which() reads POSIX exec bits and the fixture tool is a shell script — neither exists on Windows
-  test('each tool reports where it came from, its version, and only the actions that apply',
-    { skip: process.platform === 'win32' ? 'the fixture tool is a POSIX shell script found by exec bits' : false }, async () => {
+  test('each tool reports where it came from, its version, and only the actions that apply', async () => {
     const r = await call('GET', '/api/scanners/provenance', { query: { id: 'fixlane' } });
     assert.equal(r.code, 200, JSON.stringify(r.payload));
     const p = r.payload;
@@ -113,8 +115,8 @@ describe('GET /api/scanners/provenance', () => {
 
     const [present, absent] = p.tools;
     assert.equal(present.present, true);
-    assert.equal(present.path, join(BIN, 'cwfixtool'));
-    assert.equal(present.realPath, realpathSync(join(BIN, 'cwfixtool')));
+    assert.equal(present.path, TOOL);
+    assert.equal(present.realPath, realpathSync(TOOL));
     assert.equal(present.manager, 'manual');
     assert.deepEqual(present.version, { state: 'present', version: '9.8.7', versionState: 'stated' });
     assert.deepEqual(present.actions, [], 'a hand-installed binary offers no package-manager verb');

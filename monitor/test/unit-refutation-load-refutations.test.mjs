@@ -5,6 +5,7 @@ import { loadRefutations } from '../refutation.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const shapeMessage = (p) => `refutation store at ${p} is not a refutation document \u2014 refusing to treat an unrecognised shape as empty`;
 
@@ -18,9 +19,17 @@ test('returns an empty refutation document when the file does not exist', () => 
   }
 });
 
-test('throws when the file exists but cannot be read', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+test('throws when the file exists but cannot be read', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'loadRefutations-'));
   try {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'x.json', (p) => assert.throws(() => loadRefutations(p), {
+        name: 'Error',
+        message: /could not be read \((EPERM|EACCES)\) — refusing to report zero contests over an unreadable store$/,
+      }), { content: '{}' });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const p = join(dir, 'sub', 'x.json');
     writeFileSync(join(dir, 'sub'), 'x');
     assert.throws(() => loadRefutations(p), {

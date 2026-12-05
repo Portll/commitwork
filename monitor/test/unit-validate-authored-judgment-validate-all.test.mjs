@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateAll } from '../validate-authored-judgment.mjs';
-import { mkdtempSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, symlinkSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { denyRead } from '../../lib/fs-unreadable.mjs';
 
 const FILES = ['annotations.json', 'gate-exemptions.json', 'image-acceptance.json'];
 
@@ -34,9 +35,25 @@ test('returns no violations when the root directory does not exist at all', () =
   }
 });
 
-test('reports every store as unreadable with ENOTDIR when the root sits under a regular file', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+// Windows answers a path below a file with ENOENT (absent): there every store exists under a root that refuses reads.
+function withRefusedRoot(dir, fn) {
+  const root = join(dir, 'repo');
+  mkdirSync(join(root, 'monitor', 'private'), { recursive: true });
+  for (const f of FILES) writeFileSync(join(root, 'monitor', 'private', f), '{}');
+  const lock = denyRead(root);
+  if (!lock.ok) return { ran: false, why: lock.why };
+  try { return { ran: true, value: fn(root) }; } finally { lock.restore(); }
+}
+
+test('reports every store as unreadable with ENOTDIR when the root sits under a regular file', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'validateAll-'));
   try {
+    if (process.platform === 'win32') {
+      const r = withRefusedRoot(dir, (root) => validateAll(root).map(headOf));
+      if (!r.ran) return t.skip(r.why);
+      assert.deepEqual(r.value, FILES.map((f) => [f, 'EPERM']));
+      return;
+    }
     const blocker = join(dir, 'blocker');
     writeFileSync(blocker, 'not a directory');
     const root = join(blocker, 'repo');
@@ -64,9 +81,16 @@ test('throws the ELOOP stat error when the root passes through a self-referencin
   }
 });
 
-test('names each unreadable store in surface order with the open error inside parentheses', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+test('names each unreadable store in surface order with the open error inside parentheses', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'validateAll-'));
   try {
+    if (process.platform === 'win32') {
+      const r = withRefusedRoot(dir, (root) => validateAll(root));
+      if (!r.ran) return t.skip(r.why);
+      const shapes = r.value.map((m) => [m.slice(0, m.indexOf(' (')), m.includes("EPERM: operation not permitted, open '"), m.endsWith("')")]);
+      assert.deepEqual(shapes, FILES.map((f) => [`${f}: unreadable`, true, true]));
+      return;
+    }
     const blocker = join(dir, 'plain-file');
     writeFileSync(blocker, 'x'.repeat(16));
     const root = join(blocker, 'nested', 'repo');

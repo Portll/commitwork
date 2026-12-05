@@ -6,6 +6,7 @@ import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { denyRead } from '../../lib/fs-unreadable.mjs';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 // The errno a denied read raises: EPERM through a Windows deny ACE (lib/fs-unreadable.mjs).
 const DENIED = process.platform === 'win32' ? 'EPERM' : 'EACCES';
@@ -59,8 +60,13 @@ test('a path that is a directory returns unreadable with detail EISDIR', () => {
   });
 });
 
-test('a path below a regular file returns unreadable with detail ENOTDIR', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+test('a path below a regular file returns unreadable with detail ENOTDIR', (t) => {
   withDir((dir) => {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'inner.json', (p) => assert.deepEqual(readJsonState(p), { ok: false, reason: 'unreadable', detail: DENIED }), { content: '{}' });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const f = join(dir, 'plain.json');
     writeFileSync(f, '{}');
     const p = join(f, 'inner.json');

@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync, mkdirSync, symlinkSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const withDir = (fn) => {
@@ -74,8 +75,20 @@ test('a missing symlink is skipped without an unknown', () => {
   });
 });
 
-test('targets that fail with an error other than ENOENT are reported as unknowns in input order', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+test('targets that fail with an error other than ENOENT are reported as unknowns in input order', (t) => {
   withDir((dir) => {
+    if (process.platform === 'win32') {
+      mkdirSync(join(dir, 'locked'));
+      writeFileSync(join(dir, 'locked', 'y'), 'q');
+      const r = withRefusedPath(dir, 'x', (cfg) => {
+        const lnk = join(dir, 'locked', 'y');
+        const res = collectConfigSurface({ home: dir, targets: [{ path: cfg, kind: 'config' }, { path: lnk, kind: 'symlink' }] });
+        assert.deepEqual(res.items, []);
+        assert.deepEqual(res.unknowns.map((u) => u.id), [cfg, lnk]);
+      });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const f = join(dir, 'plain.txt');
     writeFileSync(f, 'p');
     const cfg = join(f, 'x');

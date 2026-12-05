@@ -5,6 +5,7 @@ import { readTailLine } from '../lib/touch-chain.mjs';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REFUSED_ERRNO, withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 test('returns null when the file does not exist', () => {
   const dir = mkdtempSync(join(tmpdir(), 'readTailLine-'));
@@ -15,9 +16,14 @@ test('returns null when the file does not exist', () => {
   }
 });
 
-test('rethrows open errors other than a missing file', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
+test('rethrows open errors other than a missing file', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'readTailLine-'));
   try {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'tail.txt', (p) => assert.throws(() => readTailLine(p), (e) => REFUSED_ERRNO.test(e.code)));
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const file = join(dir, 'plain.txt');
     writeFileSync(file, 'x\n');
     const p = join(file, 'child');

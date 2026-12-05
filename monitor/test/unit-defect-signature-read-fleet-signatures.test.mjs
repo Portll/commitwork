@@ -5,6 +5,7 @@ import { readFleetSignatures } from '../defect-signature.mjs';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REFUSED_ERRNO, withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 test('returns the parsed object when the file contains valid JSON', () => {
   const dir = mkdtempSync(join(tmpdir(), 'readFleetSignatures-'));
@@ -46,9 +47,14 @@ test('rethrows the EISDIR error when the path is a directory', () => {
   }
 });
 
-test('rethrows the ENOTDIR error when a path component is a regular file', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
+test('rethrows the ENOTDIR error when a path component is a regular file', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'readFleetSignatures-'));
   try {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'inner.json', (p) => assert.throws(() => readFleetSignatures(p), (e) => REFUSED_ERRNO.test(e.code)), { content: '{}' });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const f = join(dir, 'plain.json');
     writeFileSync(f, '{}');
     assert.throws(() => readFleetSignatures(join(f, 'inner.json')), { name: 'Error', code: 'ENOTDIR' });

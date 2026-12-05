@@ -5,6 +5,7 @@ import { retireDataAnchor } from '../lib/verdict-journal-core.mjs';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withRefusedPath } from '../../lib/test/lib/refused-path.mjs';
 
 function withDir(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'retireDataAnchor-'));
@@ -36,8 +37,20 @@ test('a store that still exists is not retired', () => {
   });
 });
 
-test('a stat failure other than ENOENT reports that the store state is unknown with the error code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path through a file' }, () => {
+test('a stat failure other than ENOENT reports that the store state is unknown with the error code', (t) => {
   withDir((dir, _file, path) => {
+    if (process.platform === 'win32') {
+      const r = withRefusedPath(dir, 'store.jsonl', (file) => {
+        const before = lines({ v: 1, kind: 'data-anchor', file, storeClass: 'append-only' });
+        writeFileSync(path, before);
+        const res = retireDataAnchor(file, 'gone', { path });
+        assert.deepEqual({ ...res, error: null }, { ok: false, file, error: null });
+        assert.match(res.error, /^cannot tell whether the store is gone \((EPERM|EACCES)\)$/);
+        assert.equal(readFileSync(path, 'utf8'), before);
+      });
+      if (!r.ran) t.skip(r.why);
+      return;
+    }
     const blocker = join(dir, 'blocker');
     writeFileSync(blocker, 'x');
     const file = join(blocker, 'store.jsonl');
