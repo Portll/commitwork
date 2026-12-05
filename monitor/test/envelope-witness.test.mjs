@@ -12,6 +12,8 @@ import { PREAMBLE, ENVELOPE_OPEN } from '../../lib/prompt-envelope.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STUB = join(ROOT, 'bin', 'test', 'fixtures', 'claude-stub-stream.mjs');
+// The seam is space-split; on Windows it takes double quotes, which a path under Program Files needs.
+const seam = (...words) => words.map((w) => (process.platform === 'win32' ? `"${w}"` : w)).join(' ');
 const PRODUCER = join(ROOT, 'monitor', 'envelope-witness.mjs');
 const NOW = '2026-09-16T00:00:00.000Z';
 const line = (o) => `${JSON.stringify(o)}\n`;
@@ -142,14 +144,14 @@ test('CLI: opt-in gate, stub-path refusal, fresh-skip, pass, planted fail, could
   assert.match(optOut.stdout, /CW_LIVE_LLM is not 1/);
   assert.equal(existsSync(wp), false);
 
-  const stubDefault = { ...process.env, CW_NOW: NOW, CW_ENVELOPE_CLAUDE_CMD: `${process.execPath} ${STUB}` }; delete stubDefault.CW_STPA_ENVELOPE_WITNESS;
+  const stubDefault = { ...process.env, CW_NOW: NOW, CW_ENVELOPE_CLAUDE_CMD: seam(process.execPath, STUB) }; delete stubDefault.CW_STPA_ENVELOPE_WITNESS;
   const refused = spawnSync(process.execPath, [PRODUCER, '--dry'], { encoding: 'utf8', env: stubDefault });
   assert.equal(refused.status, 0, '--dry only prints');
   const refusedRun = spawnSync(process.execPath, [PRODUCER], { encoding: 'utf8', env: stubDefault });
   assert.equal(refusedRun.status, EXIT.couldNotRun, refusedRun.stdout);
   assert.match(refusedRun.stdout, /may not write the default witness path/);
 
-  const stub = { CW_STPA_ENVELOPE_WITNESS: wp, CW_ENVELOPE_CLAUDE_CMD: `${process.execPath} ${STUB}` };
+  const stub = { CW_STPA_ENVELOPE_WITNESS: wp, CW_ENVELOPE_CLAUDE_CMD: seam(process.execPath, STUB) };
   const pass = runCli([], stub);
   assert.equal(pass.status, EXIT.pass, pass.out);
   const w = JSON.parse(readFileSync(wp, 'utf8'));
@@ -182,7 +184,7 @@ test('CLI: a replay already running is a skip that names the lock and writes not
   const d = mkdtempSync(join(tmpdir(), 'cw-ew-lock-'));
   try {
     const wp = join(d, 'witness.json');
-    const stub = { CW_STPA_ENVELOPE_WITNESS: wp, CW_ENVELOPE_CLAUDE_CMD: `${process.execPath} ${STUB}` };
+    const stub = { CW_STPA_ENVELOPE_WITNESS: wp, CW_ENVELOPE_CLAUDE_CMD: seam(process.execPath, STUB) };
     const peer = acquireLock(join(d, REPLAY_LOCK), { label: 'peer-replay' });
     assert.equal(peer.ok, true);
     for (const args of [[], ['--force']]) {
@@ -204,7 +206,8 @@ test('CLI: a replay already running is a skip that names the lock and writes not
     writeFileSync(join(d, 'not-a-dir'), '');
     const blocked = runCli([], { ...stub, CW_STPA_ENVELOPE_WITNESS: join(d, 'not-a-dir', 'witness.json') });
     assert.equal(blocked.status, EXIT.couldNotRun, blocked.out);
-    assert.match(blocked.out, /the replay lock .* is unavailable \((ENOTDIR|EEXIST)/);
+    // Windows reports ENOENT, not ENOTDIR, for a path below a file.
+    assert.match(blocked.out, process.platform === 'win32' ? /the replay lock .* is unavailable \((ENOTDIR|EEXIST|ENOENT)/ : /the replay lock .* is unavailable \((ENOTDIR|EEXIST)/);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 

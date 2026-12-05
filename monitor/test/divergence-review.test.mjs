@@ -185,7 +185,7 @@ describe('the claude -p path', () => {
   test('the command seam answers in the claude -p JSON envelope and the review is recorded', async () => {
     const fake = join(dir, 'fake-claude.mjs');
     writeFileSync(fake, `let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{if(!s.includes('# Analyst A'))process.exit(3);process.stdout.write(JSON.stringify({result:JSON.stringify(${JSON.stringify(REVIEW)})}))});`);
-    const env = { ...process.env, CW_DIVERGENCE_REVIEW_CLAUDE_CMD: `${process.execPath} ${fake}` };
+    const env = { ...process.env, CW_DIVERGENCE_REVIEW_CLAUDE_CMD: `"${process.execPath}" "${fake}"` };
     const choice = chooseReviewer(row({ model: 'google/gemma-3-27b' }), { CW_DIVERGENCE_REVIEWER: 'opus' });
     const forced = { ...choice, engine: 'opus' };
     const out = await runReviewer(forced, reviewPrompt(EVIDENCE), { schema: reviewSchema(), env });
@@ -196,7 +196,7 @@ describe('the claude -p path', () => {
   });
 
   test('a non-zero exit is a failure naming the exit code', async () => {
-    const env = { ...process.env, CW_DIVERGENCE_REVIEW_CLAUDE_CMD: `${process.execPath} -e process.exit(7)` };
+    const env = { ...process.env, CW_DIVERGENCE_REVIEW_CLAUDE_CMD: `"${process.execPath}" -e process.exit(7)` };
     const out = await runReviewer({ ok: true, engine: 'opus' }, 'prompt', { schema: reviewSchema(), env });
     assert.equal(out.ok, false);
     assert.match(out.error, /exited 7/);

@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isAbsolute, resolve } from 'node:path';
 import { reportsRootDefault } from '../nondeterministic-store.mjs';
 
 test('returns the CW_MONITOR_OUT value when set to an absolute path', () => {
@@ -9,7 +10,7 @@ test('returns the CW_MONITOR_OUT value when set to an absolute path', () => {
   process.env.CW_MONITOR_OUT = '/tmp/monitor-out';
   try {
     const result = reportsRootDefault();
-    assert.strictEqual(result, '/tmp/monitor-out');
+    assert.strictEqual(result, resolve('/tmp/monitor-out'));
   } finally {
     process.env.CW_MONITOR_OUT = original;
   }
@@ -21,7 +22,7 @@ test('returns the CW_MONITOR_OUT value when set to a relative path', () => {
   try {
     const result = reportsRootDefault();
     assert.ok(result.endsWith('relative-out'));
-    assert.ok(result.startsWith('/'));
+    assert.ok(isAbsolute(result));
   } finally {
     process.env.CW_MONITOR_OUT = original;
   }
@@ -33,7 +34,7 @@ test('returns the default path when CW_MONITOR_OUT is undefined', () => {
   try {
     const result = reportsRootDefault();
     assert.ok(result.endsWith('reports'));
-    assert.ok(result.startsWith('/'));
+    assert.ok(isAbsolute(result));
   } finally {
     process.env.CW_MONITOR_OUT = original;
   }
@@ -45,7 +46,7 @@ test('returns the default path when CW_MONITOR_OUT is an empty string', () => {
   try {
     const result = reportsRootDefault();
     assert.ok(result.endsWith('reports'));
-    assert.ok(result.startsWith('/'));
+    assert.ok(isAbsolute(result));
   } finally {
     process.env.CW_MONITOR_OUT = original;
   }
@@ -56,7 +57,7 @@ test('returns a path that is always absolute regardless of environment variable'
   process.env.CW_MONITOR_OUT = 'relative';
   try {
     const result = reportsRootDefault();
-    assert.ok(result.startsWith('/'));
+    assert.ok(isAbsolute(result));
   } finally {
     process.env.CW_MONITOR_OUT = original;
   }

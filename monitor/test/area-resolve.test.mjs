@@ -38,6 +38,8 @@ const fleetAreas = () => (LIVE.areas || []).filter((a) => (a.prefixes || []).len
 const PROBE = 'zz-selection-probe';
 
 const BAD_NAME = '<img src=x onerror=1>'; // COMPOUND-CRITICAL 2's directory name
+// NTFS forbids < and >; on Windows the on-disk fixture keeps the rest of the payload, still outside the guard.
+const DISK_BAD_NAME = process.platform === 'win32' ? 'img src=x onerror=1' : BAD_NAME;
 
 describe('area resolution against the live registry', { skip: LIVE_SKIP }, () => {
   const fleet = () => {
@@ -108,7 +110,7 @@ describe('a name failing the charset guard', () => {
   let root;
   before(() => {
     root = mkdtempSync(join(tmpdir(), 'cw-area-root-'));
-    mkdirSync(join(root, BAD_NAME, '.git'), { recursive: true });
+    mkdirSync(join(root, DISK_BAD_NAME, '.git'), { recursive: true });
     mkdirSync(join(root, 'goodrepo', '.git'), { recursive: true });
   });
   after(() => { if (root) rmSync(root, { recursive: true, force: true }); });
@@ -125,7 +127,7 @@ describe('a name failing the charset guard', () => {
     assert.deepEqual(repos.map((r) => r.name), ['goodrepo'], 'the rejected directory must not become a repo');
     assert.equal(notes.length, 1, 'the skip must be printed, never silent');
     assert.match(notes[0], /^skipped \(name not \[A-Za-z0-9\._-\]\): /);
-    assert.ok(notes[0].includes(BAD_NAME));
+    assert.ok(notes[0].includes(DISK_BAD_NAME));
   });
 
   test('projectSlug sanitises it to a URL/filename-safe slug (no < > = or spaces survive)', () => {

@@ -21,10 +21,11 @@
 import { readFileSync, existsSync, mkdtempSync, realpathSync, rmSync, mkdirSync, statSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
-import { join, dirname, resolve, isAbsolute } from 'node:path';
+import { join, dirname, resolve, isAbsolute, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/is-main.mjs';
 import { nowISO } from '../lib/clock.mjs';
+import { killTree } from '../lib/proc-tree.mjs';
 import { parseJsonc, shownName } from '../bin/agent-config.mjs';
 import { scanText } from '../bin/agent-instructions.mjs';
 import { detectInjection } from '../lib/untrusted-text.mjs';
@@ -84,7 +85,8 @@ const realOr = (p) => { try { return realpathSync(p); } catch { return p; } };
 export function argReadAllowed(p, home) {
   const h = realOr(home);
   const rp = realOr(p);
-  if (rp === h || h.startsWith(`${rp}/`)) return false;
+  // sep too: on Windows an ancestor of home is followed by a backslash.
+  if (rp === h || h.startsWith(`${rp}/`) || h.startsWith(`${rp}${sep}`)) return false;
   try { assertMountAllowed(rp); return true; } catch { return false; }
 }
 const isDir = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
@@ -117,7 +119,9 @@ export function speak(argv, { env, cwd, timeout }) {
     let child;
     try { child = spawn(argv[0], argv.slice(1), { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { return done({ ok: false, why: `spawn: ${e.message}` }); }
     let out = ''; let err = ''; let settled = false;
-    const finish = (r) => { if (settled) return; settled = true; clearTimeout(timer); try { child.kill('SIGKILL'); } catch { /* gone */ } done(r); };
+    // Windows: killing sh leaves the server it started running in (and holding) the scratch dir.
+    const stop = () => (process.platform === 'win32' ? killTree(child.pid) : child.kill('SIGKILL'));
+    const finish = (r) => { if (settled) return; settled = true; clearTimeout(timer); try { stop(); } catch { /* gone */ } done(r); };
     // a server's stderr is its own text and can carry what it read, so only its size is reported
     const said = () => (err.length ? ` (stderr: ${Buffer.byteLength(err)} bytes, not reproduced)` : '');
     const timer = setTimeout(() => finish({ ok: false, why: `no tools/list answer within ${timeout}ms${said()}` }), timeout);
@@ -190,7 +194,7 @@ export async function runProbe({ home = null, repo = null, trustRepo = false, eg
       const r = await speak(argv, { env: childEnv, cwd: scratch, timeout: timeoutMs(env) });
       if (!r.ok) { rows.push({ ...row, confined: !unconfined, why: r.why }); continue; }
       rows.push({ ...row, probed: true, confined: !unconfined, ...judgeTools(s, r.tools) });
-    } finally { rmSync(scratch, { recursive: true, force: true }); }
+    } finally { rmSync(scratch, { recursive: true, force: true, ...(process.platform === 'win32' ? { maxRetries: 5, retryDelay: 100 } : {}) }); }
   }
   const probed = rows.filter((r) => r.probed);
   const byRule = {};

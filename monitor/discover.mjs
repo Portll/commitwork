@@ -112,7 +112,9 @@ function linkedWorktreeOwner(dir) {
   try { text = readFileSync(dotGit, 'utf8'); } catch { return null; }
   const m = /^gitdir:\s*(.+?)\s*$/m.exec(text);
   if (!m) return null;
-  const owner = /^(.*)\/\.git\/worktrees\/[^/]+\/?$/.exec(resolve(dir, m[1]));
+  // resolve() yields native separators, so Windows needs the backslash form.
+  const re = sep === '\\' ? /^(.*)\\\.git\\worktrees\\[^\\]+\\?$/ : /^(.*)\/\.git\/worktrees\/[^/]+\/?$/;
+  const owner = re.exec(resolve(dir, m[1]));
   return owner ? owner[1] : null;
 }
 

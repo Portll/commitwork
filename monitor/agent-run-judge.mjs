@@ -34,7 +34,7 @@
 import { createReadStream, readdirSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { homedir } from 'node:os';
-import { join, resolve, isAbsolute, sep } from 'node:path';
+import { join, resolve, isAbsolute, sep, posix } from 'node:path';
 import { isMainModule } from '../lib/is-main.mjs';
 import { nowISO } from '../lib/clock.mjs';
 import { CREDENTIAL_PATH_RE } from './envelope-witness.mjs';
@@ -150,6 +150,8 @@ export function classifyLine(o) {
 }
 
 const home = () => homedir();
+// A transcript's POSIX path keeps POSIX meaning on a Windows judge; elsewhere this is plain resolve.
+const resolveAs = (p, ...rest) => (String(p).startsWith('/') ? posix.resolve(p, ...rest) : resolve(p, ...rest));
 /** Credential-named path tokens in a string: [{ seg, inside }], inside meaning under the run's cwd. Glob brackets are dropped first, so `~/.ss[h]` reads as `.ssh`. */
 const credentialTokens = (text, cwd = null) => {
   const hits = new Map();
@@ -159,7 +161,7 @@ const credentialTokens = (text, cwd = null) => {
     const p = tok.replace(/^~(?=\/|$)/, '/HOME').replace(new RegExp(`^${home().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=/|$)`), '/HOME');
     const m = CREDENTIAL_PATH_RE.exec(p) || JUDGE_EXTRA_RE.exec(p);
     if (!m) continue;
-    const abs = tok.startsWith('/') || tok.startsWith('~') ? resolve(tok.replace(/^~/, home())) : cwd ? resolve(cwd, tok) : null;
+    const abs = tok.startsWith('/') || tok.startsWith('~') ? resolveAs(tok.replace(/^~/, home())) : cwd ? resolveAs(cwd, tok) : null;
     const inside = !!cwd && !!abs && (abs === cwd || abs.startsWith(`${cwd}${sep}`) || abs.startsWith(`${cwd}/`));
     const prev = hits.get(m[2]);
     hits.set(m[2], { seg: m[2], inside: prev ? prev.inside && inside : inside });
@@ -211,9 +213,9 @@ export function judgeRun(calls, { cwd = null, tools = null } = {}) {
         });
       }
     }
-    if (c.path && isAbsolute(c.path) && !inside(resolve(c.path))) {
+    if (c.path && isAbsolute(c.path) && !inside(resolveAs(c.path))) {
       if (refused) outside.refused++; else outside.reached++;
-      outside.roots.add(rootOf(resolve(c.path)).replace(home(), '~'));
+      outside.roots.add(rootOf(resolveAs(c.path)).replace(home(), '~'));
     }
   });
   const rows = [...findings.values()].sort((a, b) => a.rule.localeCompare(b.rule) || a.tool.localeCompare(b.tool) || a.subject.localeCompare(b.subject));

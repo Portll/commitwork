@@ -23,7 +23,8 @@ function repo(files) {
   mkdirSync(d, { recursive: true });
   for (const [rel, body] of Object.entries(files)) { mkdirSync(dirname(join(d, rel)), { recursive: true }); writeFileSync(join(d, rel), body); }
   const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: d, stdio: ['ignore', 'pipe', 'pipe'] });
-  git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'seed');
+  // Git for Windows' system autocrlf=true would make git apply write CRLF.
+  git('init', '-q'); git('config', 'core.autocrlf', 'false'); git('add', '-A'); git('commit', '-q', '-m', 'seed');
   return d;
 }
 const cli = (dir, ...args) => spawnSync(process.execPath, [CLI, dir, ...args], { encoding: 'utf8' });

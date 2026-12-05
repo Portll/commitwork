@@ -3,7 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync, existsSync } from 'node:fs';
-import { join, basename } from 'node:path';
+import { join, basename, resolve, sep } from 'node:path';
 import { tmpdir, homedir } from 'node:os';
 
 import { classify, verdictFor, preflight, buildOne, sidecarLockRoot, sidecarLockDir } from '../preflight-build.mjs';
@@ -33,8 +33,8 @@ describe('the sidecar root is read at call time, never at import', () => {
 
   test('an explicit env object wins over process.env, so callers can pin the root without mutating the process', () => {
     const env = { CW_LOCKFILE_ROOT: '/pinned/root' };
-    assert.equal(sidecarLockRoot(env), '/pinned/root');
-    assert.equal(sidecarLockDir('/a/b/repo-x', env), '/pinned/root/repo-x');
+    assert.equal(sidecarLockRoot(env), resolve('/pinned/root'));
+    assert.equal(sidecarLockDir('/a/b/repo-x', env), join(resolve('/pinned/root'), 'repo-x'));
     assert.equal(sidecarLockDir(null, env), null, 'no repo path means no directory, never the bare root');
   });
 });
@@ -63,7 +63,7 @@ describe('a sidecar lock makes the ecosystem ok, and the verdict says where the 
     } finally { rmSync(d, { recursive: true, force: true }); rmSync(lockDir, { recursive: true, force: true }); }
   });
 
-  test('a sidecar path that cannot be read is a VOID, not a missing lock — blind, with the cause', () => {
+  test('a sidecar path that cannot be read is a VOID, not a missing lock — blind, with the cause', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
     const d = mk({ 'package.json': NODE_MANIFEST });
     // fact: a file there stats ENOTDIR
     const notADir = mk({ 'sidecar-is-a-file': 'x' }, 'cw-pfs-notdir-');
@@ -99,7 +99,7 @@ describe('a sidecar lock makes the ecosystem ok, and the verdict says where the 
       const out = preflight([{ name: 'r', path: d }], { apply: false, env: { ...process.env, CW_LOCKFILE_ROOT: root } });
       const e = out.repos[0].ecosystems[0];
       assert.equal(e.lockSource, 'sidecar');
-      assert.ok(e.lockDir.startsWith('~/'), `published lockDir must be home-redacted, got ${e.lockDir}`);
+      assert.ok(e.lockDir.startsWith('~/') || e.lockDir.startsWith(`~${sep}`), `published lockDir must be home-redacted, got ${e.lockDir}`);
       assert.ok(e.lockDir.endsWith(basename(d)));
       assert.ok(!JSON.stringify(out).includes(home), 'nothing published carries the home directory');
     } finally { rmSync(d, { recursive: true, force: true }); rmSync(root, { recursive: true, force: true }); }

@@ -1,13 +1,14 @@
 // The per-platform persistence locations to watch (monitor/persistence-diff.mjs surfaceFor).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { surfaceFor } from '../persistence-diff.mjs';
 
 const HOME = '/home/user';
 const NULL_HOME = { name: 'TypeError', message: 'The "path" argument must be of type string. Received null' };
-const editorRoots = (h) => ['.vscode', '.cursor', '.windsurf'].map((d) => ({ dir: `${h}/${d}/extensions`, kind: 'editor-extension', manifest: ['package.json'] }));
-const sshFiles = (h) => ['authorized_keys', 'config', 'rc', 'environment'].map((f) => ({ path: `${h}/.ssh/${f}`, kind: 'ssh' }));
-const gitFiles = (h) => [{ path: `${h}/.gitconfig`, kind: 'git-config' }, { path: `${h}/.config/git/config`, kind: 'git-config' }];
+const editorRoots = (h) => ['.vscode', '.cursor', '.windsurf'].map((d) => ({ dir: join(h, d, 'extensions'), kind: 'editor-extension', manifest: ['package.json'] }));
+const sshFiles = (h) => ['authorized_keys', 'config', 'rc', 'environment'].map((f) => ({ path: join(h, '.ssh', f), kind: 'ssh' }));
+const gitFiles = (h) => [{ path: join(h, '.gitconfig'), kind: 'git-config' }, { path: join(h, '.config', 'git', 'config'), kind: 'git-config' }];
 const crontab = { key: 'crontab', kind: 'cron', cmd: 'crontab', args: ['-l'], emptyExit: /no crontab for/i };
 const gitCommand = (h) => ({
   key: 'git-config-global', kind: 'git-config', cmd: 'git', args: ['config', '--global', '--list'],
@@ -16,14 +17,14 @@ const gitCommand = (h) => ({
 
 const darwinSurface = (h) => ({
   roots: [
-    { dir: `${h}/Library/LaunchAgents`, kind: 'launchagent-user' },
+    { dir: join(h, 'Library', 'LaunchAgents'), kind: 'launchagent-user' },
     { dir: '/Library/LaunchAgents', kind: 'launchagent-system' },
     { dir: '/Library/LaunchDaemons', kind: 'launchdaemon' },
     ...editorRoots(h),
     { dir: '/etc/sudoers.d', kind: 'sudoers' },
     { dir: '/etc/resolver', kind: 'resolver' },
     { dir: '/Library/Extensions', kind: 'kext', manifest: ['Contents/Info.plist', 'Info.plist'] },
-    { dir: `${h}/Library/Application Support/com.apple.backgroundtaskmanagementagent`, kind: 'login-item' },
+    { dir: join(h, 'Library', 'Application Support', 'com.apple.backgroundtaskmanagementagent'), kind: 'login-item' },
   ],
   files: [
     { path: '/etc/sudoers', kind: 'sudoers' },
@@ -33,7 +34,7 @@ const darwinSurface = (h) => ({
     { path: '/etc/pam.d/sudo', kind: 'pam' },
     { path: '/etc/pam.d/sudo_local', kind: 'pam' },
   ],
-  profiles: ['.zshrc', '.zprofile', '.zshenv', '.bash_profile', '.bashrc', '.profile'].map((f) => `${h}/${f}`),
+  profiles: ['.zshrc', '.zprofile', '.zshenv', '.bash_profile', '.bashrc', '.profile'].map((f) => join(h, f)),
   commands: [
     crontab,
     gitCommand(h),
@@ -58,10 +59,10 @@ const win32Surface = (h) => ({
 const linuxSurface = (h) => ({
   roots: [
     { dir: '/etc/systemd/system', kind: 'systemd-system' },
-    { dir: `${h}/.config/systemd/user`, kind: 'systemd-user' },
+    { dir: join(h, '.config', 'systemd', 'user'), kind: 'systemd-user' },
     { dir: '/etc/cron.d', kind: 'cron-d' },
     ...editorRoots(h),
-    { dir: `${h}/.vscode-server/extensions`, kind: 'editor-extension', manifest: ['package.json'] },
+    { dir: join(h, '.vscode-server', 'extensions'), kind: 'editor-extension', manifest: ['package.json'] },
     { dir: '/etc/sudoers.d', kind: 'sudoers' },
   ],
   files: [
@@ -72,7 +73,7 @@ const linuxSurface = (h) => ({
     { path: '/etc/pam.d/sudo', kind: 'pam' },
     { path: '/etc/ld.so.preload', kind: 'ld-preload' },
   ],
-  profiles: ['.zshrc', '.zprofile', '.bash_profile', '.bashrc', '.profile'].map((f) => `${h}/${f}`),
+  profiles: ['.zshrc', '.zprofile', '.bash_profile', '.bashrc', '.profile'].map((f) => join(h, f)),
   commands: [crontab, gitCommand(h)],
 });
 
@@ -119,7 +120,7 @@ test('an omitted home uses CW_PERSIST_HOME when it is set', () => {
 });
 
 test('an empty CW_PERSIST_HOME falls back to the home directory of the OS', () => {
-  const r = withEnv({ CW_PERSIST_HOME: '', HOME: '/fixture/os-home' }, () => surfaceFor('win32'));
+  const r = withEnv({ CW_PERSIST_HOME: '', HOME: '/fixture/os-home', USERPROFILE: '/fixture/os-home' }, () => surfaceFor('win32'));
   assert.deepEqual(r, win32Surface('/fixture/os-home'));
 });
 
@@ -130,8 +131,8 @@ test('a trailing slash is normalised in paths but kept in the git HOME', () => {
 
 test('an empty home is kept and produces relative paths', () => {
   const r = surfaceFor('win32', '');
-  assert.deepEqual(r.roots.map((root) => root.dir), ['.vscode/extensions', '.cursor/extensions', '.windsurf/extensions']);
-  assert.deepEqual(r.files, [{ path: '.gitconfig', kind: 'git-config' }, { path: '.config/git/config', kind: 'git-config' }]);
+  assert.deepEqual(r.roots.map((root) => root.dir), [join('.vscode', 'extensions'), join('.cursor', 'extensions'), join('.windsurf', 'extensions')]);
+  assert.deepEqual(r.files, [{ path: '.gitconfig', kind: 'git-config' }, { path: join('.config', 'git', 'config'), kind: 'git-config' }]);
   assert.deepEqual(r.commands[3], gitCommand(''));
 });
 

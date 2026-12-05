@@ -46,7 +46,7 @@ test('rethrows the EISDIR error when the path is a directory', () => {
   }
 });
 
-test('rethrows the ENOTDIR error when a path component is a regular file', () => {
+test('rethrows the ENOTDIR error when a path component is a regular file', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'readFleetSignatures-'));
   try {
     const f = join(dir, 'plain.json');

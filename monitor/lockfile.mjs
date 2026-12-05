@@ -14,7 +14,7 @@
 // stale calls refresh() on its handle; a live holder that does not refresh is still taken over,
 // because an unrefreshed stamp is the only bound there is on a hung one.
 
-import { chmodSync, mkdirSync, rmdirSync, rmSync, renameSync, statSync, readFileSync, writeFileSync, unlinkSync, utimesSync, existsSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmdirSync, rmSync, renameSync, statSync, readFileSync, writeFileSync, unlinkSync, utimesSync, existsSync, lstatSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
@@ -283,6 +283,10 @@ export function acquireLock(lockPath, {
   return { ok: false, path: lockPath, heldFor, holder, holderAlive, holderMatches };
 }
 
+function occupiedByNonDirectory(p) {
+  try { return !lstatSync(p).isDirectory(); } catch { return false; }
+}
+
 // Assemble the lock in a private staging path, swap in with ONE rename — the rename is the
 // test-and-set (ENOTEMPTY against a populated lock), and the lock is never seen half-built or
 // momentarily empty (an empty dir is tokenless AND a legal rename target).
@@ -296,6 +300,8 @@ function claim(lockPath, label, releaseOnExit) {
     // Mtime refresh on acquisition — stamped explicitly so a taken-over lock reads fresh.
     const s = token.at / 1000;
     try { utimesSync(staging, s, s); } catch { /* best effort: the token carries `at` regardless */ }
+    // Windows renames a directory over a regular file where POSIX refuses with ENOTDIR.
+    if (process.platform === 'win32' && occupiedByNonDirectory(lockPath)) throw Object.assign(new Error(`${lockPath} is not a directory`), { code: 'ENOTDIR' });
     renameSync(staging, lockPath);
   } catch (e) {
     const stagingRemoved = removeLockDir(staging);

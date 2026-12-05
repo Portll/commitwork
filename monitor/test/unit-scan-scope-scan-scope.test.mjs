@@ -30,7 +30,7 @@ test('a missing scope file is reported absent with the ENOENT code', () => {
   });
 });
 
-test('a scope path under a regular file is unreadable with the stat error code', () => {
+test('a scope path under a regular file is unreadable with the stat error code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   inDir((dir) => {
     writeFileSync(join(dir, 'plain'), 'x');
     const scope = join(dir, 'plain', 'gitleaks.toml');

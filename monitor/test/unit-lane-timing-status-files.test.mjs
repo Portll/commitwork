@@ -137,7 +137,7 @@ test('compares paths with exactly -1 below, 1 above and 0 when equal', () => {
   });
 });
 
-test('keeps the shallow entry and drops repos when a batch cannot be listed', { skip: process.getuid() === 0 }, () => {
+test('keeps the shallow entry and drops repos when a batch cannot be listed', { skip: process.platform === 'win32' ? 'file modes cannot make a directory unlistable to its owner on NTFS' : process.getuid() === 0 }, () => {
   withRoot((dir) => {
     const shallow = touch(dir, 'batch1', 'checks-status.json');
     touch(dir, 'batch1', 'repo1', 'checks-status.json');

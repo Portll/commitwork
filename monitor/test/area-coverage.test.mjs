@@ -30,7 +30,7 @@ describe('readJsonState — absent, unreadable and unparseable are three differe
     assert.equal(st.ok, false);
     assert.equal(st.reason, 'unparseable');
   });
-  test('a permission error is unreadable, not absent — a blind reader must not certify a clean area', () => {
+  test('a permission error is unreadable, not absent — a blind reader must not certify a clean area', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
     const { dir } = fixture();
     const p = join(dir, 'locked.json');
     writeFileSync(p, '{}');

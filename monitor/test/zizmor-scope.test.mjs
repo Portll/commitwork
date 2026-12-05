@@ -11,7 +11,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync, readFileSync } from 'node:fs';
-import { join, dirname, relative, resolve } from 'node:path';
+import { join, dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CW = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -33,8 +33,10 @@ function walk(dir, depth = 0, out = []) {
     if (SKIP.has(e.name)) continue;
     const p = join(dir, e.name);
     let st; try { st = statSync(p); } catch { continue; }
-    if (st.isDirectory()) walk(p, depth + 1, out);
-    else if (/^action\.ya?ml$/.test(e.name) || /\/workflows\/[^/]+\.ya?ml$/.test(p)) out.push(relative(CW, p));
+    if (st.isDirectory()) { walk(p, depth + 1, out); continue; }
+    // POSIX form, so the workflows match and the scanned and MINUS prefixes compare on Windows too
+    const rel = relative(CW, p).split(sep).join('/');
+    if (/^action\.ya?ml$/.test(e.name) || /(?:^|\/)workflows\/[^/]+\.ya?ml$/.test(rel)) out.push(rel);
   }
   return out;
 }

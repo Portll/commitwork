@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rescanArgv } from '../ingest-external.mjs';
 import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 const SWEEP = fileURLToPath(new URL('../sweep.mjs', import.meta.url));
 const AREA_64 = 'bad slug!'.repeat(7) + '!';
@@ -21,7 +22,7 @@ test('a known level and a valid area build the argv under the repository root', 
 
 test('every re-scan group is passed through as the level element', () => {
   const root = '/tmp/project';
-  const sweep = '/tmp/project/monitor/sweep.mjs';
+  const sweep = join('/tmp/project', 'monitor', 'sweep.mjs');
   assert.deepEqual(rescanArgv('all', 'my-area', { root }), ['node', sweep, 'all', 'my-area']);
   assert.deepEqual(rescanArgv('fast', 'my-area', { root }), ['node', sweep, 'fast', 'my-area']);
   assert.deepEqual(rescanArgv('supply-chain', 'my-area', { root }), ['node', sweep, 'supply-chain', 'my-area']);
@@ -31,11 +32,11 @@ test('every re-scan group is passed through as the level element', () => {
 test('a custom root replaces the repository root in the sweep path', () => {
   assert.deepEqual(
     rescanArgv('deep', 'custom-area', { root: '/tmp/project' }),
-    ['node', '/tmp/project/monitor/sweep.mjs', 'deep', 'custom-area'],
+    ['node', join('/tmp/project', 'monitor', 'sweep.mjs'), 'deep', 'custom-area'],
   );
   assert.deepEqual(
     rescanArgv('deep', 'custom-area', { root: '/tmp/project/' }),
-    ['node', '/tmp/project/monitor/sweep.mjs', 'deep', 'custom-area'],
+    ['node', join('/tmp/project', 'monitor', 'sweep.mjs'), 'deep', 'custom-area'],
   );
 });
 

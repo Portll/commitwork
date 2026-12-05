@@ -8,19 +8,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { healthScope } from '../health-scope.mjs';
 
-let HOME, prevHome;
+let HOME, prevHome, prevProfile;
 const repo = (...p) => { const d = join(HOME, ...p); mkdirSync(join(d, '.git'), { recursive: true }); return d; };
 
 before(() => {
   HOME = mkdtempSync(join(tmpdir(), 'cw-health-scope-'));
   prevHome = process.env.HOME;
   process.env.HOME = HOME;
+  // os.homedir() reads USERPROFILE on Windows.
+  prevProfile = process.env.USERPROFILE;
+  process.env.USERPROFILE = HOME;
   repo('work', 'anchor');
   repo('roots', 'anchor-web');
   repo('roots', 'anchor-docs');
   repo('roots', 'elsewhere');
 });
-after(() => { process.env.HOME = prevHome; rmSync(HOME, { recursive: true, force: true }); });
+after(() => {
+  process.env.HOME = prevHome;
+  if (prevProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevProfile;
+  rmSync(HOME, { recursive: true, force: true });
+});
 
 const registry = () => ({
   reportsRoot: 'reports',

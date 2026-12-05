@@ -74,7 +74,7 @@ test('a missing symlink is skipped without an unknown', () => {
   });
 });
 
-test('targets that fail with an error other than ENOENT are reported as unknowns in input order', () => {
+test('targets that fail with an error other than ENOENT are reported as unknowns in input order', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   withDir((dir) => {
     const f = join(dir, 'plain.txt');
     writeFileSync(f, 'p');

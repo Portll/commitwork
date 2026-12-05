@@ -1,6 +1,7 @@
 // Reads in-flight sweep markers from a reports tree, separating valid, unreadable, and missing entries (monitor/sweep-health.mjs readMarkers).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { readMarkers } from '../sweep-health.mjs';
 
 test('returns ok false and rootUnreadable true when reportsRoot is missing', () => {
@@ -105,7 +106,7 @@ test('adds unreadable entry when readFile throws EACCES', () => {
   assert.deepEqual(result, {
     ok: false,
     markers: [],
-    unreadable: [{ path: '/root/area-a/.sweep-inflight.json', area: 'area-a', reason: 'marker unreadable (EACCES)' }],
+    unreadable: [{ path: join('/root', 'area-a', '.sweep-inflight.json'), area: 'area-a', reason: 'marker unreadable (EACCES)' }],
     rootMissing: false,
     rootUnreadable: false,
   });
@@ -120,7 +121,7 @@ test('adds unreadable entry when marker JSON is unparseable', () => {
   assert.deepEqual(result, {
     ok: false,
     markers: [],
-    unreadable: [{ path: '/root/area-a/.sweep-inflight.json', area: 'area-a', reason: 'marker unparseable' }],
+    unreadable: [{ path: join('/root', 'area-a', '.sweep-inflight.json'), area: 'area-a', reason: 'marker unparseable' }],
     rootMissing: false,
     rootUnreadable: false,
   });
@@ -135,7 +136,7 @@ test('adds unreadable entry when marker is an array', () => {
   assert.deepEqual(result, {
     ok: false,
     markers: [],
-    unreadable: [{ path: '/root/area-a/.sweep-inflight.json', area: 'area-a', reason: 'marker is not an object' }],
+    unreadable: [{ path: join('/root', 'area-a', '.sweep-inflight.json'), area: 'area-a', reason: 'marker is not an object' }],
     rootMissing: false,
     rootUnreadable: false,
   });
@@ -149,7 +150,7 @@ test('adds marker with area from JSON and areaOut from directory', () => {
   });
   assert.deepEqual(result, {
     ok: true,
-    markers: [{ area: 'team-a', status: 'running', areaOut: 'team-a-monorepo', path: '/root/team-a-monorepo/.sweep-inflight.json' }],
+    markers: [{ area: 'team-a', status: 'running', areaOut: 'team-a-monorepo', path: join('/root', 'team-a-monorepo', '.sweep-inflight.json') }],
     unreadable: [],
     rootMissing: false,
     rootUnreadable: false,

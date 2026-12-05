@@ -34,7 +34,7 @@ test('returns no violations when the root directory does not exist at all', () =
   }
 });
 
-test('reports every store as unreadable with ENOTDIR when the root sits under a regular file', () => {
+test('reports every store as unreadable with ENOTDIR when the root sits under a regular file', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'validateAll-'));
   try {
     const blocker = join(dir, 'blocker');
@@ -48,7 +48,7 @@ test('reports every store as unreadable with ENOTDIR when the root sits under a 
   }
 });
 
-test('throws the ELOOP stat error when the root passes through a self-referencing symlink', () => {
+test('throws the ELOOP stat error when the root passes through a self-referencing symlink', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ELOOP, for a path below a self-referencing symlink' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'validateAll-'));
   try {
     const loop = join(dir, 'loop');
@@ -64,7 +64,7 @@ test('throws the ELOOP stat error when the root passes through a self-referencin
   }
 });
 
-test('names each unreadable store in surface order with the open error inside parentheses', () => {
+test('names each unreadable store in surface order with the open error inside parentheses', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'validateAll-'));
   try {
     const blocker = join(dir, 'plain-file');

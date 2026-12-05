@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { registryPathFor } from '../store-paths.mjs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { outNameFor, outDirFor } from '../area.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -121,7 +121,7 @@ describe('CRA evidence resolution', () => {
   // copy of the precedence chain needs its own pin. It reads ROOT at module load too.
   const craProbe = (root) => {
     const script = `
-      const { resolvePaths } = await import(${JSON.stringify(path.join(ROOT, 'cra', 'lib.mjs'))});
+      const { resolvePaths } = await import(${JSON.stringify(pathToFileURL(path.join(ROOT, 'cra', 'lib.mjs')).href)});
       const p = resolvePaths();
       console.log(JSON.stringify({ areaOut: p.areaOut, areaVoid: p.areaVoid, rollup: p.rollup, historyIndex: p.historyIndex }));
     `;

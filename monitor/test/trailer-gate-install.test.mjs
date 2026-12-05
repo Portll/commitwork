@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolvePosixShell } from '../../lib/posix-shell.mjs';
 
 const CW = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const INSTALLER = join(CW, 'monitor', 'install-git-hook.mjs');
@@ -30,6 +31,12 @@ const TRAILER = 'Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>';
 const run = (args, hooksDir, env = { CW_INSTALL_HOOKS: '1' }) => spawnSync(process.execPath, [INSTALLER, ...args],
   { encoding: 'utf8', env: { ...process.env, CW_HOOKS_DIR: hooksDir, ...env } });
 const scratch = () => mkdtempSync(join(tmpdir(), 'cw-gatehooks-'));
+// Windows cannot exec a #!/bin/sh hook directly; git runs it through its bundled sh, so do the same.
+const SHELL = process.platform === 'win32' ? resolvePosixShell() : null;
+const fwd = (p) => p.replace(/\\/g, '/');
+const execHook = (hook, arg) => (process.platform === 'win32'
+  ? spawnSync(SHELL.path, [fwd(hook), fwd(arg)], { encoding: 'utf8' })
+  : spawnSync(hook, [arg], { encoding: 'utf8' }));
 
 describe('the gate installs regardless of the registry', () => {
   test('--prepare installs commit-msg and exits 0 even when no registry declares this checkout', () => {
@@ -59,18 +66,18 @@ describe('the gate installs regardless of the registry', () => {
 
 describe('the installed hook actually refuses', () => {
   // Asserting the file exists is a marker test. What matters is that the thing it wrote enforces.
-  test('it blocks a trailer, passes a clean message, and catches the space-before-colon variant', () => {
+  test('it blocks a trailer, passes a clean message, and catches the space-before-colon variant', { skip: process.platform === 'win32' && !SHELL && 'no POSIX shell to run the hook' }, () => {
     const d = scratch();
     try {
       assert.equal(run(['--write', '--prepare'], d).status, 0);
       const hook = join(d, 'commit-msg');
       const msg = (text) => { const p = join(d, 'MSG'); writeFileSync(p, text); return p; };
-      assert.notEqual(spawnSync(hook, [msg(`s\n\n${TRAILER}\n`)], { encoding: 'utf8' }).status, 0, 'plain trailer');
+      assert.notEqual(execHook(hook, msg(`s\n\n${TRAILER}\n`)).status, 0, 'plain trailer');
       // `Co-Authored-By : x` IS a trailer git honours and normalises — measured with
       // `git interpret-trailers --parse`. Anchoring on '^Co-Authored-By:' misses exactly this one.
-      assert.notEqual(spawnSync(hook, [msg('s\n\nCo-Authored-By : x <y@z>\n')], { encoding: 'utf8' }).status, 0, 'space before colon');
-      assert.equal(spawnSync(hook, [msg('fix(bin): refuse a forbidden trailer\n\nan ordinary body\n')], { encoding: 'utf8' }).status, 0, 'clean message must pass');
-      assert.notEqual(spawnSync(hook, [msg('fix(bin): the gate refuses a trailer\n')], { encoding: 'utf8' }).status, 0, 'a declarative subject');
+      assert.notEqual(execHook(hook, msg('s\n\nCo-Authored-By : x <y@z>\n')).status, 0, 'space before colon');
+      assert.equal(execHook(hook, msg('fix(bin): refuse a forbidden trailer\n\nan ordinary body\n')).status, 0, 'clean message must pass');
+      assert.notEqual(execHook(hook, msg('fix(bin): the gate refuses a trailer\n')).status, 0, 'a declarative subject');
     } finally { rmSync(d, { recursive: true, force: true }); }
   });
 });

@@ -70,7 +70,7 @@ test('returns an unreadable marker with EISDIR when toolchain.json is a director
   }
 });
 
-test('returns an unreadable marker with ENOTDIR when the repository path is a regular file', () => {
+test('returns an unreadable marker with ENOTDIR when the repository path is a regular file', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'readToolchain-'));
   try {
     const filePath = join(dir, 'plain');

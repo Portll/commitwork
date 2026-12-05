@@ -18,7 +18,7 @@ test('returns an empty refutation document when the file does not exist', () => 
   }
 });
 
-test('throws when the file exists but cannot be read', () => {
+test('throws when the file exists but cannot be read', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'loadRefutations-'));
   try {
     const p = join(dir, 'sub', 'x.json');

@@ -35,7 +35,7 @@ test('returns parsed doc when file contains valid rulings array', () => {
   }
 });
 
-test('throws when file is unreadable due to permissions', () => {
+test('throws when file is unreadable due to permissions', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'loadDispositions-'));
   try {
     const p = join(dir, 'noperm.json');

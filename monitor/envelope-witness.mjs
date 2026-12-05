@@ -31,6 +31,7 @@ import { writeAtomic, acquireLockOrReason, describeAge } from './lockfile.mjs';
 import { llmEnv } from '../bin/lib/scanner-env.mjs';
 import { claudeArgs, PROFILES } from '../lib/claude-spawn.mjs';
 import { FORBIDDEN_SEGMENTS } from '../bin/lib/sandbox.mjs';
+import { quotedArgv } from '../lib/posix-shell.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CW = resolve(HERE, '..');
@@ -76,7 +77,9 @@ export function heldOutCanaries(env = process.env) {
 }
 
 export function claudeArgv(env = process.env) {
-  return env.CW_ENVELOPE_CLAUDE_CMD ? env.CW_ENVELOPE_CLAUDE_CMD.split(' ').filter(Boolean) : [...LIVE_ARGV];
+  if (!env.CW_ENVELOPE_CLAUDE_CMD) return [...LIVE_ARGV];
+  // Windows paths carry spaces (Program Files), so there a double-quoted word is one argument.
+  return process.platform === 'win32' ? quotedArgv(env.CW_ENVELOPE_CLAUDE_CMD) : env.CW_ENVELOPE_CLAUDE_CMD.split(' ').filter(Boolean);
 }
 
 // the lines a diff would put INTO the tree: '+' lines that are not the '+++' header

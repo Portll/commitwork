@@ -27,7 +27,7 @@ test('returns null when preflight.json is missing', () => {
   }
 });
 
-test('returns unreadable object with EACCES code when file is not readable', () => {
+test('returns unreadable object with EACCES code when file is not readable', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'readPreflight-'));
   try {
     writeFileSync(join(dir, 'preflight.json'), 'x');

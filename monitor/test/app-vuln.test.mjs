@@ -226,7 +226,7 @@ describe('global npm packages', () => {
   test('each package is a subject keyed on its install directory, sorted, scoped names intact', () => {
     const run = (cmd, args) => (args[0] === 'root' ? ok('/g/node_modules\n') : ok(LS));
     const r = collectNpmGlobalPackages({ run });
-    assert.deepEqual(r.items.map((i) => i.id), ['/g/node_modules/@scope/tool', '/g/node_modules/npm', '/g/node_modules/openclaw']);
+    assert.deepEqual(r.items.map((i) => i.id), [join('/g/node_modules', '@scope/tool'), join('/g/node_modules', 'npm'), join('/g/node_modules', 'openclaw')]);
     assert.equal(r.items[2].version, '2026.7.1-2');
     assert.ok(r.items.every((i) => i.kind === 'npm-global'));
   });
@@ -248,7 +248,7 @@ describe('global npm packages', () => {
   test('the lane: a vulnerable transitive dep of a listening global publishes as priority; a name-prefix neighbour is not listening', async () => {
     const dir = scratch();
     const listeners = join(dir, 'listeners.json');
-    writeFileSync(listeners, JSON.stringify([{ pid: 9, command: 'node', args: '/opt/homebrew/opt/node/bin/node /g/node_modules/openclaw/dist/index.js gateway --port 18789', addr: '127.0.0.1', port: 18789 }]));
+    writeFileSync(listeners, JSON.stringify([{ pid: 9, command: 'node', args: `/opt/homebrew/opt/node/bin/node ${join('/g/node_modules', 'openclaw', 'dist', 'index.js')} gateway --port 18789`, addr: '127.0.0.1', port: 18789 }]));
     const LS2 = JSON.stringify({ dependencies: { openclaw: { version: '2026.7.1-2' }, open: { version: '10.0.0' } } });
     const TRANSITIVE = JSON.stringify({ matches: [{ vulnerability: { id: 'GHSA-fast-uri', severity: 'High' }, artifact: { name: 'fast-uri', version: '3.1.2', type: 'npm' }, matchDetails: [{ type: 'exact-direct-match' }] }] });
     const run = (cmd, args) => {

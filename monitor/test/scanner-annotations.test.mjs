@@ -127,7 +127,7 @@ describe('requireExpires — write-time gate only; a legacy record on disk is st
 
 describe('annotationsLockPath — the ONE lock target both write paths converge on', () => {
   test('a sibling of the store file, never the store path itself', () => {
-    assert.equal(annotationsLockPath('/x/y/monitor/annotations.json'), `/x/y/monitor/${ANNOTATIONS_LOCK_NAME}`);
+    assert.equal(annotationsLockPath('/x/y/monitor/annotations.json'), join('/x/y/monitor', ANNOTATIONS_LOCK_NAME));
   });
 
   test('two different CW_ANNOTATIONS paths in the same directory derive the same lock — the directory owns one mutex', () => {

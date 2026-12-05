@@ -301,7 +301,8 @@ function commandScope(baseline, checkId) {
   if (/package-lock\.json/.test(cmd)) note('package-lock', 'reads package-lock.json only — other manifests and the source tree are not examined');
   if (/package\.json/.test(cmd)) note('package-json', 'reads package.json only — the DECLARED dependencies, not the resolved lockfile tree; transitive dependencies and the source tree are not examined');
   // A bound held in a file, not a flag: the CodeQL filter reference is FOLLOWED, not merely noted.
-  const ff = /([\w./$-]*codeql-filters\.txt)/.exec(cmd);
+  // A Windows filter path carries a drive and backslashes.
+  const ff = (process.platform === 'win32' ? /((?:[A-Za-z]:)?[\w./\\$-]*codeql-filters\.txt)/ : /([\w./$-]*codeql-filters\.txt)/).exec(cmd);
   if (ff) {
     const fp = resolve(ff[1].replace(/^\$CW_ROOT\/?/, CW + '/').replace(/^["']|["']$/g, ''));
     let raw;

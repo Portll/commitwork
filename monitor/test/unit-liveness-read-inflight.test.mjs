@@ -16,7 +16,7 @@ test('returns verdict none when the inflight file does not exist', () => {
   }
 });
 
-test('returns verdict unreadable with error code when the inflight file cannot be read', () => {
+test('returns verdict unreadable with error code when the inflight file cannot be read', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'readInflight-'));
   try {
     const path = join(dir, INFLIGHT_FILE);

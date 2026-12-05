@@ -35,7 +35,7 @@ test('A missing root is reported as an ENOENT failure for the root itself', () =
   });
 });
 
-test('An unreadable root is reported as an EACCES failure named with a dot', () => {
+test('An unreadable root is reported as an EACCES failure named with a dot', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   withDir((dir) => {
     chmodSync(dir, 0o000);
     try {
@@ -47,7 +47,7 @@ test('An unreadable root is reported as an EACCES failure named with a dot', () 
   });
 });
 
-test('An unreadable nested directory is reported by its relative path while other files are listed', () => {
+test('An unreadable nested directory is reported by its relative path while other files are listed', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   withDir((dir) => {
     const locked = join(dir, 'outer', 'locked');
     mkdirSync(locked, { recursive: true });

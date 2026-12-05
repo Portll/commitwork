@@ -99,7 +99,7 @@ test('throws when an agentic mode is refused because the witness is not fresh', 
   }
 });
 
-test('throws when the policy file is unreadable', () => {
+test('throws when the policy file is unreadable', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'loadPolicy-'));
   try {
     const f = join(dir, 'secret.json');

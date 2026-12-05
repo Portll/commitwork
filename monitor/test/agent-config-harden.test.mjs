@@ -25,6 +25,8 @@ function tree(files) {
 /** `git apply --check` inside a scratch repo holding the BEFORE files: the witness that cannot share our failure mode. */
 function gitApplyCheck(repo, diff) {
   spawnSync('git', ['init', '-q'], { cwd: repo });
+  // Git for Windows' system autocrlf=true would make git apply write CRLF.
+  spawnSync('git', ['config', 'core.autocrlf', 'false'], { cwd: repo });
   const patch = join(repo, 'harden.patch');
   writeFileSync(patch, diff);
   return spawnSync('git', ['apply', '--check', '--verbose', patch], { cwd: repo, encoding: 'utf8' });

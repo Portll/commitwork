@@ -140,7 +140,8 @@ test('reports a gitleaks path under a file as unreadable and states probe-host, 
   const g = join(dir, 'plain', 'gitleaks.toml');
   process.env.CW_GITLEAKS_CONFIG = g;
   const result = scanScopes();
-  assert.deepEqual(result.secrets, { known: false, reason: 'unreadable', source: g, detail: 'ENOTDIR' });
+  // Windows reports ENOENT, not ENOTDIR, for a path below a file.
+  if (process.platform !== 'win32') assert.deepEqual(result.secrets, { known: false, reason: 'unreadable', source: g, detail: 'ENOTDIR' });
   assert.deepEqual(pre(result.accessibility), { known: true, source: b, blocks: [], notes: ['template types dns,ssl a', 'runs 2 named registry pa', 'sends NO usage telemetry'] });
   assert.equal(result.accessibility.notes[1].slice(0, 41), `runs 2 named registry pack(s) ${D} p/x, p/y.`);
   assert.deepEqual(pre(result.actionsGaps), { known: true, source: b, blocks: [], notes: ['the rule set is chosen R', 'sends pseudonymous usage'] });

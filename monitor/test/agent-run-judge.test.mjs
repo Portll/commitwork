@@ -149,7 +149,7 @@ test('the lens: mtime window, recursion, symlinks skipped; exit 21 on findings, 
     writeFileSync(join(d, 'proj', 'notes.md'), 'x');
     const env = { CW_NOW: NOW };
     assert.equal(sinceMs('7d', NOW), Date.parse(NOW) - 7 * 86_400_000);
-    assert.deepEqual(listRuns(d, { sinceAt: sinceMs('7d', NOW) }).map((p) => p.slice(d.length + 1)), ['proj/bad.jsonl', 'proj/sub/clean.jsonl']);
+    assert.deepEqual(listRuns(d, { sinceAt: sinceMs('7d', NOW) }).map((p) => p.slice(d.length + 1)), [join('proj', 'bad.jsonl'), join('proj', 'sub', 'clean.jsonl')]);
     const r = await runLens({ root: d, env });
     assert.deepEqual([r.summary.candidates, r.summary.judged, r.summary.runsWithFindings], [2, 2, 1]);
     assert.equal(exitCodeFor(r), EXIT.findings);

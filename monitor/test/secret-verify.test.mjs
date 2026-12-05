@@ -169,7 +169,7 @@ test('the temp tree holding live credentials is removed, even when the runner th
   assert.deepEqual(after, [], 'a crash must not leave live credentials on disk');
 });
 
-test('candidate files are written 0600 while they exist', () => {
+test('candidate files are written 0600 while they exist', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   let mode = null;
   verifyCandidates([{ secret: 'A', rule: 'r', file: 'f', line: 1 }], {
     run: (dir) => {

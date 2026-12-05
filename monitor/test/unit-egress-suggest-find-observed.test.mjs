@@ -38,7 +38,7 @@ test('a root that is a regular file is reported as an ENOTDIR failure at path do
   }
 });
 
-test('an unreadable subdirectory is reported by its relative path and the walk continues', () => {
+test('an unreadable subdirectory is reported by its relative path and the walk continues', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'findObserved-'));
   const locked = join(dir, 'outer', 'locked');
   try {

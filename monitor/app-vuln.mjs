@@ -41,7 +41,7 @@ import { nowISO } from '../lib/clock.mjs';
 import { readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { unknown } from './unknown.mjs';
 import { writeAtomic } from './lockfile.mjs';
@@ -243,7 +243,8 @@ export function runLens({ run = defaultRun, roots, limit = Infinity, appFilter =
   const perApp = [
     ...subjects.map((a) => {
       const row = assessApp(a, { run, kevSet, epss, noCache });
-      const listening = listeners === null ? null : listeners.some((l) => (l.args || '').includes(`${a.id}/`));
+      // The id is a native path; a Windows argv continues it with the native separator.
+      const listening = listeners === null ? null : listeners.some((l) => (l.args || '').includes(`${a.id}/`) || (l.args || '').includes(`${a.id}${sep}`));
       return { kind: a.kind, ...row, reach: { listening } };
     }),
     ...(appFilter ? [] : globals.unknowns.map((u) => ({ ...u, reach: { listening: null } }))),

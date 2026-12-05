@@ -3,6 +3,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { safeParse, containPath } from '../safe-parse.mjs';
 
 describe('safeParse — refuses hostile shapes', () => {
@@ -39,6 +40,6 @@ describe('containPath — a finding path never escapes its root', () => {
   test('an in-root path is contained', () => {
     const r = containPath('src/app.js', '/repo/x');
     assert.equal(r.ok, true);
-    assert.equal(r.rel, 'src/app.js');
+    assert.equal(r.rel, join('src', 'app.js'));
   });
 });

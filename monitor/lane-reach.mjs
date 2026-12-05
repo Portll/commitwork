@@ -30,7 +30,7 @@
 
 import { readFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, resolve, relative } from 'node:path';
+import { dirname, join, resolve, relative, sep } from 'node:path';
 import { loadRegistry } from './registry.mjs';
 import { resolveRepos } from './discover.mjs';
 import { outDirFor, reportsRootDir } from './area.mjs';
@@ -76,7 +76,8 @@ export function walkMarkers(root, markers) {
     const [dir, d] = stack.pop();
     let entries; try { entries = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
     for (const e of entries) {
-      if (e.isFile() && names.has(e.name)) found.push(relative(root, join(dir, e.name)));
+      // Slash-separated, like the pathed markers and the osv log's paths it is matched against.
+      if (e.isFile() && names.has(e.name)) found.push(relative(root, join(dir, e.name)).split(sep).join('/'));
       if (e.isDirectory() && !SKIP.has(e.name) && d < MAX_DEPTH) stack.push([join(dir, e.name), d + 1]);
     }
   }

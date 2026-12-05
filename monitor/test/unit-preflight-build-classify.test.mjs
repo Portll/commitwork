@@ -112,7 +112,8 @@ test('an unreadable manifest is a void naming the first manifest even when the l
     put(repo, 'go.sum');
     assert.deepEqual(classify(repo), [goBlind(`go.mod${VOID}`)]);
   });
-  inTemp((repo) => {
+  // Windows reports ENOENT, not ENOTDIR, for a path below a file, so this arm reads as absent there.
+  if (process.platform !== 'win32') inTemp((repo) => {
     put(repo, 'gradle');
     assert.deepEqual(classify(repo), [
       { eco: 'jvm-gradle', state: 'blind', lockMissing: 'gradle.lockfile', lockSource: null, buildable: true, why: `build.gradle${VOID}` },

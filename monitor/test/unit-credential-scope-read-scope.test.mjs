@@ -28,7 +28,7 @@ test('readScope reports the failed open syscall with code ENOENT, errno -2 and t
   assert.throws(() => readScope(), {
     name: 'Error',
     code: 'ENOENT',
-    errno: -2,
+    errno: process.platform === 'win32' ? -4058 : -2, // libuv's ENOENT on Windows
     syscall: 'open',
     path: SCOPE,
     message: MISSING,

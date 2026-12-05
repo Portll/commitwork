@@ -65,7 +65,7 @@ test('a baseline path that is a directory reports not-permitted with the EISDIR 
   );
 }));
 
-test('a baseline path that runs through a regular file reports not-permitted with the ENOTDIR code', () => withDir((dir) => {
+test('a baseline path that runs through a regular file reports not-permitted with the ENOTDIR code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => withDir((dir) => {
   const file = join(dir, 'plain.json');
   writeFileSync(file, '{}');
   const p = join(file, 'baseline.json');

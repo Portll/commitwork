@@ -90,7 +90,7 @@ describe('baseline discipline', () => {
     await env({ CW_SCANNER_BASELINE: join(dir, 'absent.json') }, async () => { assert.equal(readBaseline(), null); })();
   });
 
-  test('--accept pins observed tools atomically, and the next run reads ok', async () => {
+  test('--accept pins observed tools atomically, and the next run reads ok', { skip: process.platform === 'win32' && 'the fake tool is a #!/bin/sh stub the product execs as a binary' }, async () => {
     const dir = scratch();
     const roster = join(dir, 'roster.json');
     const base = join(dir, 'base.json');

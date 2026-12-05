@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, chmodSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   warningKey, normaliseSubject, validateDisregard, readRegister, appendDisregard, classifyWarnings, DISPOSITIONS,
@@ -143,7 +143,7 @@ test('store path: private by default, CW_DISREGARDED_WARNINGS read at call time,
     delete process.env.CW_DISREGARDED_WARNINGS;
     assert.equal(disregardedWarningsPathFor('/r'), join('/r', 'monitor', 'private', 'disregarded-warnings.json'));
     process.env.CW_DISREGARDED_WARNINGS = '/tmp/cw-dw.json';
-    assert.equal(disregardedWarningsPathFor('/r'), '/tmp/cw-dw.json');
+    assert.equal(disregardedWarningsPathFor('/r'), resolve('/tmp/cw-dw.json'));
     assert.equal(disregardedWarningsPathFor('/r', { ambient: false }), join('/r', 'monitor', 'private', 'disregarded-warnings.json'));
   } finally {
     if (prev === undefined) delete process.env.CW_DISREGARDED_WARNINGS; else process.env.CW_DISREGARDED_WARNINGS = prev;

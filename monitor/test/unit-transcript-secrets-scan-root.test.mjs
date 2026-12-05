@@ -54,7 +54,7 @@ test('files at or below the byte cap are scanned and a file one byte over is uns
   }
 });
 
-test('an unreadable file is recorded as a read failure rather than as vanished', () => {
+test('an unreadable file is recorded as a read failure rather than as vanished', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'scanRoot-'));
   try {
     const file = join(dir, 'locked.txt');

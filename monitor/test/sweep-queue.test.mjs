@@ -21,7 +21,8 @@ const names = (root) => { try { return readdirSync(queueDirFor(root)).sort(); } 
 function plant(root, { pid, label, at, enqueuedAt = at, startedAt = ownStartMs(), host = hostname() }) {
   const dir = queueDirFor(root);
   mkdirSync(dir, { recursive: true });
-  const t = { v: 1, pid, nonce: `planted-${label}`, label, area: label, group: 'all', host, startedAt, enqueuedAt, at, deadlineAt: null };
+  // NTFS reads ':' in a file name as an alternate data stream, so the ticket would never list.
+  const t = { v: 1, pid, nonce: `planted-${process.platform === 'win32' ? label.replace(/:/g, '-') : label}`, label, area: label, group: 'all', host, startedAt, enqueuedAt, at, deadlineAt: null };
   const path = join(dir, `${String(enqueuedAt).padStart(15, '0')}-${pid}-${t.nonce}.json`);
   writeFileSync(path, JSON.stringify(t));
   return { ...t, path };

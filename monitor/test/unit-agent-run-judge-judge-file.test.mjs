@@ -31,7 +31,7 @@ test('a missing file is reported as vanished', async () => {
   });
 });
 
-test('a path under a regular file is reported as unreadable with its error code', async () => {
+test('a path under a regular file is reported as unreadable with its error code', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, async () => {
   await withDir(async (dir) => {
     const plain = join(dir, 'plain.txt');
     writeFileSync(plain, 'x');

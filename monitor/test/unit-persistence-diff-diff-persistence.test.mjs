@@ -1,6 +1,7 @@
 // Computes added, changed, removed, unverified, unbaselined, and state from observed vs baseline persistence items (monitor/persistence-diff.mjs diffPersistence).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { diffPersistence } from '../persistence-diff.mjs';
 
 test('returns no-baseline state with empty arrays when baseline is null', () => {
@@ -38,10 +39,11 @@ test('returns findings state when an item is removed', () => {
 });
 
 test('returns partial state when an item is unverified due to unreadable root', () => {
-  const observed = { items: [], unknowns: [{ id: '/etc' }] };
-  const baseline = { items: [{ id: '/etc/ssh', kind: 'ssh', sha256: 'x' }], surfaces: ['ssh'] };
+  const observed = { items: [], unknowns: [{ id: join('/etc') }] };
+  // Ids are native paths, as collectPersistence produces them.
+  const baseline = { items: [{ id: join('/etc', 'ssh'), kind: 'ssh', sha256: 'x' }], surfaces: ['ssh'] };
   const r = diffPersistence(observed, baseline);
-  assert.deepEqual(r, { added: [], changed: [], removed: [], unchanged: 0, unverified: [{ id: "/etc/ssh", kind: "ssh", sha256: "x" }], unbaselined: [], unknowns: [{ id: "/etc" }], state: "partial" });
+  assert.deepEqual(r, { added: [], changed: [], removed: [], unchanged: 0, unverified: [{ id: join('/etc', 'ssh'), kind: "ssh", sha256: "x" }], unbaselined: [], unknowns: [{ id: join('/etc') }], state: "partial" });
 });
 
 test('returns partial state when an item is unbaselined', () => {

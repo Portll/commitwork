@@ -86,8 +86,11 @@ test('cleanup leaves siblings of the removed directory in place', () => {
 test('scratch creates a cw-draft-pr- directory inside the system temp directory', () => {
   const dir = mkdtempSync(join(tmpdir(), 'liveSeams-'));
   const saved = process.env.TMPDIR;
+  const savedTemp = process.env.TEMP;
   try {
     process.env.TMPDIR = dir;
+    // os.tmpdir() reads TEMP on Windows.
+    if (process.platform === 'win32') process.env.TEMP = dir;
     const made = liveSeams({}).scratch();
     assert.equal(dirname(made), dir);
     assert.equal(basename(made).slice(0, 12), 'cw-draft-pr-');
@@ -96,6 +99,7 @@ test('scratch creates a cw-draft-pr- directory inside the system temp directory'
   } finally {
     if (saved === undefined) delete process.env.TMPDIR;
     else process.env.TMPDIR = saved;
+    if (process.platform === 'win32') process.env.TEMP = savedTemp;
     rmSync(dir, { recursive: true, force: true });
   }
 });

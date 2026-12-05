@@ -1,6 +1,7 @@
 // The settings file path: CW_SETTINGS, else CW_SETTINGS_STORE, else ~/.commitwork/settings.json (monitor/settings.mjs settingsPath).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { settingsPath } from '../settings.mjs';
 
 function setEnv(vars) {
@@ -49,13 +50,14 @@ test('returns CW_SETTINGS_STORE when CW_SETTINGS is an empty string and CW_SETTI
 });
 
 test('returns the home directory default when both environment variables are unset', (t) => {
-  t.after(setEnv({ CW_SETTINGS: undefined, CW_SETTINGS_STORE: undefined, HOME: '/home/tester' }));
+  // os.homedir() reads USERPROFILE on Windows.
+  t.after(setEnv({ CW_SETTINGS: undefined, CW_SETTINGS_STORE: undefined, HOME: '/home/tester', USERPROFILE: '/home/tester' }));
   const result = settingsPath();
-  assert.equal(result, '/home/tester/.commitwork/settings.json');
+  assert.equal(result, join('/home/tester', '.commitwork', 'settings.json'));
 });
 
 test('returns the home directory default when both environment variables are empty strings', (t) => {
-  t.after(setEnv({ CW_SETTINGS: '', CW_SETTINGS_STORE: '', HOME: '/users/another' }));
+  t.after(setEnv({ CW_SETTINGS: '', CW_SETTINGS_STORE: '', HOME: '/users/another', USERPROFILE: '/users/another' }));
   const result = settingsPath();
-  assert.equal(result, '/users/another/.commitwork/settings.json');
+  assert.equal(result, join('/users/another', '.commitwork', 'settings.json'));
 });

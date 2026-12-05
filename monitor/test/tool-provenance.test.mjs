@@ -69,7 +69,7 @@ test('multiple tools behind one check keep separate provenance', () => {
     'a check with two tools has two provenances; collapsing them loses which produced which half');
 });
 
-test('probeToolVersion reads the TOOL\'s version line, not its runtime\'s', () => {
+test('probeToolVersion reads the TOOL\'s version line, not its runtime\'s', { skip: process.platform === 'win32' && 'the fake tool is a #!/bin/sh stub the product execs as a binary' }, () => {
   const bin = join(T, 'fake-govulncheck');
   writeFileSync(bin, '#!/bin/sh\necho "Go: go1.26.6"\necho "Scanner: govulncheck@v1.7.0"\n', { mode: 0o755 });
   const old = process.env.CW_GOVULNCHECK_BIN;

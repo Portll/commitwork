@@ -194,7 +194,7 @@ describe('only ENOENT means absent — a lookup that FAILED is not a repo that i
   // existsSync answers false for "not there" and "could not look" alike — a failed manifest lookup
   // must read blind, not no-surface. Provoked with ENOTDIR, not chmod (chmod needs cleanup and
   // differs under root).
-  test('a manifest path that errors for a reason other than absence is blind, never no-surface', () => {
+  test('a manifest path that errors for a reason other than absence is blind, never no-surface', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
     const d = mkdtempSync(join(tmpdir(), 'cw-pf-enotdir-'));
     writeFileSync(join(d, 'wall'), 'not a directory');
     try {

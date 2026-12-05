@@ -38,6 +38,8 @@ const itemFor = (r, id) => r.items.find((i) => i.id === id);
 const unknownFor = (r, id) => r.unknowns.find((u) => u.id === id);
 // A test running as root reads files this suite makes unreadable on purpose.
 const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+// chmod 000 does not stop the owner reading on NTFS, so these arms cannot be staged there.
+const noUnreadable = (asRoot && 'running as root') || (process.platform === 'win32' && 'chmod cannot make a path unreadable to its owner on NTFS');
 
 describe('the declared surface', () => {
   test('darwin declares every new surface; linux carries the obvious equivalents', () => {
@@ -58,7 +60,7 @@ describe('the declared surface', () => {
   test('the editor roots are the three editors, and the home comes from CW_PERSIST_HOME at CALL time', async () => {
     await env({ CW_PERSIST_HOME: '/tmp/fake-home' }, async () => {
       const roots = surfaceFor('darwin').roots.filter((r) => r.kind === 'editor-extension').map((r) => r.dir);
-      assert.deepEqual(roots, ['/tmp/fake-home/.vscode/extensions', '/tmp/fake-home/.cursor/extensions', '/tmp/fake-home/.windsurf/extensions']);
+      assert.deepEqual(roots, ['.vscode', '.cursor', '.windsurf'].map((d) => join('/tmp/fake-home', d, 'extensions')));
     })();
   });
 });
@@ -130,7 +132,7 @@ describe('directories are items too', () => {
   });
 
   test('an unreadable manifest is unknown(not-permitted) — and its pinned item is UNVERIFIED, never REMOVED',
-    { skip: asRoot && 'running as root' }, () => {
+    { skip: noUnreadable }, () => {
       const dir = scratch();
       const { surface, ext } = surfaceOn(dir);
       const pinned = collectPersistence({ surface }).items;
@@ -146,7 +148,7 @@ describe('directories are items too', () => {
     });
 
   test('an unreadable ROOT leaves everything pinned under it unverified, never a wave of REMOVEDs',
-    { skip: asRoot && 'running as root' }, () => {
+    { skip: noUnreadable }, () => {
       const dir = scratch();
       const { surface, agents } = surfaceOn(dir);
       const pinned = collectPersistence({ surface }).items;
@@ -187,7 +189,7 @@ describe('directories are items too', () => {
 });
 
 describe('single files', () => {
-  test('an absent file is absent; an unreadable one is unknown, never absent', { skip: asRoot && 'running as root' }, () => {
+  test('an absent file is absent; an unreadable one is unknown, never absent', { skip: noUnreadable }, () => {
     const dir = scratch();
     const { surface } = surfaceOn(dir);
     const r = collectPersistence({ surface });

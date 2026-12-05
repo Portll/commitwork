@@ -1,6 +1,7 @@
 // Resolves a path under a root and refuses empty paths and paths that escape or equal the root (monitor/safe-parse.mjs containPath).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join, resolve } from 'node:path';
 import { containPath } from '../safe-parse.mjs';
 
 test('returns ok false with why empty path when input is empty string', () => {
@@ -16,15 +17,15 @@ test('returns ok false with why empty path when input is not a string', () => {
 test('returns ok true with resolved path and relative path for relative path inside root', () => {
   const result = containPath('sub/file.txt', '/root');
   assert.equal(result.ok, true);
-  assert.equal(result.path, '/root/sub/file.txt');
-  assert.equal(result.rel, 'sub/file.txt');
+  assert.equal(result.path, resolve('/root/sub/file.txt'));
+  assert.equal(result.rel, join('sub', 'file.txt'));
 });
 
 test('returns ok true with resolved path and relative path for absolute path inside root', () => {
   const result = containPath('/root/sub/file.txt', '/root');
   assert.equal(result.ok, true);
-  assert.equal(result.path, '/root/sub/file.txt');
-  assert.equal(result.rel, 'sub/file.txt');
+  assert.equal(result.path, resolve('/root/sub/file.txt'));
+  assert.equal(result.rel, join('sub', 'file.txt'));
 });
 
 test('returns ok false with why path escapes root when relative path uses dot-dot to escape', () => {

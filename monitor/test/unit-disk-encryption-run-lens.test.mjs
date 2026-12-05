@@ -92,7 +92,7 @@ test('a platform without an adapter still lists every required volume as unknown
   });
 });
 
-test('an encrypted required volume with nothing undeclared is ok', () => {
+test('an encrypted required volume with nothing undeclared is ok', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
   inDir((dir) => {
     baseline(dir, ['root']);
     linux(dir, ['sda disk', 'cryptroot crypt']);
@@ -104,7 +104,7 @@ test('an encrypted required volume with nothing undeclared is ok', () => {
   });
 });
 
-test('an unencrypted required volume is a finding', () => {
+test('an unencrypted required volume is a finding', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
   inDir((dir) => {
     baseline(dir, ['root']);
     linux(dir, ['sda disk', 'sda1 part']);
@@ -116,7 +116,7 @@ test('an unencrypted required volume is a finding', () => {
   });
 });
 
-test('a required volume the probe did not report makes the result grey', () => {
+test('a required volume the probe did not report makes the result grey', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
   inDir((dir) => {
     baseline(dir, ['root', 'system']);
     linux(dir, ['sda disk', 'cryptroot crypt']);
@@ -131,7 +131,7 @@ test('a required volume the probe did not report makes the result grey', () => {
   });
 });
 
-test('a probed volume that no baseline row claims is listed as undeclared and grey', () => {
+test('a probed volume that no baseline row claims is listed as undeclared and grey', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
   inDir((dir) => {
     baseline(dir, ['system']);
     linux(dir, ['sda disk', 'cryptroot crypt']);
@@ -144,7 +144,7 @@ test('a probed volume that no baseline row claims is listed as undeclared and gr
   });
 });
 
-test('findings take precedence over grey rows', () => {
+test('findings take precedence over grey rows', { skip: process.platform === 'win32' && 'the fake lsblk is a POSIX sh script found on PATH' }, () => {
   inDir((dir) => {
     baseline(dir, ['root', 'system']);
     linux(dir, ['sda disk', 'sda1 part']);

@@ -33,7 +33,7 @@ test('joins the home directory with a nested path after a tilde slash', () => {
 });
 
 test('returns the home directory for a bare tilde slash', () => {
-  assert.equal(expandHome('~/'), home);
+  assert.equal(expandHome('~/'), join(home));
 });
 
 test('returns an absolute path without a tilde unchanged', () => {

@@ -34,13 +34,16 @@ test('An empty home scans no files and is reported as void under its own path.',
 test('A root equal to the home directory is reported as a tilde and counts the user projects.', () => withDir((dir) => {
   writeFileSync(join(dir, '.claude.json'), JSON.stringify({ projects: { '/a': {}, '/b': { mcpServers: {} } } }));
   const saved = process.env.HOME;
+  const savedProfile = process.env.USERPROFILE;
   process.env.HOME = dir;
+  process.env.USERPROFILE = dir; // os.homedir() reads USERPROFILE on Windows.
   try {
     assert.deepEqual(lens({}), {
       home: '~', files: { present: ['.claude.json'], scanned: 1, unparseable: [], unreadable: [], userProjects: 2 }, findings: [], byRule: {}, undetermined: [], void: false,
     });
   } finally {
     if (saved === undefined) delete process.env.HOME; else process.env.HOME = saved;
+    if (savedProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = savedProfile;
   }
 }));
 

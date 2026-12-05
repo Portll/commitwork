@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { saveIssues } from '../issue-store.mjs';
 
+// The refusal names the resolved path; on Windows that gains a drive and backslashes.
 const lockRefusal = (target) => ({
   name: 'Error',
-  message: `refusing to save the issue store at ${target} without its lock \u2014 wrap the load/mutate/save in `
+  message: `refusing to save the issue store at ${resolve(target)} without its lock \u2014 wrap the load/mutate/save in `
     + 'withIssuesLock(). The write itself is atomic, which prevents a TORN file and does nothing '
     + 'about a LOST one: a concurrent writer\'s document simply replaces yours, and verifyChain '
     + 'reports no problem because the records it lost were never in the file it hashed.',

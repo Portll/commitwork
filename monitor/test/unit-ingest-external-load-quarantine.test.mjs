@@ -44,6 +44,8 @@ test('Read failures other than absence are refused with their error code', () =>
       name: 'Error',
       message: `ingest quarantine at ${dir} is unreadable (EISDIR); refusing to treat it as empty`,
     });
+    // Windows reports ENOENT, not ENOTDIR, for a path below a file.
+    if (process.platform === 'win32') return;
     const file = join(dir, 'plain.json');
     writeFileSync(file, '{"entries":[]}');
     const child = join(file, 'child.json');

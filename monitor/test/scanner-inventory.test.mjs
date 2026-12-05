@@ -68,7 +68,7 @@ const stub = (name, out) => {
   return p;
 };
 
-test('a tool that cannot state its build is `unstated` — counted apart from `behind`, because upgrading does not fix it', () => {
+test('a tool that cannot state its build is `unstated` — counted apart from `behind`, because upgrading does not fix it', { skip: process.platform === 'win32' && 'the fake tool is a #!/bin/sh stub the product execs as a binary' }, () => {
   // A real govulncheck can report `Scanner: govulncheck@v0.0.0` — what a Go binary
   // built without version stamping emits. v0.0.0 is the ABSENCE of a version wearing a version's
   // shape; publishing it would make every reachability finding it produced look attributable to a
@@ -83,7 +83,7 @@ test('a tool that cannot state its build is `unstated` — counted apart from `b
   assert.equal(s.counts.behind, 0, 'unstated is not staleness — upgrading does not fix an unstamped build');
 });
 
-test('the tool\'s OWN version is read, not its runtime\'s — first-match-wins picks the wrong one', () => {
+test('the tool\'s OWN version is read, not its runtime\'s — first-match-wins picks the wrong one', { skip: process.platform === 'win32' && 'the fake tool is a #!/bin/sh stub the product execs as a binary' }, () => {
   // govulncheck prints `Go: go1.26.6` BEFORE `Scanner: govulncheck@v1.7.0`. A first-number-wins
   // regex reports the Go COMPILER as the scanner's version.
   const bin = stub('govulncheck-stamped', 'Go: go1.26.6\nScanner: govulncheck@v1.7.0\nDB: https://vuln.go.dev');
@@ -93,7 +93,7 @@ test('the tool\'s OWN version is read, not its runtime\'s — first-match-wins p
   assert.notEqual(s.tools[0].version, '1.26.6', 'that is the Go toolchain, not the scanner');
 });
 
-test('a version printed to STDERR is still a version — probing stdout alone read nuclei as unversioned', () => {
+test('a version printed to STDERR is still a version — probing stdout alone read nuclei as unversioned', { skip: process.platform === 'win32' && 'the fake tool is a #!/bin/sh stub the product execs as a binary' }, () => {
   const p = join(T, 'stderr-only');
   writeFileSync(p, '#!/bin/sh\necho "Nuclei Engine Version: v3.11.1" >&2\n', { mode: 0o755 });
   const s = withEnv({ CW_SECURITY_BASELINE: roster([{ id: 'c', requires: { tools: ['nuclei'] } }]), CW_NUCLEI_BIN: p },

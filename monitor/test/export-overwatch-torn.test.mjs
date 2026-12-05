@@ -6,8 +6,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const SCRIPT = new URL('../export-overwatch.mjs', import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL('../export-overwatch.mjs', import.meta.url));
 
 test('a torn rollup exits 0 and says it could not be read', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cw-export-torn-'));

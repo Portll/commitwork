@@ -81,7 +81,7 @@ test('findOsvLog names the repo in the path — a batch-level log is never attri
   writeFileSync(join(d, 'sweep-1', 'osv.log'), 'batch-level');
   writeFileSync(join(d, 'sweep-1', 'repoA', 'osv.log'), 'old');
   writeFileSync(join(d, 'sweep-2', 'repoA', 'osv.log'), 'new');
-  assert.match(findOsvLog(d, 'repoA'), /sweep-2\/repoA\/osv\.log$/, 'lexically newest batch wins');
+  assert.match(findOsvLog(d, 'repoA'), /sweep-2[\\/]repoA[\\/]osv\.log$/, 'lexically newest batch wins');
   assert.equal(findOsvLog(d, 'repoB'), null, 'the batch-level log never stands in');
 });
 

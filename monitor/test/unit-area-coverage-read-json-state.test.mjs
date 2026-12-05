@@ -55,7 +55,7 @@ test('a path that is a directory returns unreadable with detail EISDIR', () => {
   });
 });
 
-test('a path below a regular file returns unreadable with detail ENOTDIR', () => {
+test('a path below a regular file returns unreadable with detail ENOTDIR', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path below a file' }, () => {
   withDir((dir) => {
     const f = join(dir, 'plain.json');
     writeFileSync(f, '{}');
@@ -64,7 +64,7 @@ test('a path below a regular file returns unreadable with detail ENOTDIR', () =>
   });
 });
 
-test('a file without read permission returns unreadable with detail EACCES', () => {
+test('a file without read permission returns unreadable with detail EACCES', { skip: process.platform === 'win32' && 'file modes cannot make a path unreadable to its owner on NTFS' }, () => {
   withDir((dir) => {
     const p = join(dir, 'locked.json');
     writeFileSync(p, '{}');
