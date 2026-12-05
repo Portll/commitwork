@@ -85,7 +85,9 @@ test('redactorFor: a token is redacted for every scope, a scan-path secret only 
   jobs['create-pr'].secrets = [];
 });
 
-test('a token shorter than eight characters is not declared, so a trivially short value cannot blank the stream', () => {
+test('a token shorter than eight characters is not declared, so a trivially short value cannot blank the stream', async () => {
   assert.deepEqual(trigger('create-pr', 'alpha', { ...OPTS, tokens: ['abc'] }).started, true);
   assert.deepEqual(jobs['create-pr'].tokens, []);
+  // The job runs inside TMP, and Windows will not remove a directory a live process works in.
+  await until('create-pr to finish', () => !jobs['create-pr'].running);
 });
