@@ -31,7 +31,8 @@ after(() => rmSync(T, { recursive: true, force: true }));
 function call(name, args, env = {}) {
   const out = execFileSync(process.execPath, [SERVER], {
     input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
-    encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024, env: { ...process.env, HOME, ...env },
+    // USERPROFILE: os.homedir() reads it, not HOME, on Windows.
+    encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024, env: { ...process.env, HOME, USERPROFILE: HOME, ...env },
   });
   for (const line of out.split('\n').filter(Boolean)) {
     const m = JSON.parse(line);
@@ -64,7 +65,7 @@ describe('run_checks targets an absolute git work tree, resolved, outside the cr
     }
   });
 
-  test('NOT VACUOUS: a git work tree passes, and the runner is handed its realpath', () => {
+  test('NOT VACUOUS: a git work tree passes, and the runner is handed its realpath', { skip: process.platform === 'win32' && 'the fake node is a shebang script' }, () => {
     // a fake `node` on PATH stands in for the runner and records its argv; nothing is scanned
     const fake = join(T, 'fakebin');
     mkdirSync(fake, { recursive: true });

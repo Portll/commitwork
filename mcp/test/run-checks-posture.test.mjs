@@ -41,7 +41,8 @@ function call(name, args, env = {}) {
   const out = execFileSync(process.execPath, [SERVER], {
     input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024,
-    env: { ...base, HOME, PATH: `${FAKE}${delimiter}${process.env.PATH}`, CW_REPORT_DIR: join(T, 'reports'), ...env },
+    // USERPROFILE: os.homedir() reads it, not HOME, on Windows.
+    env: { ...base, HOME, USERPROFILE: HOME, PATH: `${FAKE}${delimiter}${process.env.PATH}`, CW_REPORT_DIR: join(T, 'reports'), ...env },
   });
   for (const line of out.split('\n').filter(Boolean)) {
     const m = JSON.parse(line);
@@ -50,6 +51,8 @@ function call(name, args, env = {}) {
   throw new Error(`no response frame: ${out.slice(0, 300)}`);
 }
 const QG = { manifest: 'quality-gates', group: 'boot-pass' };
+// The runner stand-in is a shebang `node` on PATH; Windows spawn finds node.exe instead.
+const FAKE_NODE = { skip: process.platform === 'win32' && 'the fake node is a shebang script' };
 
 // An allowlist that names nothing allows nothing.
 test('roots unset: no repository is allowed, and the refusal says the allowlist is empty', () => {
@@ -77,7 +80,7 @@ test('a repo outside every root is refused with the roots named, before the runn
   }
 });
 
-test('a repo under a root runs; the root and the repo compare as their realpaths', () => {
+test('a repo under a root runs; the root and the repo compare as their realpaths', FAKE_NODE, () => {
   for (const roots of [ROOT_A, join(T, 'root-link')]) {
     const r = call('run_checks', { repo: GITREPO, ...QG }, { CW_MCP_REPO_ROOTS: roots });
     assert.equal(r.isError, false, `${roots}: ${r.text}`);
@@ -122,7 +125,7 @@ test('repo code is opt-in BY DEFAULT: a group with an executesRepoCode check is 
   }
 });
 
-test('repo code at opt-in: a repository the operator lists runs it, by realpath; an unlisted one is refused', () => {
+test('repo code at opt-in: a repository the operator lists runs it, by realpath; an unlisted one is refused', FAKE_NODE, () => {
   const env = { CW_MCP_REPO_ROOTS: ROOT_A, CW_MCP_REPO_CODE: 'opt-in' };
   for (const listed of [GITREPO, join(T, 'root-link', 'repo')]) {
     const ok = call('run_checks', { repo: GITREPO, manifest: 'build-health', group: 'hygiene' }, { ...env, CW_MCP_REPO_CODE_REPOS: listed });
@@ -144,7 +147,7 @@ test('an unreadable repo-code grant grants nothing', () => {
   assert.equal(r.ran, false);
 });
 
-test('repo code at allow, which is not the default, runs the same group without the flag', () => {
+test('repo code at allow, which is not the default, runs the same group without the flag', FAKE_NODE, () => {
   const r = call('run_checks', { repo: GITREPO, manifest: 'build-health', group: 'hygiene' },
     { CW_MCP_REPO_ROOTS: ROOT_A, CW_MCP_REPO_CODE: 'allow' });
   assert.equal(r.isError, false, r.text);

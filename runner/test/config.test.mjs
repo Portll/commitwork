@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DEFAULTS, RunnerConfigError, defaultLabels, loadConfig, validateConfig } from '../config.mjs';
 
-const EXAMPLE = new URL('../runner.example.json', import.meta.url).pathname;
+const EXAMPLE = fileURLToPath(new URL('../runner.example.json', import.meta.url));
 const base = () => ({ repos: [{ repo: 'example-owner/example-private' }], slots: [{ id: 'slot-1', cpus: 4, memGb: 6 }] });
 const refuses = (raw, code, pattern) => assert.throws(() => validateConfig(raw, { arch: 'arm64' }), (e) => {
   assert.ok(e instanceof RunnerConfigError);

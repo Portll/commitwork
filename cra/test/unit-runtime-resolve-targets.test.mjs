@@ -1,6 +1,7 @@
 // Maps registry projects and CLI URLs to deduplicated runtime targets (cra/runtime.mjs resolveTargets).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { resolveTargets } from '../runtime.mjs';
 
 test('returns empty array when registry has no projects', () => {
@@ -40,8 +41,8 @@ test('expands children using union of URL keys', () => {
   };
   const result = resolveTargets(reg);
   assert.deepEqual(result, [
-    { name: 'a', path: 'app/a', url: 'http://a', manifest: undefined },
-    { name: 'b', path: 'app/b', url: 'http://b', manifest: undefined }
+    { name: 'a', path: join('app', 'a'), url: 'http://a', manifest: undefined },
+    { name: 'b', path: join('app', 'b'), url: 'http://b', manifest: undefined }
   ]);
 });
 
@@ -50,7 +51,7 @@ test('filters children by opts.only', () => {
     projects: [{ name: 'app', path: 'app', expand: 'children', urls: { a: 'http://a', b: 'http://b' } }]
   };
   const result = resolveTargets(reg, { only: 'b' });
-  assert.deepEqual(result, [{ name: 'b', path: 'app/b', url: 'http://b', manifest: undefined }]);
+  assert.deepEqual(result, [{ name: 'b', path: join('app', 'b'), url: 'http://b', manifest: undefined }]);
 });
 
 test('deduplicates targets by name', () => {

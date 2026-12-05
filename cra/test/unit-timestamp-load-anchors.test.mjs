@@ -26,7 +26,7 @@ test('throws TsaError when CW_TSA_CA points to a non\u2011existent file', () => 
   }
 });
 
-test('throws TsaError when CW_TSA_CA points to an unreadable file', () => {
+test('throws TsaError when CW_TSA_CA points to an unreadable file', { skip: process.platform === 'win32' && 'chmod cannot make a file unreadable to its owner on NTFS' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'loadAnchors-'));
   try {
     const path = join(dir, 'unreadable.pem');

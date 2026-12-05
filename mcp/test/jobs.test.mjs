@@ -249,7 +249,7 @@ describe('the job store: results outlive the process, in-flight jobs come back i
     assert.deepEqual(readdirSync(dir), [], 'aaa is past retention and its process is gone; ccc has written nothing yet');
   });
 
-  test('a store that cannot be listed refuses the queue by name', () => {
+  test('a store that cannot be listed refuses the queue by name', { skip: process.platform === 'win32' && 'Windows reports ENOENT, not ENOTDIR, for a path under a file' }, () => {
     writeFileSync(join(dir, 'file'), 'not a directory');
     assert.throws(() => queue('aaa', { store: () => join(dir, 'file', 'jobs') }), /job store .* cannot be listed \(ENOTDIR\)/);
   });

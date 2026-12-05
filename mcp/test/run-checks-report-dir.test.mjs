@@ -57,7 +57,7 @@ describe('run_checks report directory', () => {
       const res = JSON.parse(r.text);
       assert.equal(res.checkCount, 1, 'the runner must have run and written checks-status.json, or the cleanup path was never reached');
       assert.deepEqual(res.skipped, ['qg-boot-test-pass']);
-      assert.ok(res.reports.dir.startsWith(root + '/cw-mcp-'), `report dir ${res.reports.dir} is not under the CW_REPORT_DIR root`);
+      assert.ok(res.reports.dir.startsWith(join(root, 'cw-mcp-')), `report dir ${res.reports.dir} is not under the CW_REPORT_DIR root`);
       assert.equal(res.reports.kept, false);
       assert.equal(res.reports.removed, true);
       assert.equal(res.reports.why, undefined);

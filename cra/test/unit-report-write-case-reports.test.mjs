@@ -28,7 +28,7 @@ test('writes reports for a vulnerability case without EU representative and with
   const ledgerEntries = [];
   const outDir = join('tmp', 'out1');
   const result = writeCaseReports(kase, product, manufacturer, ledgerEntries, outDir);
-  assert.equal(result, "tmp/out1/cases/C-001");
+  assert.equal(result, join("tmp", "out1", "cases", "C-001"));
 });
 
 test('writes reports for an incident case with EU representative and advisory', () => {
@@ -51,7 +51,7 @@ test('writes reports for an incident case with EU representative and advisory', 
   const ledgerEntries = [];
   const outDir = join('tmp', 'out2');
   const result = writeCaseReports(kase, product, manufacturer, ledgerEntries, outDir);
-  assert.equal(result, "tmp/out2/cases/C-002");
+  assert.equal(result, join("tmp", "out2", "cases", "C-002"));
 });
 
 test('final report includes fixes when ledger entries match vulnerability and repo with strong evidence', () => {
@@ -77,7 +77,7 @@ test('final report includes fixes when ledger entries match vulnerability and re
   ];
   const outDir = join('tmp', 'out3');
   const result = writeCaseReports(kase, product, manufacturer, ledgerEntries, outDir);
-  assert.equal(result, "tmp/out3/cases/C-003");
+  assert.equal(result, join("tmp", "out3", "cases", "C-003"));
 });
 
 test('final report shows no fixes when ledger entries have weak evidence or mismatched repo', () => {
@@ -103,7 +103,7 @@ test('final report shows no fixes when ledger entries have weak evidence or mism
   ];
   const outDir = join('tmp', 'out4');
   const result = writeCaseReports(kase, product, manufacturer, ledgerEntries, outDir);
-  assert.equal(result, "tmp/out4/cases/C-004");
+  assert.equal(result, join("tmp", "out4", "cases", "C-004"));
 });
 
 test('handles empty strings and missing optional fields gracefully', () => {
@@ -121,5 +121,5 @@ test('handles empty strings and missing optional fields gracefully', () => {
   const ledgerEntries = [];
   const outDir = join('tmp', 'out5');
   const result = writeCaseReports(kase, product, manufacturer, ledgerEntries, outDir);
-  assert.equal(result, "tmp/out5/cases");
+  assert.equal(result, join("tmp", "out5", "cases"));
 });

@@ -151,7 +151,7 @@ describe('run_checks as a job', () => {
     } finally { await s.close(); }
   });
 
-  test('a runner that writes no report fails the job with its reason and log tail', async () => {
+  test('a runner that writes no report fails the job with its reason and log tail', { skip: process.platform === 'win32' && 'the fake node is a shebang script' }, async () => {
     const fake = join(T, 'fakebin-fail');
     mkdirSync(fake, { recursive: true });
     writeFileSync(join(fake, 'node'), '#!/bin/sh\necho "runner exploded" >&2\nexit 3\n');
@@ -168,7 +168,7 @@ describe('run_checks as a job', () => {
     } finally { await s.close(); }
   });
 
-  test('the job runner gets the stripped scanner environment, as run_checks does', async () => {
+  test('the job runner gets the stripped scanner environment, as run_checks does', { skip: process.platform === 'win32' && 'the fake node is a shebang script' }, async () => {
     const fake = join(T, 'fakebin-env');
     mkdirSync(fake, { recursive: true });
     writeFileSync(join(fake, 'node'), `#!/bin/sh\nenv > "$CW_REPORT_DIR/../env-$$.txt"\n`);

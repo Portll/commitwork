@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ledgerPath, openLedger } from '../ledger.mjs';
 import { MIGRATIONS } from '../ledger-schema.mjs';
@@ -112,9 +112,9 @@ test('the default path honours CW_RUNNER_LEDGER at call time', () => {
   const before = process.env.CW_RUNNER_LEDGER;
   try {
     process.env.CW_RUNNER_LEDGER = '/tmp/x/ledger.db';
-    assert.equal(ledgerPath(), '/tmp/x/ledger.db');
+    assert.equal(ledgerPath(), resolve('/tmp/x/ledger.db'));
     delete process.env.CW_RUNNER_LEDGER;
-    assert.match(ledgerPath('/srv/cw'), /\/srv\/cw\/monitor\/private\/runner-ledger\.db$/);
+    assert.ok(ledgerPath('/srv/cw').endsWith(join('/srv', 'cw', 'monitor', 'private', 'runner-ledger.db')), ledgerPath('/srv/cw'));
   } finally {
     if (before === undefined) delete process.env.CW_RUNNER_LEDGER; else process.env.CW_RUNNER_LEDGER = before;
   }

@@ -8,7 +8,7 @@ test('returns the key directory derived from paths when CW_ATTEST_KEYDIR is not 
   const original = process.env.CW_ATTEST_KEYDIR;
   delete process.env.CW_ATTEST_KEYDIR;
   const paths = { reportsRoot: join('some', 'root') };
-  assert.equal(resolveKeyDir(paths), "some/cra/.keys");
+  assert.equal(resolveKeyDir(paths), join("some", "cra", ".keys"));
   if (original !== undefined) process.env.CW_ATTEST_KEYDIR = original;
 });
 
@@ -16,7 +16,7 @@ test('returns the key directory derived from paths when CW_ATTEST_KEYDIR is empt
   const original = process.env.CW_ATTEST_KEYDIR;
   process.env.CW_ATTEST_KEYDIR = '';
   const paths = { reportsRoot: join('a', 'b') };
-  assert.equal(resolveKeyDir(paths), "a/cra/.keys");
+  assert.equal(resolveKeyDir(paths), join("a", "cra", ".keys"));
   if (original !== undefined) process.env.CW_ATTEST_KEYDIR = original; else delete process.env.CW_ATTEST_KEYDIR;
 });
 
@@ -24,7 +24,7 @@ test('returns the value of CW_ATTEST_KEYDIR when it is a non\u2011empty string',
   const original = process.env.CW_ATTEST_KEYDIR;
   process.env.CW_ATTEST_KEYDIR = join('custom', 'keydir');
   const paths = { reportsRoot: join('x', 'y') };
-  assert.equal(resolveKeyDir(paths), "custom/keydir");
+  assert.equal(resolveKeyDir(paths), join("custom", "keydir"));
   if (original !== undefined) process.env.CW_ATTEST_KEYDIR = original; else delete process.env.CW_ATTEST_KEYDIR;
 });
 

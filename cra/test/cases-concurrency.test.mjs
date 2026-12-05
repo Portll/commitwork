@@ -175,11 +175,12 @@ test('a refused write is loud, writes nothing, and is banked as a write-deferred
     writeFileSync(holder, `
 import { updateCases } from ${JSON.stringify(pathToFileURL(join(CW, 'cra', 'lib.mjs')).href)};
 updateCases({ cases: ${JSON.stringify(store)} }, () => {
-  const until = Date.now() + 2500;
+  const until = Date.now() + ${process.platform === 'win32' ? 8000 : 2500};
   while (Date.now() < until) { /* hold it past the ~1s retry budget */ }
   return false;
 }, { label: 'holder' });
 `);
+    // On win32 each holder-identity probe is a PowerShell CIM query, so 10 rounds wait ~2.5s.
     const held = run([holder], envFor(dir, store));
     await new Promise((r) => setTimeout(r, 300));           // let the holder take it first
     // A short retry budget, so the holder's 2500ms hold reliably OUTLASTS it. At the default 50
