@@ -1,6 +1,6 @@
 {
   "name": "commitwork",
-  "version": "0.6.347",
+  "version": "0.6.348",
   "description": "Repository security scanner, local CI runner and scheduled monitor, with remediation and compliance-evidence tooling. Manifest-driven; runs against any git repository.",
   "homepage": "https://www.commitwork.online",
   "repository": {
@@ -89,7 +89,7 @@
   "license": "AGPL-3.0-or-later OR LicenseRef-PolyForm-Internal-Use-1.0.0",
   "licenseNote": "AGPL-3.0-or-later, or PolyForm Internal Use 1.0.0 by written agreement, with Apache-2.0 over the files manifests/wire-layer.json lists. See LICENSING.md and docs/AGPL-SCOPE.md. The grants apply to commitwork as published at https://github.com/Portll/commitwork. No warranty implied or given.",
   "devDependencies": {
-    "renovate": "^44.261.2"
+    "renovate": "^45.28.5"
   },
   "allowScripts": {
     "protobufjs": false,
@@ -98,6 +98,9 @@
     "re2": true
   },
   "overrides": {
-    "markdown-it": "15.0.3"
+    "markdown-it": "15.0.3",
+    "tar": "^8.1.2",
+    "glob": "^14.0.7",
+    "css-what": "^8.1.0"
   }
 }
