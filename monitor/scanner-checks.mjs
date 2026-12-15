@@ -108,7 +108,7 @@ export const CHECK_ALIASES = Object.freeze({
   'bola-run': 'dast-authz-bola',
   'api-fuzz-schemathesis': 'api-fuzz',
   // Opengrep is Semgrep's OSS fork running the SAME packs — its findings belong to `sast`, not
-  // beside it. Standby engine: on ordinary sweeps this maps a lane that did not run, correctly.
+  // beside it. Since 2026-12-15 it is the engine that runs in `all` and `fast`, and `sast` sits in `compare`.
   'sast-opengrep': 'sast',
 });
 

@@ -240,7 +240,7 @@ test('the run step over the dirty canary with no scanner installed: a SARIF that
   const voided = status.filter((s) => s.status === 'noscan').map((s) => s.check);
   assert.ok(voided.length > 0);
   for (const id of voided) assert.ok(warned.has(id), `${id} did not measure and the SARIF does not say so`);
-  for (const [lane, tool] of [['secrets-gitleaks', 'gitleaks'], ['sast', 'semgrep'], ['actions-zizmor', 'zizmor']]) {
+  for (const [lane, tool] of [['secrets-gitleaks', 'gitleaks'], ['sast-opengrep', 'opengrep'], ['actions-zizmor', 'zizmor']]) {
     if (!onPath(tool, sb)) assert.ok(notes.some((n) => n.descriptor.id === lane && n.message.text.includes(`tool:${tool}`)), `${lane} without ${tool} is not named`);
   }
   assert.equal(sarif.runs[0].invocations[0].executionSuccessful, false);
@@ -290,7 +290,8 @@ test('tools lists the catalogued scanners the selected lanes require, and refuse
   const fast = tools('fast');
   assert.equal(fast.status, 0, fast.stderr);
   const names = fast.stdout.trim().split(',');
-  for (const t of ['gitleaks', 'semgrep', 'trufflehog', 'zizmor']) assert.ok(names.includes(t), `fast needs ${t}`);
+  for (const t of ['gitleaks', 'opengrep', 'trufflehog', 'zizmor']) assert.ok(names.includes(t), `fast needs ${t}`);
+  assert.ok(!names.includes('semgrep'), 'Semgrep is off by default: fast runs Opengrep in its place');
   assert.ok(!names.includes('node'), 'node is not in the install catalogue');
   assert.match(fast.stderr, /not in the install catalogue.*\bnode\b/);
   assert.equal(tools('no-such-group').status, 2);

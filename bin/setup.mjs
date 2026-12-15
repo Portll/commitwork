@@ -477,7 +477,8 @@ async function fetchRelease(url) {
 /**
  * Download a pinned release asset, refuse it unless its SHA-256 is the catalogued one AND its
  * declared publisher signature verifies (lib/release-signing.mjs), and copy only the tool's own
- * binary into the release bin directory. Nothing from the archive is run.
+ * binary into the release bin directory, from the archive or, for a `raw` pin, the asset itself.
+ * Nothing from the archive is run.
  */
 async function installRelease(row) {
   const spec = loadCatalog().tools[row.name].release;
@@ -488,7 +489,7 @@ async function installRelease(row) {
   try { buf = await fetchRelease(url); } catch (e) { console.log(red(`  ✗ ${row.name} download failed — ${e.message}`)); return false; }
   const got = createHash('sha256').update(buf).digest('hex');
   if (got !== a.sha256) { console.log(red(`  ✗ ${row.name} REFUSED — sha256 ${got} is not the pinned ${a.sha256}`)); return false; }
-  const sig = await verifyReleaseSignature({ spec, asset: a.asset, sha256: a.sha256, fetchAsset: (name) => fetchRelease(releaseUrl(spec, { asset: name })) });
+  const sig = await verifyReleaseSignature({ spec, asset: a.asset, sha256: a.sha256, bytes: buf, fetchAsset: (name) => fetchRelease(releaseUrl(spec, { asset: name })) });
   if (!sig.ok) { console.log(red(`  ✗ ${row.name} REFUSED — ${sig.reason}`)); return false; }
   console.log((sig.tier === 'cosign' ? green : yellow)(`  ${row.name}: sha256 pinned; ${sig.detail}`));
   releaseTier.set(row.name, sig);
@@ -498,7 +499,13 @@ async function installRelease(row) {
     // The archive keeps its own name: bsdtar (macOS, Windows 10+) reads a .zip through the same
     // verb, and the format is detected from the bytes rather than assumed from a flag.
     writeFileSync(join(tmp, a.asset), buf);
-    const x = spawnSync('tar', ['-xf', join(tmp, a.asset), '-C', tmp, bin], { stdio: 'ignore' });
+    // A `raw` pin is the binary itself (opengrep ships one per platform, no archive): the verified
+    // asset just written is the binary, copied under the tool's own name.
+    if (a.raw) {
+      if (process.env.CW_SETUP_LICENSE_DIR) { console.log(red(`  ✗ ${row.name}: ${a.asset} is a bare binary with no licence file to copy`)); return false; }
+      if (a.asset !== bin) copyFileSync(join(tmp, a.asset), join(tmp, bin));
+    }
+    const x = a.raw ? { status: 0 } : spawnSync('tar', ['-xf', join(tmp, a.asset), '-C', tmp, bin], { stdio: 'ignore' });
     let extracted = x.status === 0 && existsSync(join(tmp, bin));
     if (!extracted) {
       // Where `tar` is GNU tar a zip is unreadable to it: the member is read from the verified bytes instead.

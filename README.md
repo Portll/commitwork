@@ -442,7 +442,8 @@ organised into twelve groups (`all`, `fast`, `supply-chain`, `deep`, `runtime`, 
 `rust`, `elixir`, `haskell`, `cobol`, `wp-dynamic`). Each check wraps a scanner, normalises its output into
 commitwork's finding schema, and records `noscan` naming the missing tool when a check applies to
 the repository but its binary is absent. Group membership is the union of the top-level `groups`
-map and each check's own `groups` tags. **85 are in `all`**, the group the schedule runs. The seven outside it are `sast-opengrep`,
+map and each check's own `groups` tags. **85 are in `all`**, the group the schedule runs. The seven outside it are `sast`
+(Semgrep, off by default since 2026-12-15, with Opengrep's `sast-opengrep` in `all` and `fast` in its place),
 `sast-auto` and `secrets-betterleaks` (the `compare` group: second engines whose counts stay out of
 the headline total), `lint-rust-clippy`, `sast-codeql-swift` and `sast-codeql-go` (all three
 build the code), and `wp-dynamic-witness` (the `wp-dynamic` group: it runs the plugin).
