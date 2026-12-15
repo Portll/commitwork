@@ -955,6 +955,13 @@
         "want": "OUT OF SCOPE, permanently. Synthetic workflows that monitor/test/semgrep-workflows.test.mjs scans to show the workflow prompt rules firing and staying quiet; .semgrepignore already keeps them out of the self-scan. No runner executes them, and counting them would report test inputs as this repository's CI.",
         "blockedBy": "Belongs in checks[actions-zizmor].scopeNotes as a MINUS entry, like the dirty canary's. Recorded here beside it for the same reason.",
         "isGapNotPolicy": false
+      },
+      {
+        "lane": "zizmor",
+        "path": "review/action.yml",
+        "want": "IN SCOPE. The composite action that posts pull request reviews from a workflow_run job with a write token; it is this repository's own CI surface, as much as the root action.yml the command already names.",
+        "blockedBy": "Needs review/action.yml added beside the root action files in checks[actions-zizmor].local in manifests/security-baseline.json, a command every scanned repository runs, so it is a scope decision for that check rather than for this action.",
+        "isGapNotPolicy": true
       }
     ]
   },

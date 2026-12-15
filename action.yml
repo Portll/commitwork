@@ -1,5 +1,5 @@
 name: commitwork security baseline
-description: Run commitwork's security baseline over a checkout, write its findings as SARIF, and upload them to code scanning.
+description: Run commitwork's security baseline over a checkout, write its findings as SARIF, upload them to code scanning, and optionally post them on the pull request as a review.
 author: Portll
 
 inputs:
@@ -47,6 +47,26 @@ inputs:
     description: Path of the dismissals file, relative to the scanned repository. On a pull request it is read from the base commit, so a change cannot dismiss its own findings.
     required: false
     default: '.commitwork/dismissals.json'
+  pr-review:
+    description: "'true' shows the findings on the pull request on pull_request events: inline review comments on changed lines and one summary comment edited in place; needs `pull-requests: write`. 'handoff' posts nothing and writes the `review-handoff` file for a workflow_run job that runs review/action.yml, so the scan job needs no write permission; a pull request from a fork hands off this way under 'true' too. Other events skip it with a warning."
+    required: false
+    default: 'false'
+  review-level:
+    description: "The lowest SARIF level the review reports: 'error', 'warning' or 'note'."
+    required: false
+    default: 'warning'
+  review-max-comments:
+    description: The most new inline comments one run posts, 0 to 50. Every finding is still listed in the summary comment.
+    required: false
+    default: '25'
+  review-scope:
+    description: "'diff' reports findings in files the pull request changes and counts the rest; 'all' also lists findings in unchanged files in the summary comment."
+    required: false
+    default: 'diff'
+  github-token:
+    description: The token the review is posted with. The default is the job's GITHUB_TOKEN.
+    required: false
+    default: ${{ github.token }}
 
 outputs:
   sarif:
@@ -67,6 +87,21 @@ outputs:
   failed:
     description: "'true' when the step fails under fail-on and fail-on-unmeasured, else 'false'."
     value: ${{ steps.run.outputs.failed }}
+  review:
+    description: "What pr-review did: posted, updated, posted-without-inline, nothing-new, handed-off, fork-handoff, not-a-pull-request, no-checkout, no-sarif, no-token, forbidden or api-error. Empty when pr-review is 'false'."
+    value: ${{ steps.review.outputs.review }}
+  review-url:
+    description: The address of the review this run posted, or empty.
+    value: ${{ steps.review.outputs.review-url }}
+  review-comments:
+    description: Number of new inline comments this run posted.
+    value: ${{ steps.review.outputs.review-comments }}
+  summary-url:
+    description: The summary comment's address, or empty.
+    value: ${{ steps.review.outputs.summary-url }}
+  review-handoff:
+    description: The hand-off file a workflow_run job needs to post, written when the review was handed off; upload it with the SARIF. Empty otherwise.
+    value: ${{ steps.review.outputs.review-handoff }}
 
 runs:
   using: composite
@@ -85,6 +120,10 @@ runs:
         INPUT_CACHE: ${{ inputs.cache }}
         INPUT_PIPELINE: ${{ inputs.pipeline }}
         INPUT_DISMISSALS: ${{ inputs.dismissals }}
+        INPUT_PR_REVIEW: ${{ inputs.pr-review }}
+        INPUT_REVIEW_LEVEL: ${{ inputs.review-level }}
+        INPUT_REVIEW_MAX_COMMENTS: ${{ inputs.review-max-comments }}
+        INPUT_REVIEW_SCOPE: ${{ inputs.review-scope }}
       run: |
         set -euo pipefail
         bad() { echo "::error::commitwork: $1"; exit 2; }
@@ -96,9 +135,14 @@ runs:
         case "$INPUT_FAIL_ON" in error|warning|note|none) ;; *) bad "fail-on must be error, warning, note or none" ;; esac
         # Inside the repository: no leading slash or dash, no .. segment, one line.
         case "$INPUT_DISMISSALS" in ''|/*|-*|..|../*|*/..|*/../*|*$'\n'*|*$'\r'*) bad "dismissals must be a path inside the repository" ;; esac
+        case "$INPUT_REVIEW_LEVEL" in error|warning|note) ;; *) bad "review-level must be error, warning or note" ;; esac
+        case "$INPUT_REVIEW_SCOPE" in diff|all) ;; *) bad "review-scope must be diff or all" ;; esac
+        case "$INPUT_REVIEW_MAX_COMMENTS" in ''|*[!0-9]*|???*) bad "review-max-comments must be a number from 0 to 50" ;; esac
+        if [ "$INPUT_REVIEW_MAX_COMMENTS" -gt 50 ]; then bad "review-max-comments must be a number from 0 to 50"; fi
         for pair in "upload-sarif=$INPUT_UPLOAD_SARIF" "fail-on-unmeasured=$INPUT_FAIL_ON_UNMEASURED" "trust-repo-manifest=$INPUT_TRUST_REPO_MANIFEST" "cache=$INPUT_CACHE" "pipeline=$INPUT_PIPELINE"; do
           case "${pair#*=}" in true|false) ;; *) bad "${pair%%=*} must be true or false" ;; esac
         done
+        case "$INPUT_PR_REVIEW" in true|false|handoff) ;; *) bad "pr-review must be true, false or handoff" ;; esac
         case "$INPUT_INSTALL_TOOLS" in
           true|false) ;;
           ''|,*|*,|*,,*|*[!a-z0-9.,_-]*) bad "install-tools must be true, false, or a comma-separated list of scanner names" ;;
@@ -294,6 +338,37 @@ runs:
         fi
         node "$HELPER_PATH" report "$sarif" "$code" "$xcode" "$INPUT_FAIL_ON" "$INPUT_FAIL_ON_UNMEASURED"
 
+    # Before the upload, which fails the step on a private repository without Advanced Security.
+    # This step itself only fails on a usage error: its verdict goes to Apply fail-on as `failed`.
+    - name: Review the pull request
+      id: review
+      if: (inputs.pr-review == 'true' || inputs.pr-review == 'handoff') && steps.run.outputs.sarif != ''
+      shell: bash
+      env:
+        INPUT_PR_REVIEW: ${{ inputs.pr-review }}
+        INPUT_REVIEW_LEVEL: ${{ inputs.review-level }}
+        INPUT_REVIEW_MAX_COMMENTS: ${{ inputs.review-max-comments }}
+        INPUT_REVIEW_SCOPE: ${{ inputs.review-scope }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
+        SARIF: ${{ steps.run.outputs.sarif }}
+        REPO: ${{ steps.run.outputs.repo }}
+      run: |
+        set -euo pipefail
+        # Comments go on repository paths, so the scanned directory's place in its checkout, and only
+        # on the commit the pull request's diff is of, so the commit the checkout holds. Read-only git,
+        # so any owner of the directory is accepted.
+        if ! prefix=$(git -c safe.directory='*' -C "$REPO" rev-parse --show-prefix 2>/dev/null); then
+          echo "::error::commitwork review: the scanned directory is not inside a git checkout, so findings cannot be placed on the pull request"
+          printf 'review=no-checkout\nreview-comments=0\nreview-url=\nsummary-url=\nreview-handoff=\nfailed=true\n' >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        head=$(git -c safe.directory='*' -C "$REPO" rev-parse HEAD 2>/dev/null || true)
+        how=post
+        if [ "$INPUT_PR_REVIEW" = handoff ]; then how=handoff; fi
+        # The hand-off file sits beside the SARIF, so one artifact upload of that directory carries both.
+        node "$HELPER_PATH" review "$SARIF" "$prefix" "$head" "$INPUT_REVIEW_LEVEL" "$INPUT_REVIEW_MAX_COMMENTS" "$INPUT_REVIEW_SCOPE" "$how" "$(dirname "$SARIF")/commitwork-review.json" < /dev/null
+
     - name: Upload the SARIF to code scanning
       if: inputs.upload-sarif == 'true' && steps.run.outputs.sarif != ''
       uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
@@ -306,10 +381,13 @@ runs:
       shell: bash
       env:
         FAILED: ${{ steps.run.outputs.failed }}
+        REVIEW_FAILED: ${{ steps.review.outputs.failed }}
       run: |
         set -euo pipefail
+        review=0
+        if [ "$REVIEW_FAILED" = true ]; then echo "::error::commitwork: the pull request review was not posted; the reason is in the review step's log"; review=1; fi
         case "$FAILED" in
-          false) exit 0 ;;
+          false) exit "$review" ;;
           true) echo "::error::commitwork: the step fails; the reasons are in the run step's log and the job summary"; exit 1 ;;
           *) echo "::error::commitwork reached no verdict"; exit 1 ;;
         esac

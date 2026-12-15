@@ -23,6 +23,9 @@ on:
       - bin/lib/github-action.mjs
       - bin/lib/action-pipeline.mjs
       - bin/lib/source-nodes.mjs
+      - bin/lib/github-pr-review.mjs
+      - monitor/sarif-read.mjs
+      - review/action.yml
       - bin/lib/sarif-export.mjs
       - bin/lib/sandbox.mjs
       - bin/lib/sandbox-net.mjs
@@ -37,6 +40,9 @@ on:
       - bin/lib/github-action.mjs
       - bin/lib/action-pipeline.mjs
       - bin/lib/source-nodes.mjs
+      - bin/lib/github-pr-review.mjs
+      - monitor/sarif-read.mjs
+      - review/action.yml
       - bin/lib/sarif-export.mjs
       - bin/lib/sandbox.mjs
       - bin/lib/sandbox-net.mjs

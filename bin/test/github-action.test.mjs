@@ -74,7 +74,9 @@ function fnBody(src, name) {
 }
 
 test('the action declares its inputs and outputs, and trust-repo-manifest defaults to false', () => {
-  assert.deepEqual(Object.keys(INPUTS), ['checks', 'path', 'sarif', 'upload-sarif', 'fail-on', 'fail-on-unmeasured', 'install-tools', 'trust-repo-manifest', 'cache', 'pipeline', 'dismissals']);
+  assert.deepEqual(Object.keys(INPUTS), ['checks', 'path', 'sarif', 'upload-sarif', 'fail-on', 'fail-on-unmeasured', 'install-tools', 'trust-repo-manifest', 'cache', 'pipeline', 'dismissals',
+    'pr-review', 'review-level', 'review-max-comments', 'review-scope', 'github-token']);
+  assert.equal(INPUTS['pr-review'].default, 'false', 'a review is posted only when asked for');
   assert.equal(INPUTS['trust-repo-manifest'].default, 'false');
   assert.equal(INPUTS['install-tools'].default, 'false');
   assert.equal(INPUTS.cache.default, 'true');
@@ -82,7 +84,7 @@ test('the action declares its inputs and outputs, and trust-repo-manifest defaul
   assert.equal(INPUTS.dismissals.default, '.commitwork/dismissals.json');
   assert.equal(INPUTS.checks.default, 'fast');
   assert.ok(FAIL_ON.includes(INPUTS['fail-on'].default));
-  assert.deepEqual(Object.keys(declared('outputs')), ['sarif', 'report-dir', 'exit-code', 'results', 'unmeasured', 'failed']);
+  assert.deepEqual(Object.keys(declared('outputs')), ['sarif', 'report-dir', 'exit-code', 'results', 'unmeasured', 'failed', 'review', 'review-url', 'review-comments', 'summary-url', 'review-handoff']);
   assert.match(ACTION, /^ {2}using: composite$/m);
 });
 
@@ -103,7 +105,7 @@ test('every uses: is pinned to a full commit SHA, the same one the repository\'s
 
 test('no expression is interpolated into a script; every input reaches one through env, quoted', () => {
   const scripted = STEPS.filter((s) => s.run);
-  assert.equal(scripted.length, 5);
+  assert.equal(scripted.length, 6);
   for (const s of scripted) {
     assert.doesNotMatch(s.run, /\$\{\{/, `${s.name} interpolates an expression into its script`);
     assert.equal(s.shell, 'bash', `${s.name} names no shell`);
@@ -177,8 +179,11 @@ function runStep(step, sb, { inputs = {}, env = {}, outputs = {} } = {}) {
   const ctx = { 'github.action_path': CW, 'github.workspace': sb.ws, 'runner.temp': sb.runner, 'github.event.pull_request.base.sha': '',
     'steps.plan.outputs.tools': '', 'steps.plan.outputs.tools-dir': join(sb.dir, 'tools') };
   for (const [k, v] of Object.entries(INPUTS)) ctx[`inputs.${k}`] = k in inputs ? inputs[k] : (v.default ?? '');
+  // A step that did not run has empty outputs, as on GitHub.
+  ctx['steps.review.outputs.failed'] = '';
   // A bare name is the run step's output; a dotted one names its context in full (steps.plan.outputs.tools, github.…).
   for (const [k, v] of Object.entries(outputs)) ctx[k.includes('.') ? k : `steps.run.outputs.${k}`] = v;
+  ctx['inputs.github-token'] = inputs['github-token'] ?? '';
   const stepEnv = Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, v.replace(/\$\{\{ ([^}]+?) \}\}/g, (_, e) => {
     assert.ok(e in ctx, `the test does not know the expression ${e}`);
     return ctx[e];
@@ -228,7 +233,9 @@ test('the input check refuses a flag where a check belongs and every malformed v
   assert.equal(runStep(step, sb, { inputs: { 'install-tools': 'gitleaks,semgrep' } }).status, 0);
   for (const inputs of [{ checks: '--trust-repo-manifest' }, { checks: 'fast all' }, { path: '-x' }, { 'fail-on': 'high' },
     { 'upload-sarif': 'yes' }, { 'trust-repo-manifest': '1' }, { 'fail-on-unmeasured': '' }, { 'install-tools': 'a;b' }, { 'install-tools': 'a,,b' }, { sarif: '--out' },
-    { cache: 'yes' }, { pipeline: '' }, { dismissals: '../x.json' }, { dismissals: '/etc/x' }, { dismissals: 'a/../../b' }, { dismissals: '' }]) {
+    { cache: 'yes' }, { pipeline: '' }, { dismissals: '../x.json' }, { dismissals: '/etc/x' }, { dismissals: 'a/../../b' }, { dismissals: '' },
+
+    { 'pr-review': 'yes' }, { 'pr-review': 'handoff ' }, { 'review-level': 'high' }, { 'review-scope': 'repo' }, { 'review-max-comments': '51' }, { 'review-max-comments': '-1' }, { 'review-max-comments': '' }]) {
     const r = runStep(step, sb, { inputs });
     assert.equal(r.status, 2, `${JSON.stringify(inputs)} was accepted`);
     assert.match(r.stdout, /^::error::commitwork: /m);
@@ -304,6 +311,39 @@ test('the run step reports a check the baseline lacks as could-not-run, and the 
   assert.equal(runStep(verdict, sb, { outputs: { failed: 'true' } }).status, 1);
   assert.equal(runStep(verdict, sb, { outputs: { failed: 'false' } }).status, 0);
   assert.equal(runStep(verdict, sb, { outputs: { failed: '' } }).status, 1, 'no verdict is not a pass');
+  assert.equal(runStep(verdict, sb, { outputs: { failed: 'false', 'steps.review.outputs.failed': '' } }).status, 0, 'no review step is not a failure');
+  assert.equal(runStep(verdict, sb, { outputs: { failed: 'false', 'steps.review.outputs.failed': 'false' } }).status, 0);
+  const unposted = runStep(verdict, sb, { outputs: { failed: 'false', 'steps.review.outputs.failed': 'true' } });
+  assert.equal(unposted.status, 1, 'a review asked for and not posted fails the step');
+  assert.match(unposted.stdout, /::error::commitwork: the pull request review was not posted/);
+});
+
+test('the review step: a directory outside any git checkout fails closed, and a push event posts nothing', posix, () => {
+  const step = stepNamed('Review the pull request');
+  assert.equal(step.if, "(inputs.pr-review == 'true' || inputs.pr-review == 'handoff') && steps.run.outputs.sarif != ''");
+  const sb = sandbox();
+  const sarif = join(sb.dir, 'x.sarif');
+  writeFileSync(sarif, JSON.stringify({ version: '2.1.0', runs: [{ results: [{ ruleId: 'r', level: 'error', message: { text: 'x' } }] }] }));
+  const outside = runStep(step, sb, { outputs: { sarif, repo: sb.ws }, env: { GIT_CEILING_DIRECTORIES: sb.dir } });
+  assert.equal(outside.status, 0, outside.stderr);
+  assert.deepEqual(outside.out, { review: 'no-checkout', 'review-comments': '0', 'review-url': '', 'summary-url': '', 'review-handoff': '', failed: 'true' });
+  if (!onPath('git', sb)) return;
+  const git = (...a) => spawnSync('git', ['-C', sb.ws, ...a], { encoding: 'utf8' });
+  git('init', '-q');
+  mkdirSync(join(sb.ws, 'app'));
+  // A push event returns before any request, so no token and no network are needed.
+  const push = runStep(step, sb, { outputs: { sarif, repo: join(sb.ws, 'app') }, env: { GITHUB_EVENT_NAME: 'push' } });
+  assert.equal(push.status, 0, push.stderr);
+  assert.deepEqual(push.out, { review: 'not-a-pull-request', 'review-comments': '0', 'review-url': '', 'summary-url': '', 'review-handoff': '', failed: 'false' });
+  assert.match(push.stdout, /^::warning::commitwork review: not-a-pull-request/m);
+  // handoff: no token and no request; the hand-off file lands beside the SARIF, for one artifact upload.
+  const event = join(sb.dir, 'event.json');
+  writeFileSync(event, JSON.stringify({ pull_request: { number: 3, head: { sha: 'd'.repeat(40), repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } } }));
+  const handed = runStep(step, sb, { inputs: { 'pr-review': 'handoff' }, outputs: { sarif, repo: join(sb.ws, 'app') },
+    env: { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: '' } });
+  assert.equal(handed.status, 0, handed.stderr);
+  assert.deepEqual(handed.out, { review: 'handed-off', 'review-comments': '0', 'review-url': '', 'summary-url': '', 'review-handoff': join(sb.dir, 'commitwork-review.json'), failed: 'false' });
+  assert.deepEqual(JSON.parse(readFileSync(join(sb.dir, 'commitwork-review.json'), 'utf8')), { version: 1, pull: 3, headSha: 'd'.repeat(40), checkoutSha: '', prefix: 'app' });
 });
 
 test('tools lists the catalogued scanners the selected lanes require, and refuses an unknown selection', () => {
