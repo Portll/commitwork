@@ -29,7 +29,7 @@
 //   the reason is reported.
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, constants as fsc, existsSync, fstatSync, openSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../../monitor/lockfile.mjs';
@@ -175,12 +175,24 @@ function parseFiles(repo, files, cache) {
   const stats = { files: files.length, parsed: 0, cached: 0, skipped: [] };
   for (const f of files) {
     const abs = join(repo, f);
-    let st;
-    try { st = statSync(abs); } catch (e) { stats.skipped.push({ file: f, why: e.code === 'ENOENT' ? 'absent' : `unreadable (${e.code})` }); continue; }
-    if (!st.isFile()) { stats.skipped.push({ file: f, why: 'not a regular file' }); continue; }
-    if (st.size > MAX_FILE_BYTES) { stats.skipped.push({ file: f, why: `over ${MAX_FILE_BYTES} bytes` }); continue; }
-    let buf;
-    try { buf = readFileSync(abs); } catch (e) { stats.skipped.push({ file: f, why: `unreadable (${e.code})` }); continue; }
+    // One descriptor for the check and the read, so the file cannot be swapped between them; O_NOFOLLOW
+    // refuses a link at the last component, so a link in the tree never reads a file outside it.
+    let fd;
+    try { fd = openSync(abs, fsc.O_RDONLY | (fsc.O_NOFOLLOW || 0)); } catch (e) {
+      stats.skipped.push({ file: f, why: e.code === 'ENOENT' ? 'absent' : e.code === 'ELOOP' ? 'a symbolic link' : `unreadable (${e.code})` });
+      continue;
+    }
+    let buf = null;
+    try {
+      const st = fstatSync(fd);
+      if (!st.isFile()) stats.skipped.push({ file: f, why: 'not a regular file' });
+      else if (st.size > MAX_FILE_BYTES) stats.skipped.push({ file: f, why: `over ${MAX_FILE_BYTES} bytes` });
+      else {
+        buf = readFileSync(fd);
+        if (buf.length > MAX_FILE_BYTES) { stats.skipped.push({ file: f, why: `over ${MAX_FILE_BYTES} bytes` }); buf = null; }
+      }
+    } catch (e) { stats.skipped.push({ file: f, why: `unreadable (${e.code})` }); } finally { closeSync(fd); }
+    if (!buf) continue;
     const key = sha(buf);
     let p = cache.entries[key];
     if (p) stats.cached++;

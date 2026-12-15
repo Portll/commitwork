@@ -3,16 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { parseSource, detectLanguage } from '../lib/source-nodes.mjs';
 import { runPipeline, runPipelineFiles, loadClassTable, loadRemediationRules, readDismissals } from '../lib/action-pipeline.mjs';
 import { readSarifSummary, decide, laneTools } from '../lib/github-action.mjs';
 import { FINGERPRINT_KEY } from '../lib/sarif-export.mjs';
 
-const CW = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const posix = { skip: process.platform === 'win32' && 'git and paths are POSIX here' };
 const names = (p) => p.nodes.map((n) => `${n.qname}:${n.startLine}-${n.endLine}`);
 
@@ -260,6 +258,11 @@ test('the parse cache: a second run lexes nothing unchanged, and a run with no r
   assert.equal(report.stages.parse.files, 1);
   assert.equal(report.stages.chains.ran, false);
   assert.deepEqual(report.exclusions.refused.map((r) => r.file), ['src/new.js']);
+  // A link in the tree is not followed, so it cannot read a file outside it.
+  writeFileSync(join(cache, 'outside.js'), 'function secret() {}\n');
+  symlinkSync(join(cache, 'outside.js'), join(dir, 'src', 'link.js'));
+  const linked = runPipeline(sarifOf([]), { repo: dir, base, env: ENV }).report;
+  assert.deepEqual(linked.stages.parse.skippedFiles, [{ file: 'src/link.js', why: 'a symbolic link' }]);
 });
 
 // ── the helper ──────────────────────────────────────────────────────────────

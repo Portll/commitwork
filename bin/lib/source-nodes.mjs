@@ -321,7 +321,7 @@ export function exclusionBlocks(comments, lineOf) {
     for (const m of c.text.matchAll(MARKER)) {
       const atLine = lineOf(c.start) + (c.text.slice(0, m.index).match(/\n/g) || []).length;
       const scope = m[2] ? m[2].split(',').map((x) => x.trim()).filter(Boolean).sort() : [];
-      const reason = (m[3] || '').replace(/\s*(?:\*\/|-->|#>|-\}|\]\])\s*$/, '').trim();
+      const reason = (m[3] || '').replace(/\s*(?:\*\/|--!?>|#>|-\}|\]\])\s*$/, '').trim();
       const kind = m[1];
       if (kind === 'end') {
         if (!open) { refused.push({ line: atLine, marker: kind, why: 'an end with no open start' }); continue; }
