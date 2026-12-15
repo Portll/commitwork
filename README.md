@@ -399,8 +399,11 @@ The public repository has no release tags. Pin `Portll/commitwork` to a commit S
 | `upload-sarif` | `true` | Upload the SARIF to code scanning. Needs `security-events: write`. |
 | `fail-on` | `error` | The lowest SARIF level that fails the step: `error` (critical and high), `warning` (also medium), `note` (any result), or `none`. |
 | `fail-on-unmeasured` | `false` | Also fail the step when a lane did not measure. Otherwise each such lane is a warning annotation. |
-| `install-tools` | `false` | `true` runs `commitwork setup --yes` for the scanners the selected lanes require; a comma-separated list installs those scanners instead. |
+| `install-tools` | `false` | `true` runs `commitwork setup --yes` for the scanners the selected lanes that can run on this checkout require; a comma-separated list installs those scanners instead. |
 | `trust-repo-manifest` | `false` | Pass `--trust-repo-manifest`, so lanes that execute a script the scanned repository supplies can run. |
+| `cache` | `true` | Keep scanner installs, lane results whose inputs did not change, and source parses between runs with `actions/cache`. `false` starts every run cold. |
+| `pipeline` | `true` | Run the analysis pipeline over the SARIF before it is uploaded (below). `false` uploads the baseline's SARIF as it is. |
+| `dismissals` | `.commitwork/dismissals.json` | The dismissals file, relative to the scanned repository. On a pull request it is read from the base commit. |
 
 Outputs: `sarif` (empty when none was written), `report-dir` (each lane's report and
 `checks-status.json`), `exit-code` (of `commitwork run`), `results`, `unmeasured` and `failed`.
@@ -419,6 +422,59 @@ only through Homebrew, stays missing. The install's time on a hosted runner has 
 under bubblewrap where it works on the runner. Otherwise a lane that executes repository code
 records `noscan` and the rest run unconfined, and each lane's row in `checks-status.json` records
 which.
+
+**Less CPU without less coverage.** Every lane the group names still runs, or is reported as not
+measured, exactly as before; the savings come from not doing work whose answer is already known.
+- **Only the scanners a lane can use.** Before installing, the action asks each selected lane's path
+  gates (a `.git`, the files it reads, a source of its languages) whether it can run on this
+  checkout. `commitwork run` skips a lane whose gates fail whatever is installed, so its scanner is
+  not installed for it. On the dirty scan canary `fast` installs 3 scanners instead of 8 and `all`
+  21 instead of 41; on this repository, 6 instead of 8 and 28 instead of 41.
+- **Installs kept between runs.** Release binaries, pipx environments and Go binaries install into
+  the action's own `~/.cache/commitwork-tools`, which is cached, keyed on the runner image, the
+  install catalogue, the pins and the scanner list. Only what the action installed is cached, not
+  the runner's preinstalled pipx tools. A restored scanner is still checked by `setup` before it is
+  used. Lane results and parses are cached per job, and every run saves its own.
+- **Lane results kept between runs.** Lanes that declare `reuse` (CodeQL, Joern, cppcheck) restore
+  their last result when the key, which covers every input the lane reads, has not changed
+  ([`bin/lib/lane-reuse.mjs`](bin/lib/lane-reuse.mjs)). Any other change runs the lane.
+- **Parses kept between runs.** The pipeline caches each file's parse by its content, so only
+  changed files are lexed again. On this repository (4,963 source files) the pipeline took 4.2 s of
+  CPU cold and 0.36 s with the cache warm, measured with `process.cpuUsage()` and written to
+  `pipeline.json` in the report directory.
+
+**The pipeline.** Between the SARIF export and the upload, [`bin/lib/action-pipeline.mjs`](bin/lib/action-pipeline.mjs)
+runs nine stages and writes what each found to `pipeline.json` and to the SARIF.
+1. **Parse:** every source file, lexed by [`bin/lib/source-nodes.mjs`](bin/lib/source-nodes.mjs) with comments and strings masked. When the baseline found nothing, only the files the change touched are read.
+2. **Languages:** each file's language, and whether it was lexed, read as a whole file only, or could not be read (`void`, never guessed).
+3. **Site map:** functions, methods and classes with their lines and calls, routes (Express, Flask, FastAPI, Spring, Go, Rust, WordPress) and request-input lines.
+4. **Weaknesses per node:** each result attached to the innermost node holding its line.
+5. **Chains into findings:** weak nodes joined when one calls the other directly or through one node, as one `CWF-` finding with the highest level among its results (never a new one) and the route or input it is reachable from.
+6. **Mapping:** the commitwork class (CW, from [`manifests/semgrep-classes`](manifests/semgrep-classes)) and CWE ids from the rule, the class manifest or `monitor/ruleId-cwe.json`. A rule that asserts neither stays unmapped and is counted; its name is not read for a CWE.
+7. **Remediation:** the rule from [`manifests/remediation-rules.json`](manifests/remediation-rules.json), class first, then CWE, with what it closes, the class it could introduce and how to verify it.
+8. **Dismissals:** the dismissals file (below).
+9. **Exclusions:** `commitwork-exclude-*` markers in code comments (below).
+
+A stage that cannot run leaves the SARIF as the baseline wrote it and says why in a warning, so a
+pipeline failure never hides a result.
+
+**Dismissals.** `.commitwork/dismissals.json` records judgements on findings:
+`{"version": 1, "dismissals": [{"rule": "secrets/generic", "file": "test/**", "reason": "test fixtures hold fake keys", "expires": "2027-06-30"}]}`.
+Each entry needs a `reason` and an `id` (a result's identity or a `CWF-` finding) or a `file`
+(exact, or a directory ending in `/**`), so none can match everything; `rule`, `id` and `file` must
+all match. An expired entry no longer applies and is listed. A dismissed result keeps its place in
+the SARIF with an external, accepted suppression and does not count toward `fail-on`. On a pull
+request the file is read from the base commit, so a change cannot dismiss its own findings; when the
+base cannot be read, nothing is dismissed.
+
+**Exclusion markers.** A comment marks code a reviewer has looked at:
+`// commitwork-exclude-next-line[CWE-78]: runs a fixed command`, `commitwork-exclude-line`, or a
+`commitwork-exclude-start: reason` / `commitwork-exclude-end` block. The scope in brackets may name
+CW classes, CWEs or rule ids and leaves the marker covering every result when absent. A reason is
+required; a marker without one, an unclosed block or a stray end is refused and reported. A marker
+already on the base branch gives the result an in-source, accepted suppression. One the pull
+request adds is recorded as `underReview`, listed in the job summary, and still counts toward
+`fail-on` until it merges.
 
 **How the step ends.** `commitwork run` exits 0 whatever it found, 1 when a lane failed to execute
 and 2 when it could not run. The action therefore judges findings from the SARIF, against

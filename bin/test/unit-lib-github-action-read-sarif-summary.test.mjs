@@ -79,7 +79,7 @@ test('counts levels and splits notifications for a valid SARIF run', () => {
     };
     writeFileSync(p, JSON.stringify(sarif));
     const r = readSarifSummary(p);
-    assert.deepEqual(r, { state: "ok", results: 7, levels: { error: 2, warning: 1, note: 3 }, unmeasured: [{ lane: "lane-a", level: "warning", text: "warn text" }], reduced: [{ lane: "lane-b", level: "error", text: "err text" }, { lane: "lane-c", level: "note", text: "note text" }], undetermined: 2 });
+    assert.deepEqual(r, { state: "ok", results: 7, levels: { error: 2, warning: 1, note: 3 }, unmeasured: [{ lane: "lane-a", level: "warning", text: "warn text" }], reduced: [{ lane: "lane-b", level: "error", text: "err text" }, { lane: "lane-c", level: "note", text: "note text" }], undetermined: 2, suppressed: { accepted: 0, underReview: 0 }, pipeline: null });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -92,7 +92,7 @@ test('handles missing invocations and properties gracefully', () => {
     const sarif = { runs: [{ results: [{ level: 'error' }] }] };
     writeFileSync(p, JSON.stringify(sarif));
     const r = readSarifSummary(p);
-    assert.deepEqual(r, { state: "ok", results: 1, levels: { error: 1, warning: 0, note: 0 }, unmeasured: [], reduced: [], undetermined: 0 });
+    assert.deepEqual(r, { state: "ok", results: 1, levels: { error: 1, warning: 0, note: 0 }, unmeasured: [], reduced: [], undetermined: 0, suppressed: { accepted: 0, underReview: 0 }, pipeline: null });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

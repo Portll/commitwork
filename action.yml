@@ -35,6 +35,18 @@ inputs:
     description: "'true' passes --trust-repo-manifest, letting lanes that execute a script the scanned repository supplies run. Leave 'false' for any checkout whose contents you did not write."
     required: false
     default: 'false'
+  cache:
+    description: "'true' keeps scanner installs, lane results whose inputs did not change, and source parses between runs with actions/cache; 'false' starts every run cold. A cached result is used only when its key, which covers everything the lane reads, matches."
+    required: false
+    default: 'true'
+  pipeline:
+    description: "'true' runs the analysis pipeline over the SARIF before upload: source parse, languages, site map, weaknesses per node, chains into findings, CW class and CWE, remediation rules, dismissals and exclusion markers. 'false' uploads the baseline's SARIF as it is."
+    required: false
+    default: 'true'
+  dismissals:
+    description: Path of the dismissals file, relative to the scanned repository. On a pull request it is read from the base commit, so a change cannot dismiss its own findings.
+    required: false
+    default: '.commitwork/dismissals.json'
 
 outputs:
   sarif:
@@ -70,6 +82,9 @@ runs:
         INPUT_FAIL_ON_UNMEASURED: ${{ inputs.fail-on-unmeasured }}
         INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
         INPUT_TRUST_REPO_MANIFEST: ${{ inputs.trust-repo-manifest }}
+        INPUT_CACHE: ${{ inputs.cache }}
+        INPUT_PIPELINE: ${{ inputs.pipeline }}
+        INPUT_DISMISSALS: ${{ inputs.dismissals }}
       run: |
         set -euo pipefail
         bad() { echo "::error::commitwork: $1"; exit 2; }
@@ -79,7 +94,9 @@ runs:
         case "$INPUT_SARIF" in -*) bad "sarif must not begin with a dash" ;; esac
         case "$INPUT_PATH$INPUT_SARIF" in *$'\n'*|*$'\r'*) bad "path and sarif must be one line" ;; esac
         case "$INPUT_FAIL_ON" in error|warning|note|none) ;; *) bad "fail-on must be error, warning, note or none" ;; esac
-        for pair in "upload-sarif=$INPUT_UPLOAD_SARIF" "fail-on-unmeasured=$INPUT_FAIL_ON_UNMEASURED" "trust-repo-manifest=$INPUT_TRUST_REPO_MANIFEST"; do
+        # Inside the repository: no leading slash or dash, no .. segment, one line.
+        case "$INPUT_DISMISSALS" in ''|/*|-*|..|../*|*/..|*/../*|*$'\n'*|*$'\r'*) bad "dismissals must be a path inside the repository" ;; esac
+        for pair in "upload-sarif=$INPUT_UPLOAD_SARIF" "fail-on-unmeasured=$INPUT_FAIL_ON_UNMEASURED" "trust-repo-manifest=$INPUT_TRUST_REPO_MANIFEST" "cache=$INPUT_CACHE" "pipeline=$INPUT_PIPELINE"; do
           case "${pair#*=}" in true|false) ;; *) bad "${pair%%=*} must be true or false" ;; esac
         done
         case "$INPUT_INSTALL_TOOLS" in
@@ -91,6 +108,65 @@ runs:
       with:
         node-version: '26'
 
+    # Before anything is installed: which scanners the lanes that can run here need, and the cache keys.
+    # A lane whose path gates cannot pass on this checkout is skipped by `commitwork run` whatever is
+    # installed, so its scanner is not installed for it. Nothing is dropped: every lane still runs or
+    # is reported exactly as before.
+    - name: Plan the run
+      id: plan
+      shell: bash
+      env:
+        INPUT_CHECKS: ${{ inputs.checks }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
+        ACTION_PATH: ${{ github.action_path }}
+        HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
+        WORKSPACE: ${{ github.workspace }}
+        TEMP_DIR: ${{ runner.temp }}
+      run: |
+        set -euo pipefail
+        case "$INPUT_PATH" in /*) repo="$INPUT_PATH" ;; *) repo="$WORKSPACE/$INPUT_PATH" ;; esac
+        tools=""
+        case "$INPUT_INSTALL_TOOLS" in
+          false) ;;
+          true)
+            if [ -d "$repo" ]; then
+              tools=$(CW_REPORT_DIR="$TEMP_DIR/commitwork/tools" node "$HELPER_PATH" tools "$INPUT_CHECKS" "$repo")
+            else
+              tools=$(CW_REPORT_DIR="$TEMP_DIR/commitwork/tools" node "$HELPER_PATH" tools "$INPUT_CHECKS")
+            fi ;;
+          *) tools="$INPUT_INSTALL_TOOLS" ;;
+        esac
+        # The install cache holds binaries and virtualenvs built on one runner image, so the image is in
+        # its key; so are the install catalogue, the pins and the list of scanners.
+        # Hashed with node, which every runner has: macOS ships no sha256sum.
+        hash16() { node -e 'const c=[];process.stdin.on("data",(b)=>c.push(b)).on("end",()=>process.stdout.write(require("crypto").createHash("sha256").update(Buffer.concat(c)).digest("hex").slice(0,16)))'; }
+        pins=$(cat "$ACTION_PATH/manifests/install-catalog.json" "$ACTION_PATH/manifests/tool-pins.json" | hash16)
+        list=$(printf '%s' "$tools" | hash16)
+        image="${ImageOS:-${RUNNER_OS:-unknown}}-${ImageVersion:-unknown}-${RUNNER_ARCH:-unknown}"
+        scope=$(printf '%s\n%s\n%s' "$INPUT_CHECKS" "$INPUT_PATH" "$INPUT_INSTALL_TOOLS" | hash16)
+        tools_dir="$HOME/.cache/commitwork-tools"
+        {
+          echo "tools=$tools"
+          echo "tools-key=commitwork-tools-v1-$image-$pins-$list"
+          # One state cache per job and scope. Every run saves its own (the run id is in the key) and
+          # restores the newest earlier one by prefix: a key per commit let whichever job finished
+          # first claim it, so a job with other tools inherited its parses and the next run saved nothing.
+          echo "state-prefix=commitwork-state-v1-${RUNNER_OS:-unknown}-${GITHUB_JOB:-job}-$scope-"
+          echo "state-key=commitwork-state-v1-${RUNNER_OS:-unknown}-${GITHUB_JOB:-job}-$scope-${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}"
+          # `commitwork setup` installs into a directory of the action's own, so the cache holds the
+          # scanners asked for and nothing the runner image already had (its own pipx home is 136 MB
+          # and root-owned, slower to restore than the install it would save).
+          echo "tools-dir=$tools_dir"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore installed scanners
+      if: inputs.install-tools != 'false' && inputs.cache == 'true' && steps.plan.outputs.tools != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.plan.outputs.tools-dir }}
+        key: ${{ steps.plan.outputs.tools-key }}
+
     # Release pins with a publisher signature (opengrep, trufflehog) install only when cosign
     # verifies them, and runners do not ship cosign; without it those lanes would never measure.
     - name: Install cosign
@@ -101,22 +177,21 @@ runs:
       if: inputs.install-tools != 'false'
       shell: bash
       env:
-        INPUT_CHECKS: ${{ inputs.checks }}
-        INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
+        PLANNED_TOOLS: ${{ steps.plan.outputs.tools }}
+        TOOLS_DIR: ${{ steps.plan.outputs.tools-dir }}
         CLI_PATH: ${{ github.action_path }}/bin/commitwork.mjs
-        HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
         TEMP_DIR: ${{ runner.temp }}
       run: |
         set -euo pipefail
-        tools="$INPUT_INSTALL_TOOLS"
-        if [ "$tools" = true ]; then
-          tools=$(CW_REPORT_DIR="$TEMP_DIR/commitwork/tools" node "$HELPER_PATH" tools "$INPUT_CHECKS")
-        fi
+        # Release binaries, pipx and go all install under the action's tools directory, which is cached.
+        export CW_SETUP_BIN_DIR="$TOOLS_DIR/bin" PIPX_HOME="$TOOLS_DIR/pipx" PIPX_BIN_DIR="$TOOLS_DIR/bin" GOBIN="$TOOLS_DIR/bin"
+        export PATH="$TOOLS_DIR/bin:$PATH"
+        tools="$PLANNED_TOOLS"
         if [ -z "$tools" ]; then
-          echo "commitwork: the selected lanes require no catalogued scanner"
+          echo "commitwork: the lanes that can run on this checkout require no catalogued scanner"
           exit 0
         fi
-        echo "commitwork: installing $tools"
+        echo "commitwork: installing $tools (a scanner restored from the cache is verified and kept)"
         rc=0
         CW_REPORT_DIR="$TEMP_DIR/commitwork/setup" node "$CLI_PATH" setup --yes --only "$tools" < /dev/null || rc=$?
         # 20 an install failed, 21 one needs an administrator. A lane whose scanner is missing does not
@@ -126,6 +201,16 @@ runs:
           20|21) echo "::warning::commitwork: setup did not install every scanner asked for (exit $rc); the lanes that need one will not measure" ;;
           *) exit "$rc" ;;
         esac
+
+    # Lane results whose key matched (lane-reuse.mjs) and source parses keyed by content, from the
+    # latest run on this branch or the base branch.
+    - name: Restore lane results and parses
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/commitwork-cache
+        key: ${{ steps.plan.outputs.state-key }}
+        restore-keys: ${{ steps.plan.outputs.state-prefix }}
 
     - name: Run the baseline
       id: run
@@ -138,6 +223,11 @@ runs:
         INPUT_FAIL_ON_UNMEASURED: ${{ inputs.fail-on-unmeasured }}
         INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
         INPUT_TRUST_REPO_MANIFEST: ${{ inputs.trust-repo-manifest }}
+        INPUT_CACHE: ${{ inputs.cache }}
+        INPUT_PIPELINE: ${{ inputs.pipeline }}
+        INPUT_DISMISSALS: ${{ inputs.dismissals }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        TOOLS_DIR: ${{ steps.plan.outputs.tools-dir }}
         CLI_PATH: ${{ github.action_path }}/bin/commitwork.mjs
         HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
         WORKSPACE: ${{ github.workspace }}
@@ -155,7 +245,14 @@ runs:
         # An earlier run's file must not be judged as this one's when the export fails.
         rm -f -- "$sarif"
         mkdir -p "$work/run/$slug" "$work/cwd"
-        if [ "$INPUT_INSTALL_TOOLS" != false ]; then export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"; fi
+        if [ "$INPUT_INSTALL_TOOLS" != false ]; then export PATH="$TOOLS_DIR/bin:$HOME/.local/bin:${PIPX_BIN_DIR:-$HOME/.local/bin}:${GOBIN:-${GOPATH:-$HOME/go}/bin}:$PATH"; fi
+        state=""
+        if [ "$INPUT_CACHE" = true ]; then
+          state="$TEMP_DIR/commitwork-cache"
+          mkdir -p "$state/lanes" "$state/parse"
+          # Reuse is keyed on every input a lane reads (bin/lib/lane-reuse.mjs); a lane that declares none always runs.
+          export CW_LANE_REUSE=on CW_LANE_CACHE="$state/lanes"
+        fi
 
         # The bundled baseline only. A repo-local commitwork.json is never read, and repo-supplied
         # scripts run only when the caller opts in; an inherited trust variable does not opt in.
@@ -175,6 +272,26 @@ runs:
           echo "report-dir=$work/run/$slug"
           echo "repo=$repo"
         } >> "$GITHUB_OUTPUT"
+        if [ "$INPUT_PIPELINE" = true ] && [ "$xcode" -eq 0 ] && [ -f "$sarif" ]; then
+          base=-
+          case "$BASE_SHA" in
+            '') ;;
+            *[!0-9a-f]*) base=unavailable; echo "::warning::commitwork: the base commit is not a commit id; dismissals are not applied" ;;
+            *)
+              # A shallow checkout lacks the base commit; fetch it alone, with hooks off, to read the
+              # dismissals and the changed lines there. Without it dismissals are not applied.
+              if git -C "$repo" cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
+                || git -C "$repo" -c core.hooksPath=/dev/null -c core.fsmonitor=false fetch --quiet --no-tags --no-recurse-submodules --depth=1 origin "$BASE_SHA" < /dev/null; then
+                base="$BASE_SHA"
+              else
+                base=unavailable
+                echo "::warning::commitwork: the base commit could not be fetched; dismissals are not applied and no exclusion is marked as added"
+              fi ;;
+          esac
+          cache_dir=-
+          if [ -n "$state" ]; then cache_dir="$state/parse"; fi
+          node "$HELPER_PATH" pipeline "$sarif" "$work/run/$slug" "$repo" "$base" "$cache_dir" "$INPUT_DISMISSALS" < /dev/null
+        fi
         node "$HELPER_PATH" report "$sarif" "$code" "$xcode" "$INPUT_FAIL_ON" "$INPUT_FAIL_ON_UNMEASURED"
 
     - name: Upload the SARIF to code scanning
