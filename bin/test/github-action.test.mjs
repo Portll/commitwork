@@ -175,7 +175,7 @@ function sandbox(fixture = null) {
 // fact: GitHub runs a composite `shell: bash` step as `bash --noprofile --norc -eo pipefail <file>` (expiry: if GitHub changes it, prev: unknown)
 function runStep(step, sb, { inputs = {}, env = {}, outputs = {} } = {}) {
   const ctx = { 'github.action_path': CW, 'github.workspace': sb.ws, 'runner.temp': sb.runner, 'github.event.pull_request.base.sha': '',
-    'steps.plan.outputs.tools': '' };
+    'steps.plan.outputs.tools': '', 'steps.plan.outputs.tools-dir': join(sb.dir, 'tools') };
   for (const [k, v] of Object.entries(INPUTS)) ctx[`inputs.${k}`] = k in inputs ? inputs[k] : (v.default ?? '');
   // A bare name is the run step's output; a dotted one names its context in full (steps.plan.outputs.tools, github.…).
   for (const [k, v] of Object.entries(outputs)) ctx[k.includes('.') ? k : `steps.run.outputs.${k}`] = v;
@@ -203,6 +203,20 @@ const treeHash = (dir) => {
   return h.digest('hex');
 };
 const onPath = (tool, sb) => spawnSync('sh', ['-c', 'command -v "$1"', 'sh', tool], { env: { PATH: [sb.bin, '/usr/bin', '/bin'].join(delimiter) } }).status === 0;
+
+test('the plan gives each job its own state cache, saved by every run, and a tools directory of its own', posix, () => {
+  const sb = sandbox();
+  const step = stepNamed('Plan the run');
+  const plan = (env) => runStep(step, sb, { env: { HOME: sb.dir, RUNNER_OS: 'Linux', GITHUB_SHA: 'abc', GITHUB_RUN_ATTEMPT: '1', ...env } }).out;
+  const a = plan({ GITHUB_JOB: 'bare', GITHUB_RUN_ID: '7' });
+  const b = plan({ GITHUB_JOB: 'with-tools', GITHUB_RUN_ID: '7' });
+  const later = plan({ GITHUB_JOB: 'bare', GITHUB_RUN_ID: '8' });
+  assert.notEqual(a['state-prefix'], b['state-prefix'], 'two jobs on one commit would share one cache, and the first to finish would claim it');
+  assert.equal(a['state-prefix'], later['state-prefix'], 'a later run restores the earlier one by prefix');
+  assert.notEqual(a['state-key'], later['state-key'], 'a key per commit is saved once; a key per run is saved by every run');
+  assert.ok(a['state-key'].startsWith(a['state-prefix']));
+  assert.equal(a['tools-dir'], join(sb.dir, '.cache', 'commitwork-tools'), 'the cache holds only what the action installed');
+});
 
 test('the input check refuses a flag where a check belongs and every malformed value', posix, () => {
   const sb = sandbox();

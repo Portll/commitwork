@@ -430,9 +430,11 @@ measured, exactly as before; the savings come from not doing work whose answer i
   checkout. `commitwork run` skips a lane whose gates fail whatever is installed, so its scanner is
   not installed for it. On the dirty scan canary `fast` installs 3 scanners instead of 8 and `all`
   21 instead of 41; on this repository, 6 instead of 8 and 28 instead of 41.
-- **Installs kept between runs.** Release binaries, pipx environments and Go binaries are cached,
-  keyed on the runner image, the install catalogue, the pins and the scanner list. A restored
-  scanner is still checked by `setup` before it is used.
+- **Installs kept between runs.** Release binaries, pipx environments and Go binaries install into
+  the action's own `~/.cache/commitwork-tools`, which is cached, keyed on the runner image, the
+  install catalogue, the pins and the scanner list. Only what the action installed is cached, not
+  the runner's preinstalled pipx tools. A restored scanner is still checked by `setup` before it is
+  used. Lane results and parses are cached per job, and every run saves its own.
 - **Lane results kept between runs.** Lanes that declare `reuse` (CodeQL, Joern, cppcheck) restore
   their last result when the key, which covers every input the lane reads, has not changed
   ([`bin/lib/lane-reuse.mjs`](bin/lib/lane-reuse.mjs)). Any other change runs the lane.

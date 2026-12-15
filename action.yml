@@ -142,24 +142,27 @@ runs:
         pins=$(cat "$ACTION_PATH/manifests/install-catalog.json" "$ACTION_PATH/manifests/tool-pins.json" | sha256sum | cut -c1-16)
         list=$(printf '%s' "$tools" | sha256sum | cut -c1-16)
         image="${ImageOS:-${RUNNER_OS:-unknown}}-${ImageVersion:-unknown}-${RUNNER_ARCH:-unknown}"
-        delim="commitwork_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+        scope=$(printf '%s\n%s\n%s' "$INPUT_CHECKS" "$INPUT_PATH" "$INPUT_INSTALL_TOOLS" | sha256sum | cut -c1-16)
+        tools_dir="$HOME/.cache/commitwork-tools"
         {
           echo "tools=$tools"
           echo "tools-key=commitwork-tools-v1-$image-$pins-$list"
-          echo "state-prefix=commitwork-state-v1-${RUNNER_OS:-unknown}-$INPUT_CHECKS-"
-          echo "state-key=commitwork-state-v1-${RUNNER_OS:-unknown}-$INPUT_CHECKS-${GITHUB_SHA:-none}"
-          # Where `commitwork setup` puts what it installs without root: release binaries, pipx, go.
-          echo "tool-paths<<$delim"
-          printf '%s\n' "${CW_SETUP_BIN_DIR:-$HOME/.local/bin}" "${PIPX_HOME:-$HOME/.local/share/pipx}" \
-            "${PIPX_BIN_DIR:-$HOME/.local/bin}" "${GOBIN:-${GOPATH:-$HOME/go}/bin}" | sort -u
-          echo "$delim"
+          # One state cache per job and scope. Every run saves its own (the run id is in the key) and
+          # restores the newest earlier one by prefix: a key per commit let whichever job finished
+          # first claim it, so a job with other tools inherited its parses and the next run saved nothing.
+          echo "state-prefix=commitwork-state-v1-${RUNNER_OS:-unknown}-${GITHUB_JOB:-job}-$scope-"
+          echo "state-key=commitwork-state-v1-${RUNNER_OS:-unknown}-${GITHUB_JOB:-job}-$scope-${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}"
+          # `commitwork setup` installs into a directory of the action's own, so the cache holds the
+          # scanners asked for and nothing the runner image already had (its own pipx home is 136 MB
+          # and root-owned, slower to restore than the install it would save).
+          echo "tools-dir=$tools_dir"
         } >> "$GITHUB_OUTPUT"
 
     - name: Restore installed scanners
       if: inputs.install-tools != 'false' && inputs.cache == 'true' && steps.plan.outputs.tools != ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.plan.outputs.tool-paths }}
+        path: ${{ steps.plan.outputs.tools-dir }}
         key: ${{ steps.plan.outputs.tools-key }}
 
     # Release pins with a publisher signature (opengrep, trufflehog) install only when cosign
@@ -173,10 +176,14 @@ runs:
       shell: bash
       env:
         PLANNED_TOOLS: ${{ steps.plan.outputs.tools }}
+        TOOLS_DIR: ${{ steps.plan.outputs.tools-dir }}
         CLI_PATH: ${{ github.action_path }}/bin/commitwork.mjs
         TEMP_DIR: ${{ runner.temp }}
       run: |
         set -euo pipefail
+        # Release binaries, pipx and go all install under the action's tools directory, which is cached.
+        export CW_SETUP_BIN_DIR="$TOOLS_DIR/bin" PIPX_HOME="$TOOLS_DIR/pipx" PIPX_BIN_DIR="$TOOLS_DIR/bin" GOBIN="$TOOLS_DIR/bin"
+        export PATH="$TOOLS_DIR/bin:$PATH"
         tools="$PLANNED_TOOLS"
         if [ -z "$tools" ]; then
           echo "commitwork: the lanes that can run on this checkout require no catalogued scanner"
@@ -218,6 +225,7 @@ runs:
         INPUT_PIPELINE: ${{ inputs.pipeline }}
         INPUT_DISMISSALS: ${{ inputs.dismissals }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        TOOLS_DIR: ${{ steps.plan.outputs.tools-dir }}
         CLI_PATH: ${{ github.action_path }}/bin/commitwork.mjs
         HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
         WORKSPACE: ${{ github.workspace }}
@@ -235,7 +243,7 @@ runs:
         # An earlier run's file must not be judged as this one's when the export fails.
         rm -f -- "$sarif"
         mkdir -p "$work/run/$slug" "$work/cwd"
-        if [ "$INPUT_INSTALL_TOOLS" != false ]; then export PATH="$HOME/.local/bin:${PIPX_BIN_DIR:-$HOME/.local/bin}:${GOBIN:-${GOPATH:-$HOME/go}/bin}:$PATH"; fi
+        if [ "$INPUT_INSTALL_TOOLS" != false ]; then export PATH="$TOOLS_DIR/bin:$HOME/.local/bin:${PIPX_BIN_DIR:-$HOME/.local/bin}:${GOBIN:-${GOPATH:-$HOME/go}/bin}:$PATH"; fi
         state=""
         if [ "$INPUT_CACHE" = true ]; then
           state="$TEMP_DIR/commitwork-cache"
