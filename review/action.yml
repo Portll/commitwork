@@ -28,7 +28,7 @@ inputs:
     required: false
     default: 'diff'
   github-token:
-    description: The token to post with; needs `pull-requests: write`. The default is the job's GITHUB_TOKEN.
+    description: "The token to post with; needs `pull-requests: write`. The default is the job's GITHUB_TOKEN."
     required: false
     default: ${{ github.token }}
 
