@@ -88,6 +88,12 @@ test('every class rule maps to a CW class with CWEs, and every remediation rule 
     assert.ok(r.closes.length, `${k} closes nothing`);
     for (const x of r.raises) assert.ok(/^CWE-\d+$/.test(x.id) && x.when, `${k} raises without an id and a circumstance`);
   }
+  // The table goes through its schema: a rule with no action, or a CWE key that is not one, is refused.
+  const bad = join(mkdtempSync(join(tmpdir(), 'cw-rem-')), 'r.json');
+  writeFileSync(bad, JSON.stringify({ version: 1, cw: {}, cwe: { 'CWE-79': { closes: ['CWE-79'], raises: [] } } }));
+  assert.throws(() => loadRemediationRules(bad), /not a valid remediation rule table/);
+  writeFileSync(bad, JSON.stringify({ version: 1, cw: {}, cwe: { xss: { action: 'x', closes: ['CWE-79'], raises: [] } } }));
+  assert.throws(() => loadRemediationRules(bad), /not a valid remediation rule table/);
 });
 
 // ── the pipeline, over a small git repository ───────────────────────────────

@@ -17,6 +17,11 @@
 // pull request changed (to audit any exclusion markers it adds). The parse cache is keyed on the
 // file's bytes and PARSER_VERSION, so a cached entry is the same answer a fresh parse would give.
 //
+// env, read at call time: CW_NOW (pins every timestamp the pipeline writes), CW_SEMGREP_CLASSES_DIR
+//   (the class manifests, default manifests/semgrep-classes), CW_RULE_CWE (the per-engine rule to
+//   CWE tables, default monitor/ruleId-cwe.json), CW_REMEDIATION_RULES (the remediation rule
+//   table, default manifests/remediation-rules.json, refused unless it fits its schema).
+//
 // WHAT IT REFUSES TO DO.
 //   It never mints a severity: a finding's level is the highest of its results' own levels.
 //   It never infers a CWE from a rule's name: a CWE comes from the rule, the class manifest or
@@ -33,8 +38,9 @@ import { closeSync, constants as fsc, existsSync, fstatSync, openSync, readFileS
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeAtomic } from '../../monitor/lockfile.mjs';
-import { cweOf, localRuleId, ruleIndex, effectiveLevel } from '../../monitor/sarif-read.mjs';
+import { cweOf, localRuleId, ruleIndex, effectiveLevel, readSarif } from '../../monitor/sarif-read.mjs';
 import { nowISO } from '../../lib/clock.mjs';
+import { validateAgainstSchema } from '../../lib/json-schema.mjs';
 import { scannedGit } from './git-env.mjs';
 import { FINGERPRINT_KEY } from './sarif-export.mjs';
 import { PARSER_VERSION, MAX_FILE_BYTES, maybeSource, parseSource } from './source-nodes.mjs';
@@ -107,10 +113,8 @@ export function loadRuleCwe(path = process.env.CW_RULE_CWE || join(ROOT, 'monito
 
 export function loadRemediationRules(path = process.env.CW_REMEDIATION_RULES || join(ROOT, 'manifests/remediation-rules.json')) {
   const doc = JSON.parse(readFileSync(path, 'utf8'));
-  if (doc.version !== 1 || typeof doc.cw !== 'object' || typeof doc.cwe !== 'object') throw new Error(`${path}: not a version 1 remediation rule table`);
-  for (const [k, r] of [...Object.entries(doc.cw), ...Object.entries(doc.cwe)]) {
-    if (!r.action || !Array.isArray(r.closes) || !Array.isArray(r.raises)) throw new Error(`${path}: rule ${k} needs action, closes and raises`);
-  }
+  const v = validateAgainstSchema(doc, { path: join(ROOT, 'schema/remediation-rules.schema.json') });
+  if (v.errors.length) throw new Error(`${path}: not a valid remediation rule table: ${v.errors[0]}`);
   return doc;
 }
 
@@ -460,7 +464,7 @@ export function runPipeline(sarif, { repo, base = null, cacheDir = null, dismiss
   };
   for (const ks of groups.values()) mk(ks.flatMap((k) => byNode.get(k)), ks);
   for (const r of rows) if (!r.key) mk([r], []);
-  findings.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || b.results - a.results || cmp(a.id, b.id));
+  findings.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || (b.results - a.results) || cmp(a.id, b.id));
   timing.chains = since(t);
   stages.chains = { ran: true, findings: findings.length, chained: findings.filter((f) => f.nodes.length > 1).length, reachableFromEntry: findings.filter((f) => f.reachableFrom).length };
 
@@ -604,6 +608,11 @@ function finish(sarif, report, cacheDir, used) {
 /** Reads the SARIF, runs the pipeline, and writes the enriched SARIF, pipeline.json and the parse cache atomically. */
 export function runPipelineFiles({ sarifPath, reportDir, repo, base = null, cacheDir = null, dismissals = DISMISSALS_DEFAULT, env = process.env }) {
   const t0 = process.cpuUsage();
+  // The shared reader classifies the document first: an absent, empty, unparseable or runs-less file is
+  // refused here, never enriched as an empty scan. tool-failed is a valid document whose lanes the export
+  // already names as unmeasured, so it is enriched like ok.
+  const doc = readSarif(sarifPath);
+  if (doc.state !== 'ok' && doc.state !== 'tool-failed') throw new Error(`the SARIF log is ${doc.state}: ${doc.reason}`);
   const sarif = JSON.parse(readFileSync(sarifPath, 'utf8'));
   const out = runPipeline(sarif, { repo: resolve(repo), base, cacheDir, dismissals, env });
   if (out.cache) writeAtomic(join(out.cache.dir, 'parse-cache.json'), JSON.stringify({ parser: PARSER_VERSION, pipeline: PIPELINE_VERSION, entries: out.cache.entries }), { mkdir: true });
