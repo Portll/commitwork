@@ -1,4 +1,4 @@
-name: GitHub Action
+name: Action self-test
 
 # Runs action.yml from this checkout (`uses: ./`) over the dirty scan canary, on a hosted runner.
 # bin/test/github-action.test.mjs runs the same steps under bash on every suite run; this is the
@@ -49,7 +49,7 @@ permissions:
 
 jobs:
   bare:
-    name: The action with no scanner installed
+    name: No scanners installed
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -86,7 +86,7 @@ jobs:
           '
 
   with-tools:
-    name: The action with the fast group's scanners installed
+    name: Fast scanners installed
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
