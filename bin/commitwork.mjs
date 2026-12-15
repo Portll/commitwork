@@ -699,6 +699,12 @@ export function toolPrefixes(check, home) {
     const real = realOr(p);
     const prefix = dirname(dirname(real));
     out.push(prefix === '/' || prefix === home ? dirname(real) : prefix);
+    // A tool reached through a link (pipx puts a link in its bin directory) is invoked by the link's
+    // path, so the directory holding the link has to be readable too, or the lane sees "not found".
+    if (real !== p) {
+      const linkDir = dirname(p);
+      if (linkDir !== '/' && linkDir !== home) out.push(linkDir);
+    }
   }
   return [...new Set(out)];
 }
