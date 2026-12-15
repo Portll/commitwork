@@ -123,10 +123,21 @@ export const SEMGREP_STORE = '~/.semgrep';
 
 // fact: a sandboxed Semgrep lane keeps its settings, log and version cache inside the declared ~/.semgrep / Semgrep puts them under XDG_CONFIG_HOME and XDG_CACHE_HOME when those name a directory, which every GitHub runner sets, and there it wrote outside the declared roots and died at "Read-only file system" before scanning (expiry: never, prev: broken)
 // An inherited value does not win here as it does for JAVA_HOME: a path outside the declared store is one the sandbox denies.
+export const OPENGREP_STORE = '~/.opengrep';
+
+// fact: Opengrep has the same failure under the same runner / 1.30.0 still reads SEMGREP_SETTINGS_FILE and SEMGREP_LOG_FILE but defaults them to $XDG_CONFIG_HOME/.opengrep, and the Action self-test died at "Read-only file system: '/home/runner/.config/.opengrep'" before scanning; it has no version cache to pin (expiry: on an Opengrep bump that renames the variables, prev: broken)
 export function laneSemgrepEnv(check, home) {
-  if (!(check.requires?.tools || []).includes('semgrep') || !(check.sandboxExtraWrites || []).includes(SEMGREP_STORE)) return {};
-  const store = `${home}/.semgrep`;
-  return { SEMGREP_SETTINGS_FILE: `${store}/settings.yml`, SEMGREP_LOG_FILE: `${store}/semgrep.log`, SEMGREP_VERSION_CACHE_PATH: `${store}/semgrep_version` };
+  const tools = check.requires?.tools || [];
+  const writes = check.sandboxExtraWrites || [];
+  if (tools.includes('semgrep') && writes.includes(SEMGREP_STORE)) {
+    const store = `${home}/.semgrep`;
+    return { SEMGREP_SETTINGS_FILE: `${store}/settings.yml`, SEMGREP_LOG_FILE: `${store}/semgrep.log`, SEMGREP_VERSION_CACHE_PATH: `${store}/semgrep_version` };
+  }
+  if (tools.includes('opengrep') && writes.includes(OPENGREP_STORE)) {
+    const store = `${home}/.opengrep`;
+    return { SEMGREP_SETTINGS_FILE: `${store}/settings.yml`, SEMGREP_LOG_FILE: `${store}/semgrep.log` };
+  }
+  return {};
 }
 
 // Tools whose entry point is a CPython script, MEASURED by reading the installed shebang rather

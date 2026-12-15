@@ -259,7 +259,7 @@ test('every release entry declares what publisher signature it was measured to c
       assert.match(s.checkedAt || s.verifiedAt || '', /^\d{4}-\d{2}-\d{2}$/, `${name}: the SAN reading is dated`);
       assert.ok(s.identity.startsWith('^') && s.identity.endsWith('$'), `${name}: identity is anchored at both ends`);
       const re = new RegExp(s.identity);
-      const [owner, repo] = release.repo.split('/');
+      const [owner] = release.repo.split('/');
       const san = `https://github.com/${release.repo}/.github/workflows/rolling-release.yml@refs/heads/main`;
       assert.match(san, re, `${name}: identity matches its own repo's release workflow`);
       assert.doesNotMatch(san.replace(`/${owner}/`, '/someone-else/'), re, `${name}: identity rejects a fork`);

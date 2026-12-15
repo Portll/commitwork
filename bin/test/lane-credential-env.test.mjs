@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { laneCredentialEnv, laneJavaEnv, laneSemgrepEnv, GH_STORE, SEMGREP_STORE } from '../lib/scanner-env.mjs';
+import { laneCredentialEnv, laneJavaEnv, laneSemgrepEnv, GH_STORE, SEMGREP_STORE, OPENGREP_STORE } from '../lib/scanner-env.mjs';
 
 const counting = (value) => {
   const fn = () => { fn.calls++; return value; };
@@ -78,5 +78,22 @@ test('every manifest lane that runs semgrep declares the store its pin points in
     assert.ok((c.sandboxExtraWrites || []).includes(SEMGREP_STORE), `${c.id} declares ${SEMGREP_STORE}`);
     assert.equal(Object.keys(laneSemgrepEnv(c, '/h')).length, 3, `${c.id} is pinned`);
     assert.ok(!(c.sandboxExtraWrites || []).some((w) => w.includes('semgrep_version')), `${c.id} declares no version cache outside the store`);
+  }
+});
+
+test('an Opengrep lane keeps its settings and log inside the declared ~/.opengrep', () => {
+  // Opengrep 1.30.0 reads Semgrep's variable names but defaults to $XDG_CONFIG_HOME/.opengrep, and
+  // every GitHub runner sets XDG_CONFIG_HOME: unpinned, the lane died at "Read-only file system:
+  // '/home/runner/.config/.opengrep'" before scanning (Action self-test, 2026-12-15).
+  const lane = { requires: { tools: ['opengrep'] }, sandboxExtraWrites: [OPENGREP_STORE] };
+  assert.deepEqual(laneSemgrepEnv(lane, '/home/runner'), {
+    SEMGREP_SETTINGS_FILE: '/home/runner/.opengrep/settings.yml',
+    SEMGREP_LOG_FILE: '/home/runner/.opengrep/semgrep.log',
+  });
+  assert.deepEqual(laneSemgrepEnv({ requires: { tools: ['opengrep'] } }, '/home/runner'), {}, 'no declared store, no pin into a path the sandbox denies');
+  const manifest = JSON.parse(readFileSync(new URL('../../manifests/security-baseline.json', import.meta.url), 'utf8'));
+  for (const c of manifest.checks.filter((x) => (x.requires?.tools || []).includes('opengrep'))) {
+    assert.ok((c.sandboxExtraWrites || []).includes(OPENGREP_STORE), `${c.id} declares ${OPENGREP_STORE}`);
+    assert.ok(laneSemgrepEnv(c, '/h').SEMGREP_LOG_FILE?.startsWith('/h/.opengrep/'), `${c.id} is pinned`);
   }
 });

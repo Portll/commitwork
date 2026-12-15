@@ -500,10 +500,10 @@ async function installRelease(row) {
     // verb, and the format is detected from the bytes rather than assumed from a flag.
     writeFileSync(join(tmp, a.asset), buf);
     // A `raw` pin is the binary itself (opengrep ships one per platform, no archive): the verified
-    // bytes are the binary, written under the tool's own name.
+    // asset just written is the binary, copied under the tool's own name.
     if (a.raw) {
       if (process.env.CW_SETUP_LICENSE_DIR) { console.log(red(`  ✗ ${row.name}: ${a.asset} is a bare binary with no licence file to copy`)); return false; }
-      writeFileSync(join(tmp, bin), buf);
+      if (a.asset !== bin) copyFileSync(join(tmp, a.asset), join(tmp, bin));
     }
     const x = a.raw ? { status: 0 } : spawnSync('tar', ['-xf', join(tmp, a.asset), '-C', tmp, bin], { stdio: 'ignore' });
     let extracted = x.status === 0 && existsSync(join(tmp, bin));
