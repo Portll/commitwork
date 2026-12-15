@@ -21,22 +21,28 @@ on:
       - action.yml
       - bin/commitwork.mjs
       - bin/lib/github-action.mjs
+      - bin/lib/action-pipeline.mjs
+      - bin/lib/source-nodes.mjs
       - bin/lib/sarif-export.mjs
       - bin/lib/sandbox.mjs
       - bin/lib/sandbox-net.mjs
       - bin/lib/scanner-env.mjs
       - manifests/security-baseline.json
+      - manifests/remediation-rules.json
       - .github/workflows/github-action.yml
   pull_request:
     paths:
       - action.yml
       - bin/commitwork.mjs
       - bin/lib/github-action.mjs
+      - bin/lib/action-pipeline.mjs
+      - bin/lib/source-nodes.mjs
       - bin/lib/sarif-export.mjs
       - bin/lib/sandbox.mjs
       - bin/lib/sandbox-net.mjs
       - bin/lib/scanner-env.mjs
       - manifests/security-baseline.json
+      - manifests/remediation-rules.json
       - .github/workflows/github-action.yml
   workflow_dispatch:
 

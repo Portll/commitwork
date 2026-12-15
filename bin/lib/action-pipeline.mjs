@@ -196,7 +196,9 @@ export function changedLines(repo, base) {
   if (base === false) return { files: null, why: 'the base commit is not available' };
   if (!base) return { files: null, why: 'no base commit' };
   if (!/^[0-9a-f]{7,64}$/i.test(base)) return { files: null, why: 'base is not a commit id' };
-  const r = scannedGit(repo, ['diff', '--no-color', '--no-ext-diff', '-U0', base, '--']);
+  // --relative: paths relative to the scanned path, as the SARIF's are, and nothing outside it. Without it a
+  // scanned subdirectory would see repository-root paths, match no result, and take every new marker as old.
+  const r = scannedGit(repo, ['diff', '--no-color', '--no-ext-diff', '--relative', '-U0', base, '--']);
   if (r.error || r.status !== 0) return { files: null, why: `git diff against the base failed: ${String(r.stderr || (r.error && r.error.message) || '').trim().split('\n')[0]}` };
   const files = new Map();
   let cur = null;
@@ -292,7 +294,8 @@ export function readDismissals(repo, path, base) {
   let raw;
   let from;
   if (base) {
-    const r = scannedGit(repo, ['show', `${base}:${rel}`]);
+    // ./ resolves the path from the scanned directory, which may be below the repository's root.
+    const r = scannedGit(repo, ['show', `${base}:./${rel}`]);
     if (r.error) return { entries: [], state: 'unread', why: `git could not run: ${r.error.message}` };
     if (r.status !== 0) {
       const err = String(r.stderr || '');
@@ -515,7 +518,8 @@ export function runPipeline(sarif, { repo, base = null, cacheDir = null, dismiss
       const lines = changed.files && changed.files.get(r.uri);
       // On a pull request whose base could not be read, no marker can be shown to predate the change,
       // so each is held under review: it still counts, rather than letting the change excuse itself.
-      const added = base === false || !!(lines && (lines.has(b.markerLine) || (b.marker === 'start' && lines.has(b.endLine))));
+      // The same holds when there is a base but git could not say what the change touched.
+      const added = base === false || (!!base && !changed.files) || !!(lines && (lines.has(b.markerLine) || (b.marker === 'start' && lines.has(b.endLine))));
       r.excluded = { ...b, added };
       break;
     }

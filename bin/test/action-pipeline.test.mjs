@@ -191,6 +191,29 @@ test('an exclusion marker already on the base is accepted; one the change adds i
   assert.equal(sarif.runs[0].results[0].suppressions[0].status, 'underReview');
 });
 
+test('a scanned subdirectory: markers the change adds are still seen, and dismissals are read from that directory', posix, () => {
+  const root = mkdtempSync(join(tmpdir(), 'cw-pipeline-sub-'));
+  git(root, 'init', '-q', '-b', 'main');
+  const dir = join(root, 'svc');
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  writeFileSync(join(dir, 'src', 'app.js'), ['function build(c) {', "  return exec('sh -c ' + c);", '}'].join('\n'));
+  mkdirSync(join(dir, '.commitwork'));
+  writeFileSync(join(dir, '.commitwork', 'dismissals.json'), JSON.stringify({ version: 1, dismissals: [{ rule: 'secrets/generic', file: 'test/**', reason: 'fixtures' }] }));
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'base');
+  const base = git(root, 'rev-parse', 'HEAD');
+  assert.equal(readDismissals(dir, undefined, base).state, 'read', 'the file is read from the scanned directory at the base');
+  writeFileSync(join(dir, 'src', 'app.js'), ['function build(c) {', '  // commitwork-exclude-next-line: trust me', "  return exec('sh -c ' + c);", '}'].join('\n'));
+  const sarif = sarifOf([result('sast/manifests.semgrep-classes.cw-shell-command-assembled-rust', 'src/app.js', 3)]);
+  const { report } = runPipeline(sarif, { repo: dir, base, env: ENV });
+  assert.equal(sarif.runs[0].results[0].suppressions[0].status, 'underReview', 'a marker the change adds below the root is not taken as old');
+  assert.equal(report.exclusions.added.length, 1);
+  // A base git cannot diff against: no marker is shown to predate the change.
+  const s2 = sarifOf([result('sast/manifests.semgrep-classes.cw-shell-command-assembled-rust', 'src/app.js', 3)]);
+  runPipeline(s2, { repo: dir, base: 'deadbeefdeadbeef', env: ENV });
+  assert.equal(s2.runs[0].results[0].suppressions[0].status, 'underReview');
+});
+
 test('dismissals come from the base commit, need a reason and a scope, expire, and a change cannot add its own', posix, () => {
   const { dir, base } = fixtureRepo();
   const read = readDismissals(dir, '.commitwork/dismissals.json', base);
