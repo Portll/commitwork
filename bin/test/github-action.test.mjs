@@ -215,6 +215,9 @@ test('the plan gives each job its own state cache, saved by every run, and a too
   assert.equal(a['state-prefix'], later['state-prefix'], 'a later run restores the earlier one by prefix');
   assert.notEqual(a['state-key'], later['state-key'], 'a key per commit is saved once; a key per run is saved by every run');
   assert.ok(a['state-key'].startsWith(a['state-prefix']));
+  // An empty hash (sha256sum is missing on macOS) would make every scope and tool list share one key.
+  assert.match(a['state-prefix'], /-[0-9a-f]{16}-$/);
+  assert.match(a['tools-key'], /-[0-9a-f]{16}-[0-9a-f]{16}$/);
   assert.equal(a['tools-dir'], join(sb.dir, '.cache', 'commitwork-tools'), 'the cache holds only what the action installed');
 });
 

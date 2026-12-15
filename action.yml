@@ -139,10 +139,12 @@ runs:
         esac
         # The install cache holds binaries and virtualenvs built on one runner image, so the image is in
         # its key; so are the install catalogue, the pins and the list of scanners.
-        pins=$(cat "$ACTION_PATH/manifests/install-catalog.json" "$ACTION_PATH/manifests/tool-pins.json" | sha256sum | cut -c1-16)
-        list=$(printf '%s' "$tools" | sha256sum | cut -c1-16)
+        # Hashed with node, which every runner has: macOS ships no sha256sum.
+        hash16() { node -e 'const c=[];process.stdin.on("data",(b)=>c.push(b)).on("end",()=>process.stdout.write(require("crypto").createHash("sha256").update(Buffer.concat(c)).digest("hex").slice(0,16)))'; }
+        pins=$(cat "$ACTION_PATH/manifests/install-catalog.json" "$ACTION_PATH/manifests/tool-pins.json" | hash16)
+        list=$(printf '%s' "$tools" | hash16)
         image="${ImageOS:-${RUNNER_OS:-unknown}}-${ImageVersion:-unknown}-${RUNNER_ARCH:-unknown}"
-        scope=$(printf '%s\n%s\n%s' "$INPUT_CHECKS" "$INPUT_PATH" "$INPUT_INSTALL_TOOLS" | sha256sum | cut -c1-16)
+        scope=$(printf '%s\n%s\n%s' "$INPUT_CHECKS" "$INPUT_PATH" "$INPUT_INSTALL_TOOLS" | hash16)
         tools_dir="$HOME/.cache/commitwork-tools"
         {
           echo "tools=$tools"
