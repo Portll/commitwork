@@ -12,7 +12,7 @@ verified against the code. Check definitions are indexed in [MANIFEST-MAP.md](MA
 |---|---:|---:|---:|
 | Commands (a usage line in the header) | 354 | 290 | 64 |
 | Exit codes (declared in the header) | 370 | 170 | 200 |
-| `CW_*` environment variables (described in an `env` header) | 973 | 239 | 734 |
+| `CW_*` environment variables (described in an `env` header) | 975 | 241 | 734 |
 | Lane manifest check keys in use (described in the schema) | 45 | 43 | 2 |
 
 Commands are the population of `bin/exit-codes.mjs`: top-level `bin/`, `monitor/` and `cra/`
@@ -2838,7 +2838,7 @@ cra/watch.mjs — exploited-vulnerability watch with CRA Art.
 
 ## Environment variables
 
-973 `CW_*` names read by tracked non-test sources: 844 by name, and
+975 `CW_*` names read by tracked non-test sources: 846 by name, and
 129 indirect (quoted in a file that reads the environment by a computed key, so the read
 is likely but not shown). At most 6 readers are listed per name. A description is taken from
 a reader's `env` header section when one has it, otherwise from another file's, which is named.
@@ -3535,6 +3535,8 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_RETENTION_KEEP` | direct | `monitor/compact-reports.mjs` | undocumented |
 | `CW_RETRO_CLONES` | direct | `monitor/retro-ledger.mjs` | undocumented |
 | `CW_RETRO_SRC` | direct | `monitor/retro-ledger.mjs` | undocumented |
+| `CW_REVIEW_AUTHORS` | direct | `bin/lib/github-pr-review.mjs` | comma-separated logins whose markers count; default github-actions[bot] |
+| `CW_REVIEW_DRY_RUN` | direct | `bin/lib/github-pr-review.mjs` | a path: write the requests there instead of sending them |
 | `CW_ROLLUP` | direct | `monitor/liveness.mjs` | rollup override via cra/lib resolvePaths (`bin/issue-loop.mjs`) |
 | `CW_ROLLUPS_CACHE` | direct | `admin/routes/rollups.mjs` | undocumented |
 | `CW_ROOT` | direct | `bin/boot-harness.sh`, `bin/commitwork.mjs`, `bin/depscan-scan.sh`, `bin/egress-proxy.sh`, `bin/jvm-resolve.sh`, `bin/lockfile-synth.sh` and 5 more | undocumented |

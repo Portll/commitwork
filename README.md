@@ -370,7 +370,8 @@ below.
 
 [`action.yml`](action.yml) is a composite action. It runs `commitwork run <checks>` with the
 bundled security baseline over a checkout, exports the run with `commitwork sarif`, and uploads the
-SARIF to code scanning.
+SARIF to code scanning. With `pr-review: 'true'` it also shows the findings on the pull request, as
+inline comments on changed lines and one summary comment ([below](#reviewing-a-pull-request)).
 
 ```yaml
 jobs:
@@ -404,9 +405,16 @@ The public repository has no release tags. Pin `Portll/commitwork` to a commit S
 | `cache` | `true` | Keep scanner installs, lane results whose inputs did not change, and source parses between runs with `actions/cache`. `false` starts every run cold. |
 | `pipeline` | `true` | Run the analysis pipeline over the SARIF before it is uploaded (below). `false` uploads the baseline's SARIF as it is. |
 | `dismissals` | `.commitwork/dismissals.json` | The dismissals file, relative to the scanned repository. On a pull request it is read from the base commit. |
+| `pr-review` | `false` | On a `pull_request` event, `true` posts inline comments on changed lines and keeps one summary comment up to date; needs `pull-requests: write`. `handoff` posts nothing and leaves a file for a second workflow to post with (see forks below). |
+| `review-level` | `warning` | The lowest SARIF level reported: `error`, `warning` or `note`. |
+| `review-max-comments` | `25` | The most new inline comments one run posts, 0 to 50. Every finding is still in the summary comment. |
+| `review-scope` | `diff` | `diff` lists findings in files the pull request changes and counts the rest; `all` also lists findings in unchanged files. |
+| `github-token` | the job's `GITHUB_TOKEN` | The token the review is posted with. |
 
 Outputs: `sarif` (empty when none was written), `report-dir` (each lane's report and
-`checks-status.json`), `exit-code` (of `commitwork run`), `results`, `unmeasured` and `failed`.
+`checks-status.json`), `exit-code` (of `commitwork run`), `results`, `unmeasured` and `failed`; with
+`pr-review`, also `review` (what it did), `review-url`, `review-comments`, `summary-url` and
+`review-handoff` (the hand-off file's path, when the review was handed off).
 
 **What a hosted runner has.** The action installs Node 26 with `actions/setup-node`, which stays on
 PATH for the rest of the job. A GitHub-hosted runner has none of the scanners most lanes wrap. With
@@ -490,6 +498,136 @@ Code scanning on a private repository needs GitHub Advanced Security, and withou
 fails the step. Set `upload-sarif: 'false'` there and keep the SARIF from the `sarif` output.
 [`.github/workflows/github-action.yml`](.github/workflows/github-action.yml) runs the action from this
 checkout over the dirty scan canary, once with no scanner installed and once with `install-tools`.
+
+#### Reviewing a pull request
+
+```yaml
+on: pull_request
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write    # the review
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}  # the commit the diff is of, so lines match
+      - uses: Portll/commitwork@<commit-sha>
+        with:
+          install-tools: 'true'
+          upload-sarif: 'false'   # or keep it, and add security-events: write
+          pr-review: 'true'
+```
+
+Two things are written, through the REST API with the job's own token, and nothing else:
+
+- **Inline comments.** A finding on a line the pull request changed becomes an inline comment, in one
+  review of event `COMMENT` per run. It never approves and never requests changes, so it cannot block
+  a merge; `fail-on` stays the gate. A review is posted only when a run finds something on a changed
+  line that no earlier review reported, and it carries at most `review-max-comments` (25) comments.
+- **One summary comment.** It lists every finding in the changed files, counts the rest (`review-scope:
+  all` lists them), names every lane that did not measure, and links the run. It is created when
+  there is first something to show and then edited in place when a push changes it, so the pull request shows
+  the current state without a new comment each time. A run that changes nothing edits nothing.
+  Findings the pipeline marks as dismissed or excluded on the base commit are counted there, not
+  shown; an exclusion marker this change adds is still shown, so a change cannot silence itself.
+
+Each inline comment carries a hidden marker keyed on the finding's line-free identity, so a finding
+that only moved lines is not posted again. Only comments by `github-actions[bot]` count, as markers
+or as the summary, so pasting one silences nothing; a run whose token is another account's re-reports
+until `CW_REVIEW_AUTHORS` names it.
+
+That keeps the action well inside GitHub's limits: one run makes three paged reads and at most two
+writes, a review and one comment edit. GitHub asks integrations not to create content in bursts,
+and a busy pull request gets one edited comment rather than one per push.
+
+Scanner text sits in a code block, so it cannot mention anyone, link or render markup, and a
+secret-scanning lane's message is never repeated: the comment names the rule and the line, and the
+text stays in the SARIF.
+
+- **Checkout.** `pull_request` checks out the merge commit by default, whose line numbers can differ
+  from the head commit's. When the checkout is not the head commit, nothing is placed inline and the
+  summary says why. Check out `github.event.pull_request.head.sha`, as above.
+- **Failures.** A review asked for and not posted (no token, a refused permission, an API error)
+  fails the action at its last step, after the upload, with the reason in the log and the job
+  summary. If GitHub refuses an inline line, those findings go in the summary instead
+  (`posted-without-inline`).
+- **Code scanning.** `upload-sarif` still works beside the review. Repositories with GitHub Code
+  Security get the same findings as code scanning alerts as well.
+- **Privacy.** The scan runs on the runner, as everywhere else. Nothing leaves it except the comments,
+  posted to the repository's own pull request.
+
+#### Pull requests from forks
+
+A pull request from a fork runs with a read-only token, so its scan job cannot post. There the
+action writes a hand-off file beside the SARIF (`review` is `fork-handoff`, a warning, not a failure)
+and puts the findings on changed lines in file annotations, which need no write access. To get the
+comments too, upload both files and post them from a second workflow that runs on `workflow_run`,
+holds the write token, and checks out and runs nothing from the pull request.
+[`review/action.yml`](review/action.yml) is that posting step. It treats the files as untrusted:
+it posts only when the pull request is open and its head is the commit and repository the scan ran
+for, keeps no link from the SARIF, and takes its settings from its own inputs. Never use
+`pull_request_target` for this, which would run a contributor's code with a write token.
+
+```yaml
+# .github/workflows/commitwork.yml: the scan, with no write permission
+on: pull_request
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - id: commitwork
+        uses: Portll/commitwork@<commit-sha>
+        with:
+          install-tools: 'true'
+          upload-sarif: 'false'
+          pr-review: handoff    # every pull request, fork or not, is posted by the second workflow
+          sarif: commitwork-out/commitwork.sarif
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.commitwork.outputs.review-handoff != ''
+        with:
+          name: commitwork-review
+          path: commitwork-out/
+```
+
+```yaml
+# .github/workflows/commitwork-review.yml: the posting, on the base repository's code only
+on:
+  workflow_run:
+    workflows: [commitwork]   # the scan workflow's name
+    types: [completed]
+jobs:
+  post:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read           # download the scan run's artifact
+      pull-requests: write    # the comments
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: commitwork-review
+          path: commitwork-review
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: Portll/commitwork/review@<commit-sha>
+        with:
+          sarif: commitwork-review/commitwork.sarif
+          handoff: commitwork-review/commitwork-review.json
+```
+
+Neither workflow needs `checks: write`: annotations come from workflow commands, and no check run is
+created. A pull request from a branch of the same repository can use the one-job setup above
+instead; `pr-review: 'true'` hands off on its own when it sees a fork.
 
 ## 2. The security baseline — 92 checks
 

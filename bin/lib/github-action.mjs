@@ -4,6 +4,9 @@
 // usage: node bin/lib/github-action.mjs tools <check|group> [repo]
 //        node bin/lib/github-action.mjs pipeline <sarif> <report dir> <repo> <base commit|-|unavailable> <cache dir|-> <dismissals file>
 //        node bin/lib/github-action.mjs report <sarif> <run exit> <export exit> <fail-on> <fail-on-unmeasured>
+//        node bin/lib/github-action.mjs review <sarif> <prefix> <checkout sha> <level> <max comments> <scope> <post|handoff> <hand-off path>
+//        node bin/lib/github-action.mjs post <sarif> <hand-off file> <level> <max comments> <scope>
+//          (both in bin/lib/github-pr-review.mjs; its env is listed there)
 // env, read at call time: GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (appended to when set)
 // exit: 0 done, and for report the step's verdict is the `failed` output · 2 usage
 import { readFileSync, appendFileSync } from 'node:fs';
@@ -176,5 +179,25 @@ if (isMainModule(import.meta.url)) {
     if (!FAIL_ON.includes(failOn)) usage(`fail-on must be one of ${FAIL_ON.join(', ')}`);
     if (unmeasured !== 'true' && unmeasured !== 'false') usage('fail-on-unmeasured must be true or false');
     report({ sarifPath, runExit: exitStatus(runExit), exportExit: exitStatus(exportExit), failOn, failOnUnmeasured: unmeasured === 'true' });
-  } else usage(`unknown mode ${JSON.stringify(mode)} (tools, pipeline, report)`);
+  } else if (mode === 'review' || mode === 'post') {
+    const { review, post, REVIEW_LEVELS, REVIEW_SCOPES, MAX_COMMENTS_CEILING } = await import('./github-pr-review.mjs');
+    const settings = (minLevel, max, scope) => {
+      if (!REVIEW_LEVELS.includes(minLevel)) usage(`review level must be one of ${REVIEW_LEVELS.join(', ')}`);
+      if (!REVIEW_SCOPES.includes(scope)) usage(`review scope must be one of ${REVIEW_SCOPES.join(', ')}`);
+      if (!/^\d{1,2}$/.test(max) || Number(max) > MAX_COMMENTS_CEILING) usage(`max comments must be 0 to ${MAX_COMMENTS_CEILING}`);
+      return { minLevel, maxComments: Number(max), scope };
+    };
+    if (mode === 'review') {
+      if (args.length !== 8) usage('review takes <sarif> <prefix> <checkout sha> <level> <max comments> <scope> <post|handoff> <hand-off path>');
+      const [sarifPath, prefix, checkoutSha, minLevel, max, scope, how, handoffPath] = args;
+      const s = settings(minLevel, max, scope);
+      if (how !== 'post' && how !== 'handoff') usage('the review mode must be post or handoff');
+      if (prefix.startsWith('/') || prefix.split('/').some((p) => p === '..')) usage('prefix must be a path inside the repository');
+      await review({ sarifPath, prefix: prefix.replace(/\/+$/, ''), checkoutSha, ...s, handoff: how === 'handoff', handoffPath });
+    } else {
+      if (args.length !== 5) usage('post takes <sarif> <hand-off file> <level> <max comments> <scope>');
+      const [sarifPath, handoffPath, minLevel, max, scope] = args;
+      await post({ sarifPath, handoffPath, ...settings(minLevel, max, scope) });
+    }
+  } else usage(`unknown mode ${JSON.stringify(mode)} (tools, pipeline, report, review, post)`);
 }

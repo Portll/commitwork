@@ -1,0 +1,76 @@
+name: commitwork review
+description: Post the findings a commitwork scan handed off on the pull request it scanned, from a workflow_run job, so a pull request from a fork gets inline comments and a summary without running its code with a write token.
+author: Portll
+
+# Runs in the posting job of a two-workflow setup: the scan workflow runs action.yml with pr-review
+# 'handoff' (or 'true', which hands off for a fork) and uploads the SARIF and the review-handoff
+# file as an artifact; this job downloads them and posts. It checks out nothing and runs no code
+# from the pull request. The artifact is untrusted: bin/lib/github-pr-review.mjs `post` posts only
+# when the pull request is open and its head is the commit and repository the scan ran for.
+
+inputs:
+  sarif:
+    description: Path to the SARIF the scan job uploaded.
+    required: true
+  handoff:
+    description: Path to the review-handoff file the scan job uploaded (commitwork-review.json).
+    required: true
+  review-level:
+    description: "The lowest SARIF level reported: 'error', 'warning' or 'note'. This job's setting, not the scan job's."
+    required: false
+    default: 'warning'
+  review-max-comments:
+    description: The most new inline comments one run posts, 0 to 50. Every finding is still listed in the summary comment.
+    required: false
+    default: '25'
+  review-scope:
+    description: "'diff' lists findings in files the pull request changes; 'all' also lists the rest."
+    required: false
+    default: 'diff'
+  github-token:
+    description: The token to post with; needs `pull-requests: write`. The default is the job's GITHUB_TOKEN.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  review:
+    description: "What was done: posted, updated, posted-without-inline, nothing-new, not-a-pull-request, no-sarif, no-token, forbidden or api-error."
+    value: ${{ steps.post.outputs.review }}
+  review-url:
+    description: The address of the review this run posted, or empty.
+    value: ${{ steps.post.outputs.review-url }}
+  review-comments:
+    description: Number of new inline comments this run posted.
+    value: ${{ steps.post.outputs.review-comments }}
+  summary-url:
+    description: The summary comment's address, or empty.
+    value: ${{ steps.post.outputs.summary-url }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '26'
+
+    - name: Post the review
+      id: post
+      shell: bash
+      env:
+        INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_HANDOFF: ${{ inputs.handoff }}
+        INPUT_REVIEW_LEVEL: ${{ inputs.review-level }}
+        INPUT_REVIEW_MAX_COMMENTS: ${{ inputs.review-max-comments }}
+        INPUT_REVIEW_SCOPE: ${{ inputs.review-scope }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        HELPER_PATH: ${{ github.action_path }}/../bin/lib/github-action.mjs
+      run: |
+        set -euo pipefail
+        node "$HELPER_PATH" post "$INPUT_SARIF" "$INPUT_HANDOFF" "$INPUT_REVIEW_LEVEL" "$INPUT_REVIEW_MAX_COMMENTS" "$INPUT_REVIEW_SCOPE" < /dev/null
+
+    - name: Apply the outcome
+      shell: bash
+      env:
+        FAILED: ${{ steps.post.outputs.failed }}
+      run: |
+        if [ "$FAILED" = true ]; then echo "::error::commitwork: the review was not posted; the reason is in the Post the review step's log"; exit 1; fi
