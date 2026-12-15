@@ -1737,7 +1737,12 @@ function appliesExists(repoPath, f) {
   return false;
 }
 
-function checkApplies(check, repoPath, envKeys) {
+/**
+ * The path gates alone: whether the repository holds what the lane reads (a .git, a named file, a
+ * source extension). No tool, secret or daemon is looked at, so the GitHub Action can ask it before a
+ * scanner is installed and skip installing what no gate here could ever run. { applies, why }
+ */
+export function pathGates(check, repoPath) {
   if (check.appliesIfGit && !existsSync(join(repoPath, '.git'))) return { applies: false, why: 'not a git repo' };
   if (Array.isArray(check.appliesIfExists) && !check.appliesIfExists.some((f) => appliesExists(repoPath, f))) {
     return { applies: false, why: `none of ${check.appliesIfExists.join('/')} present` };
@@ -1749,6 +1754,12 @@ function checkApplies(check, repoPath, envKeys) {
     && !treeHasFile(repoPath, (n) => check.appliesIfSourceExt.some((x) => n.toLowerCase().endsWith(x.toLowerCase())))) {
     return { applies: false, why: `no ${check.appliesIfSourceExt.join('/')} sources found` };
   }
+  return { applies: true, why: null };
+}
+
+function checkApplies(check, repoPath, envKeys) {
+  const gate = pathGates(check, repoPath);
+  if (!gate.applies) return gate;
   // Past the gates above the lane matches this repo, so a tool it cannot find, or a stopped Docker
   // daemon it runs in, makes it a void, not an exclusion. A missing secret is still reported as n/a:
   // a lane keyed to a service account the operator does not hold is out of scope by choice.

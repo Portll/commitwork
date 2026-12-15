@@ -74,9 +74,12 @@ function fnBody(src, name) {
 }
 
 test('the action declares its inputs and outputs, and trust-repo-manifest defaults to false', () => {
-  assert.deepEqual(Object.keys(INPUTS), ['checks', 'path', 'sarif', 'upload-sarif', 'fail-on', 'fail-on-unmeasured', 'install-tools', 'trust-repo-manifest']);
+  assert.deepEqual(Object.keys(INPUTS), ['checks', 'path', 'sarif', 'upload-sarif', 'fail-on', 'fail-on-unmeasured', 'install-tools', 'trust-repo-manifest', 'cache', 'pipeline', 'dismissals']);
   assert.equal(INPUTS['trust-repo-manifest'].default, 'false');
   assert.equal(INPUTS['install-tools'].default, 'false');
+  assert.equal(INPUTS.cache.default, 'true');
+  assert.equal(INPUTS.pipeline.default, 'true');
+  assert.equal(INPUTS.dismissals.default, '.commitwork/dismissals.json');
   assert.equal(INPUTS.checks.default, 'fast');
   assert.ok(FAIL_ON.includes(INPUTS['fail-on'].default));
   assert.deepEqual(Object.keys(declared('outputs')), ['sarif', 'report-dir', 'exit-code', 'results', 'unmeasured', 'failed']);
@@ -100,7 +103,7 @@ test('every uses: is pinned to a full commit SHA, the same one the repository\'s
 
 test('no expression is interpolated into a script; every input reaches one through env, quoted', () => {
   const scripted = STEPS.filter((s) => s.run);
-  assert.equal(scripted.length, 4);
+  assert.equal(scripted.length, 5);
   for (const s of scripted) {
     assert.doesNotMatch(s.run, /\$\{\{/, `${s.name} interpolates an expression into its script`);
     assert.equal(s.shell, 'bash', `${s.name} names no shell`);
@@ -171,9 +174,11 @@ function sandbox(fixture = null) {
 
 // fact: GitHub runs a composite `shell: bash` step as `bash --noprofile --norc -eo pipefail <file>` (expiry: if GitHub changes it, prev: unknown)
 function runStep(step, sb, { inputs = {}, env = {}, outputs = {} } = {}) {
-  const ctx = { 'github.action_path': CW, 'github.workspace': sb.ws, 'runner.temp': sb.runner };
+  const ctx = { 'github.action_path': CW, 'github.workspace': sb.ws, 'runner.temp': sb.runner, 'github.event.pull_request.base.sha': '',
+    'steps.plan.outputs.tools': '' };
   for (const [k, v] of Object.entries(INPUTS)) ctx[`inputs.${k}`] = k in inputs ? inputs[k] : (v.default ?? '');
-  for (const [k, v] of Object.entries(outputs)) ctx[`steps.run.outputs.${k}`] = v;
+  // A bare name is the run step's output; a dotted one names its context in full (steps.plan.outputs.tools, github.…).
+  for (const [k, v] of Object.entries(outputs)) ctx[k.includes('.') ? k : `steps.run.outputs.${k}`] = v;
   const stepEnv = Object.fromEntries(Object.entries(step.env).map(([k, v]) => [k, v.replace(/\$\{\{ ([^}]+?) \}\}/g, (_, e) => {
     assert.ok(e in ctx, `the test does not know the expression ${e}`);
     return ctx[e];
@@ -205,7 +210,8 @@ test('the input check refuses a flag where a check belongs and every malformed v
   assert.equal(runStep(step, sb).status, 0, 'the defaults pass');
   assert.equal(runStep(step, sb, { inputs: { 'install-tools': 'gitleaks,semgrep' } }).status, 0);
   for (const inputs of [{ checks: '--trust-repo-manifest' }, { checks: 'fast all' }, { path: '-x' }, { 'fail-on': 'high' },
-    { 'upload-sarif': 'yes' }, { 'trust-repo-manifest': '1' }, { 'fail-on-unmeasured': '' }, { 'install-tools': 'a;b' }, { 'install-tools': 'a,,b' }, { sarif: '--out' }]) {
+    { 'upload-sarif': 'yes' }, { 'trust-repo-manifest': '1' }, { 'fail-on-unmeasured': '' }, { 'install-tools': 'a;b' }, { 'install-tools': 'a,,b' }, { sarif: '--out' },
+    { cache: 'yes' }, { pipeline: '' }, { dismissals: '../x.json' }, { dismissals: '/etc/x' }, { dismissals: 'a/../../b' }, { dismissals: '' }]) {
     const r = runStep(step, sb, { inputs });
     assert.equal(r.status, 2, `${JSON.stringify(inputs)} was accepted`);
     assert.match(r.stdout, /^::error::commitwork: /m);
@@ -215,7 +221,7 @@ test('the input check refuses a flag where a check belongs and every malformed v
 test('setup\'s verdict that a scanner did not install is a warning; the lanes that needed it go to fail-on-unmeasured', posix, () => {
   const sb = sandbox();
   // A name the catalogue lacks: setup exits 20 without any package manager running. HOME keeps its stamp in the sandbox.
-  const r = runStep(stepNamed('Install scanners'), sb, { inputs: { 'install-tools': 'zz-not-catalogued' }, env: { HOME: sb.dir } });
+  const r = runStep(stepNamed('Install scanners'), sb, { inputs: { 'install-tools': 'zz-not-catalogued' }, outputs: { 'steps.plan.outputs.tools': 'zz-not-catalogued' }, env: { HOME: sb.dir } });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
   assert.match(r.stdout, /^::warning::commitwork: setup did not install every scanner asked for \(exit 20\)/m);
 });
