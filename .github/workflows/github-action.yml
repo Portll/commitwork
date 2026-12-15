@@ -55,7 +55,7 @@ permissions:
 
 jobs:
   bare:
-    name: No scanners installed
+    name: No scanner(s) installed
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -92,7 +92,7 @@ jobs:
           '
 
   with-tools:
-    name: Fast scanners installed
+    name: Fast scanner(s) installed
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
