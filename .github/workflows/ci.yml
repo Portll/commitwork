@@ -442,7 +442,7 @@ jobs:
   # commit has passed. Anything else stays open for review. The policy decision is
   # bin/dependency-policy-check.mjs, the same policy `commitwork deps` reads. `needs:` reaches this
   # workflow's jobs only, so bin/merge-checks-gate.mjs reads the commit's check runs for the other
-  # workflows (CodeQL, GitHub Action): #19 merged while one of them was failing.
+  # workflows (CodeQL, Action self-test): #19 merged while one of them was failing.
   # The author check reads the pull request's own author, not github.actor: whoever re-runs a job
   # becomes the actor, and an actor test is spoofable that way (zizmor bot-conditions).
   dependabot-merge:
