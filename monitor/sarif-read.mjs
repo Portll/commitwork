@@ -154,7 +154,10 @@ const FILE_PARTIAL_IDS = Object.freeze({
   'Fixpoint timeout': 'fixpoint-timeout',
 });
 // The third shape is Semgrep giving up on a whole file: "Timeout at line <file>:<line>:", no rule.
-const FILE_OF = [/ on (.+?):\s*$/s, /^(?:Other )?(?:Syntax|Lexical) error at line (.+?):\d+:/, /^Timeout at line (.+?):\d+:/,
+// Semgrep writes "Other syntax error" with a lower-case `s` (measured on machdep.h, 2026-11-29), so
+// the syntax/lexical pattern is case-insensitive. Without the flag that notice yields no uri and the
+// file is dropped from the coverage count — the silent-clean class this list exists to close.
+const FILE_OF = [/ on (.+?):\s*$/s, /^(?:Other )?(?:Syntax|Lexical) error at line (.+?):\d+:/i, /^Timeout at line (.+?):\d+:/,
   /^Fixpoint timeout while performing taint analysis at (.+?):\d+:\d+/];
 /** The reasons bin/semgrep-retry.mjs re-measures; the others are about parsing, which a retry repeats. */
 export const RETRIED_REASONS = Object.freeze(['timeout', 'fixpoint-timeout']);

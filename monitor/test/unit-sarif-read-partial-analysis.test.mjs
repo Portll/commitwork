@@ -48,3 +48,13 @@ test('sorts output rows by uri then rule', () => {
   ] }];
   assert.deepEqual(partialAnalysis(inv), [{ uri: "a.js", reasons: ["timeout"], notices: 1 }, { uri: "z.js", reasons: ["timeout"], notices: 1 }]);
 });
+
+test('resolves the uri from an "Other syntax error" notice, which Semgrep writes with a lower-case s', () => {
+  const inv = [{ toolExecutionNotifications: [{ descriptor: { id: 'Other syntax error' }, message: { text: 'Other syntax error at line machdep.h:1:\n Failure: found invalid inline assembler statement as expression' } }] }];
+  assert.deepEqual(partialAnalysis(inv), [{ uri: "machdep.h", reasons: ["syntax-error"], notices: 1 }]);
+});
+
+test('still resolves the uri from a capitalised "Syntax error" notice', () => {
+  const inv = [{ toolExecutionNotifications: [{ descriptor: { id: 'Syntax error' }, message: { text: 'Syntax error at line src/c.c:12:\n unexpected' } }] }];
+  assert.deepEqual(partialAnalysis(inv), [{ uri: "src/c.c", reasons: ["syntax-error"], notices: 1 }]);
+});
