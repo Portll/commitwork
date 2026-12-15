@@ -18,7 +18,8 @@ const POSIX = process.platform !== 'win32';
 
 // signing: undefined (no block) | 'none' | { cosign: 'ok' | 'fail' | 'absent', signedSha?: string }
 // platform: the CW_SETUP_PLATFORM the catalogue pins for; win32 ships a zip holding zz-leaks.exe
-async function rig(t, { tamper = false, signing, platform = 'linux', brew = false, licenses = null } = {}) {
+// raw: the asset is the bare binary (opengrep's layout); signing.blob then signs it with .sig/.cert
+async function rig(t, { tamper = false, signing, platform = 'linux', brew = false, licenses = null, raw = false } = {}) {
   const d = mkdtempSync(join(tmpdir(), 'cw-setup-release-'));
   t.after(() => rmSync(d, { recursive: true, force: true }));
   const pkg = join(d, 'pkg');
@@ -29,13 +30,17 @@ async function rig(t, { tamper = false, signing, platform = 'linux', brew = fals
   const members = [bin, 'README.md', ...(licenses ? ['LICENSE'] : [])];
   if (licenses === 'shipped') writeFileSync(join(pkg, 'LICENSE'), 'MIT licence text');
   if (licenses === 'missing') members.pop();
-  const ASSET = platform === 'win32' ? 'zz-leaks_1.0.0_windows.zip' : `zz-leaks_1.0.0_${platform}.tar.gz`;
-  if (platform === 'win32') execFileSync('zip', ['-qj', join(d, ASSET), ...members.map((m) => join(pkg, m))]);
+  const ASSET = raw ? `zz-leaks_${platform}_x86` : platform === 'win32' ? 'zz-leaks_1.0.0_windows.zip' : `zz-leaks_1.0.0_${platform}.tar.gz`;
+  if (raw) writeFileSync(join(d, ASSET), readFileSync(join(pkg, bin)));
+  else if (platform === 'win32') execFileSync('zip', ['-qj', join(d, ASSET), ...members.map((m) => join(pkg, m))]);
   else execFileSync('tar', ['-czf', join(d, ASSET), '-C', pkg, ...members]);
   const body = readFileSync(join(d, ASSET));
   const sha256 = createHash('sha256').update(tamper ? Buffer.concat([body, Buffer.from('x')]) : body).digest('hex');
   const files = { [ASSET]: body };
-  if (typeof signing === 'object') {
+  if (typeof signing === 'object' && signing.blob) {
+    files[`${ASSET}.sig`] = Buffer.from('sig');
+    files[`${ASSET}.cert`] = Buffer.from('cert');
+  } else if (typeof signing === 'object') {
     files['zz-leaks_1.0.0_checksums.txt'] = Buffer.from(`${signing.signedSha || sha256}  ${ASSET}\n`);
     files['zz-leaks_1.0.0_checksums.txt.sig'] = Buffer.from('sig');
     files['zz-leaks_1.0.0_checksums.txt.pem'] = Buffer.from('pem');
@@ -46,9 +51,10 @@ async function rig(t, { tamper = false, signing, platform = 'linux', brew = fals
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   t.after(() => server.close());
-  const release = { repo: 'o/zz', tag: 'v1.0.0', [platform]: { [process.arch]: { asset: ASSET, sha256 } } };
+  const release = { repo: 'o/zz', tag: 'v1.0.0', [platform]: { [process.arch]: { asset: ASSET, sha256, ...(raw ? { raw: true } : {}) } } };
   if (signing === 'none') release.signing = { kind: 'none', checkedAt: '2026-10-08' };
-  if (typeof signing === 'object') release.signing = { kind: 'cosign-checksums', checksums: 'zz-leaks_1.0.0_checksums.txt', identity: '^https://github\\.com/o/zz/', issuer: 'https://token.actions.githubusercontent.com' };
+  if (typeof signing === 'object' && signing.blob) release.signing = { kind: 'cosign-blob', identity: '^https://github\\.com/o/zz/', issuer: 'https://token.actions.githubusercontent.com' };
+  else if (typeof signing === 'object') release.signing = { kind: 'cosign-checksums', checksums: 'zz-leaks_1.0.0_checksums.txt', identity: '^https://github\\.com/o/zz/', issuer: 'https://token.actions.githubusercontent.com' };
   const tools = { 'zz-leaks': { why: 'secrets', url: 'https://example.invalid/zz', ...(brew ? { brew: 'zz-leaks' } : {}), release } };
   writeFileSync(join(d, 'catalog.json'), JSON.stringify({ tools }));
   const stubs = join(d, 'stubs');
@@ -197,4 +203,32 @@ test('with CW_SETUP_LICENSE_DIR, an archive holding no licence file is refused a
   const { out } = await run(['--yes']);
   assert.match(out, /zz-leaks: no licence file in zz-leaks_1\.0\.0_linux\.tar\.gz/);
   assert.equal(existsSync(join(binDir, 'zz-leaks')), false);
+});
+
+test('a raw pin is the binary itself: verified on its own .sig and .cert, then installed under the tool\x27s name', { skip: !POSIX && 'sh stubs' }, async (t) => {
+  const { binDir, run, provenance } = await rig(t, { raw: true, signing: { cosign: 'ok', blob: true } });
+  const { out } = await run(['--yes']);
+  assert.ok(existsSync(join(binDir, 'zz-leaks')), out);
+  assert.equal(existsSync(join(binDir, 'zz-leaks_linux_x86')), false, 'the asset name is not what lands on PATH');
+  assert.ok(statSync(join(binDir, 'zz-leaks')).mode & 0o100, 'executable');
+  assert.match(out, /cosign keyless on the asset itself/);
+  assert.equal(provenance()?.['zz-leaks']?.channel, 'release/cosign');
+});
+
+test('a raw pin whose signature fails, or whose bytes miss the pin, installs nothing', { skip: !POSIX && 'sh stubs' }, async (t) => {
+  const failed = await rig(t, { raw: true, signing: { cosign: 'fail', blob: true } });
+  const a = await failed.run(['--yes']);
+  assert.equal(existsSync(join(failed.binDir, 'zz-leaks')), false, a.out);
+  assert.match(a.out, /REFUSED — cosign verify-blob exit 1/);
+  const tampered = await rig(t, { raw: true, tamper: true, signing: { cosign: 'ok', blob: true } });
+  const b = await tampered.run(['--yes']);
+  assert.equal(existsSync(join(tampered.binDir, 'zz-leaks')), false, b.out);
+  assert.match(b.out, /REFUSED — sha256 [0-9a-f]{64} is not the pinned/);
+});
+
+test('a raw pin with no cosign on the box is refused rather than installed on its digest alone', { skip: !POSIX && 'sh stubs' }, async (t) => {
+  const { binDir, run } = await rig(t, { raw: true, signing: { cosign: 'absent', blob: true } });
+  const { out } = await run(['--yes']);
+  assert.equal(existsSync(join(binDir, 'zz-leaks')), false, out);
+  assert.match(out, /cosign-signed and cosign is not installed/);
 });

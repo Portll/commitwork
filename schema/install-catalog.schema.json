@@ -106,19 +106,20 @@
             }
           },
           "release": {
-            "description": "A pinned GitHub release asset per platform and arch. lib/release-signing.mjs refuses a cosign-checksums block missing checksums, identity or issuer.",
+            "description": "A pinned GitHub release asset per platform and arch. lib/release-signing.mjs refuses a cosign-checksums block missing checksums, identity or issuer, and a cosign-blob block missing identity or issuer. A `raw` asset is the binary itself, not an archive; `unpublished` names platform/arch pairs the upstream does not build.",
             "type": "object",
             "required": ["repo", "tag"],
             "additionalProperties": false,
             "properties": {
               "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
               "tag": { "type": "string", "minLength": 1 },
+              "unpublished": { "type": "array", "uniqueItems": true, "items": { "enum": ["darwin/x64", "darwin/arm64", "linux/x64", "linux/arm64", "win32/x64", "win32/arm64"] } },
               "signing": {
                 "type": "object",
                 "required": ["kind"],
                 "additionalProperties": false,
                 "properties": {
-                  "kind": { "enum": ["cosign-checksums", "none"] },
+                  "kind": { "enum": ["cosign-checksums", "cosign-blob", "none"] },
                   "checksums": { "type": "string", "minLength": 1 },
                   "identity": { "type": "string", "minLength": 1 },
                   "issuer": { "type": "string", "pattern": "^https://" },
@@ -128,6 +129,7 @@
                 },
                 "oneOf": [
                   { "properties": { "kind": { "const": "cosign-checksums" } }, "required": ["checksums", "identity", "issuer"] },
+                  { "properties": { "kind": { "const": "cosign-blob" } }, "required": ["identity", "issuer"] },
                   { "properties": { "kind": { "const": "none" } } }
                 ]
               },
@@ -135,24 +137,24 @@
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
-                  "x64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } },
-                  "arm64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } }
+                  "x64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "raw": { "const": true } } },
+                  "arm64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "raw": { "const": true } } }
                 }
               },
               "linux": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
-                  "x64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } },
-                  "arm64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } }
+                  "x64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "raw": { "const": true } } },
+                  "arm64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "raw": { "const": true } } }
                 }
               },
               "win32": {
                 "type": "object",
                 "additionalProperties": false,
                 "properties": {
-                  "x64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } },
-                  "arm64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" } } }
+                  "x64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "raw": { "const": true } } },
+                  "arm64": { "type": "object", "required": ["asset", "sha256"], "additionalProperties": false, "properties": { "asset": { "type": "string", "minLength": 1 }, "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "raw": { "const": true } } }
                 }
               }
             }

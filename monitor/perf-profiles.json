@@ -264,7 +264,7 @@
     "sast": {
       "cost": "very-heavy",
       "container": false,
-      "note": "Semgrep with --pro-intrafile takes about 2 cores per repository and is the single largest contributor to sweep wall-clock.",
+      "note": "Semgrep with --pro-intrafile takes about 2 cores per repository and is the single largest contributor to sweep wall-clock. Off by default since 2026-12-15: Semgrep is off by operator decision, sast-opengrep is the SAST engine in `all` and `fast`, and this lane sits in `compare`, run only when named.",
       "minDepth": 2,
       "depthLadder": [
         {
@@ -284,8 +284,8 @@
     "sast-opengrep": {
       "cost": "heavy",
       "container": false,
-      "minDepth": 4,
-      "note": "As of 2026-08-26, over 5 repositories of a sample corpus against semgrep 1.172.0 on identical packs: 176s total against semgrep's 806s, worst single repository 94s, and 16s where semgrep took 125s. It is the fastest of the SAST engines here. It carries no `standby` flag, like sast-auto in the same `compare` group, so neither is disabled by default. minDepth is pinned at 4 explicitly so the `heavy` class does not enable it a depth earlier than the lane it is compared against."
+      "minDepth": 2,
+      "note": "As of 2026-08-26, over 5 repositories of a sample corpus against semgrep 1.172.0 on identical packs: 176s total against semgrep's 806s, worst single repository 94s, and 16s where semgrep took 125s. It is the fastest of the SAST engines here. Since 2026-12-15 it is the SAST engine in `all` and `fast`, in place of `sast` (now in `compare`), so minDepth is 2, the depth `sast` ran from, and a repository tuned to Standard keeps its SAST lane."
     },
     "sast-codeql": {
       "cost": "very-heavy",

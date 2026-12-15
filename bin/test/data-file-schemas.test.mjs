@@ -70,7 +70,14 @@ test('install-catalog refuses a cosign block missing what lib/release-signing.mj
   for (const key of ['checksums', 'identity', 'issuer']) {
     const doc = load('install-catalog');
     delete doc.tools[signed].release.signing[key];
-    refusedAt('install-catalog', doc, `tools.${signed}.release.signing: matched 0 of 2 oneOf`);
+    refusedAt('install-catalog', doc, `tools.${signed}.release.signing: matched 0 of 3 oneOf`);
+  }
+  const blob = Object.keys(cat.tools).find((n) => cat.tools[n].release?.signing?.kind === 'cosign-blob');
+  assert.ok(blob, 'precondition: a tool with a cosign-blob signing block');
+  for (const key of ['identity', 'issuer']) {
+    const doc = load('install-catalog');
+    delete doc.tools[blob].release.signing[key];
+    refusedAt('install-catalog', doc, `tools.${blob}.release.signing: matched 0 of 3 oneOf`);
   }
 });
 
