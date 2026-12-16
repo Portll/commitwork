@@ -374,6 +374,7 @@ const SCANNER_LABEL={
   depsBundlerAudit:'Ruby gem security advisories · bundler-audit (second opinion)',
   sastPhp:'SAST · phpcs + security-audit (PHP)',sastPhpPsalm:'SAST · Psalm taint (PHP)',
   lintJava:'Lint · PMD (Java, not a security scan)',
+  lintLifetime:'Lint · resource lifetimes (leaks, not a security scan)',
   formatRust:'Format · rustfmt (Rust, not a security scan)',
   mobileManifest:'Mobile app settings · what Android/iOS apps expose',
   nodeHazards:'Node hazards · unsafe-by-presence constructs (JS/TS + templates)',

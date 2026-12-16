@@ -50,6 +50,7 @@ export const SCANNER_LABELS = Object.freeze({
   sastPhp: 'SAST · phpcs + security-audit (PHP)',
   sastPhpPsalm: 'SAST · Psalm taint (PHP)',
   lintJava: 'Lint · PMD (Java, not a security scan)',
+  lintLifetime: 'Lint · resource lifetimes (leaks, not a security scan)',
   mobileManifest: 'Mobile manifest · Android/iOS exported surface',
   nodeHazards: 'Node hazards · unsafe-by-presence constructs (JS/TS + templates)',
   sastCobol: 'SAST · cobolwork (COBOL, JCL, CICS)',
@@ -161,6 +162,7 @@ export const LANE_KINDS = Object.freeze({
   sastPhp: lane(V),
   sastPhpPsalm: lane(V),
   lintJava: lane(H, 'not-a-vulnerability'),
+  lintLifetime: lane(H, 'not-a-vulnerability'), // a leak is a correctness defect; its CWE does not make it attackable
   // An exported component with no permission is reachable by any app on the device, and a
   // debuggable build is a live foothold — attack surface, not hygiene. lane(V), additive: nothing
   // else in the fleet reads the manifest, so these counts duplicate no other lane's.

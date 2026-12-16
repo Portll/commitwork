@@ -484,6 +484,80 @@
       "notes": "Cost class not yet measured on a real corpus repo -- same placeholder caveat as sast-python-bandit."
     },
     {
+      "id": "lint-resource-lifetime",
+      "egress": "none",
+      "sandboxExtraReads": [
+        "~/.cache/opengrep"
+      ],
+      "sandboxExtraWrites": [
+        "~/.opengrep",
+        "~/.semgrep",
+        "~/.cache/opengrep_version",
+        "~/.cache/semgrep_version"
+      ],
+      "description": "Resource-lifetime lint for C#, Java, Python, Go and JavaScript/TypeScript: a file, socket, connection or HTTP body that is opened and not released, a release that an earlier exit skips, and an event handler, listener or timer that is attached and never removed. Correctness (CWE-772, CWE-401), NOT a security scan, and kept out of the SAST category so a lint can never earn a green SAST row, the rule lint-java-pmd and lint-python-ruff are held to. The rules are commitwork's own, in manifests/semgrep-lifetime/, evaluated by Opengrep; they sit outside manifests/semgrep-classes/ because the SAST lanes load that directory.",
+      "remediationPrompt": "You are triaging resource-lifetime findings (lifetime.sarif, SARIF). These are correctness defects, NOT vulnerabilities; say so plainly. Work by rule id. acquire-never-released and acquire-read-never-released: nothing in the function closes the resource, so scope it with the language's own construct (using, try-with-resources, with, defer). release-skipped: the resource is closed, but an earlier return or continue leaves without doing so; prefer the scoping construct over adding one more close call, because the next early exit will skip that too. lent-never-released: the resource goes to a method of the same class that only reads it; decide which of the two owns it and close it there. subscription-never-removed: detach the handler where the object is closed, unloaded or disposed, or return a cleanup from the effect. subscription-lifetime-unknown is a question, not a finding: find out whether the class is created more than once. If it is, each instance stays reachable through the service and the handler must be detached; if it is a single instance, record that and dismiss it. Before fixing anything, check that the resource is not deliberately kept for the life of the process. Record every dismissal with its reason.",
+      "local": [
+        "LC_ALL=\"${LC_ALL:-C.UTF-8}\" opengrep scan --config \"$CW_ROOT/manifests/semgrep-lifetime\" --disable-version-check --timeout 30 --sarif --output \"$CW_REPORT_DIR/lifetime.sarif\" --exclude reference --exclude reports --exclude .claude/worktrees --exclude .git --quiet . 2>\"$CW_REPORT_DIR/lifetime.log\"; echo $? > \"$CW_REPORT_DIR/lifetime.sarif.exit\""
+      ],
+      "report": {
+        "file": "lifetime.sarif",
+        "format": "sarif",
+        "log": "lifetime.log",
+        "exitCodes": {
+          "0": {
+            "outcome": "measured",
+            "meaning": "opengrep completed the scan; findings and any per-file timeouts are in the SARIF"
+          },
+          "2": {
+            "outcome": "unmeasured",
+            "meaning": "opengrep hit a fatal error or rejected its arguments; lifetime.log says which"
+          },
+          "3": {
+            "outcome": "unmeasured",
+            "meaning": "the run ended on an error-level target parse failure"
+          },
+          "4": {
+            "outcome": "unmeasured",
+            "meaning": "a rule failed schema validation"
+          },
+          "7": {
+            "outcome": "unmeasured",
+            "meaning": "the rule file is missing or invalid"
+          },
+          "8": {
+            "outcome": "unmeasured",
+            "meaning": "a rule names an unknown language"
+          }
+        }
+      },
+      "requires": {
+        "tools": [
+          "opengrep"
+        ]
+      },
+      "appliesIfSourceExt": [
+        ".cs",
+        ".java",
+        ".py",
+        ".go",
+        ".js",
+        ".jsx",
+        ".mjs",
+        ".cjs",
+        ".ts",
+        ".tsx",
+        ".mts",
+        ".cts"
+      ],
+      "groups": [
+        "all",
+        "deep"
+      ],
+      "formatNotes": "SARIF from Opengrep, ruleId `manifests.semgrep-lifetime.<rule>`. Every rule is severity INFO, SARIF level note, graded low. The one exception is cw-subscription-lifetime-unknown-csharp, which the extractor grades undetermined: one file cannot say whether the subscribing class outlives anything, so those rows are counted apart and never as findings. A file that timed out or parsed only in part arrives as a tool notification and lowers the lane's coverage.",
+      "notes": "MEASURED 2026-12-16, Opengrep 1.30.0, on 17 public repositories at pinned commits (Newtonsoft.Json, jellyfin, Files, PowerShell, greenshot, commons-io, jenkins, kafka, scrapy, celery, ansible, hugo, caddy, prometheus, mastodon, outline, memos): 10 findings, each a real leak on reading the source, and 23 undetermined subscriptions, 21 of them in Files. The rules were corrected against these same repositories, so that is a regression record and NOT a precision estimate for code they have not seen. What they miss is not measured: they match shapes inside one function or one class and are not path analysis, so an exit nested deeper than the patterns describe, an owner in another file and a resource type outside the listed constructors all go unreported. DIALECT: Opengrep 1.30.0 rejects a deep expression as a whole Java statement (`<... $X.close() ...>;`) that Semgrep 1.180.0 accepts, and a rule it cannot parse contributes nothing, so the Java rules name each statement form; monitor/test/semgrep-lifetime.test.mjs fails on any rule error. --timeout is 30 s per rule and file, because at the default 5 s two jellyfin files timed out under load. LC_ALL is set when the caller left it unset: with no UTF-8 locale, Opengrep 1.30.0 exits 2 on a repository whose .semgrepignore holds a non-ASCII character. Test sources are excluded per rule: an undisposed reader over a memory stream in a unit test was the commonest false alarm."
+    },
+    {
       "id": "lint-go-golangci",
       "egress": "registry",
       "sandboxExtraReads": [

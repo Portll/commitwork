@@ -1,0 +1,640 @@
+# Resource-lifetime rules: something is opened or subscribed to and is not released.
+#
+# Correctness, not security. These rules live outside manifests/semgrep-classes/ on purpose: that
+# directory feeds the SAST lanes, and a lint must never be able to produce a green security row.
+#
+#   acquire-never-released      nothing in the function closes, returns or hands on the resource
+#   release-skipped             it is closed, but an earlier exit leaves without doing so
+#   subscription-never-removed  a handler is attached to a longer-lived publisher and never detached
+#
+# Any sign of a release or a hand-off silences a rule. These are shapes, not path analysis: an exit
+# nested deeper than these patterns describe is missed. `confidence: LOW` with an id containing
+# `lifetime-unknown` marks a question the file cannot answer; the lane grades it undetermined.
+
+rules:
+  - id: cw-subscription-never-removed-csharp
+    languages: [csharp]
+    severity: INFO
+    message: A class attaches an instance handler to a long-lived event and never detaches it, so the publisher keeps every instance alive.
+    metadata: {category: correctness, cwe: ["CWE-401: Missing Release of Memory after Effective Lifetime"], class: subscription-never-removed, confidence: LOW}
+    paths: &notests {exclude: ["*.Tests", "*.Test", "*Tests", "*Test", "testFixtures", "*Tests.cs", "*Test.cs"]}
+    patterns:
+      - pattern-inside: "class $C { ... }"
+      - pattern: $PUB.$EV += $H;
+      - metavariable-regex: {metavariable: $H, regex: '^(this\.)?[A-Z_]\w*$'}
+      # AppDomain events are left out: they are normally meant to last as long as the process.
+      - metavariable-regex: {metavariable: $PUB, regex: '^(SystemEvents|NetworkChange|SystemParameters|ComponentDispatcher|CompositionTarget|InputManager\.Current|(this\.)?\w*([Hh]ub|[Bb]us|[Bb]roker|[Aa]ggregator))$'}
+      - pattern-not-inside: "class $C { ... $R $M(...) { ... $PUB.$EV -= $H; ... } ... }"
+      - pattern-not-inside: "class $C { ... static $R $H(...) { ... } ... }"
+      - pattern-not-inside: "static class $C { ... }"
+      # One shared instance is meant to live as long as the process.
+      - pattern-not-inside: "class $C { ... static readonly Lazy<$C> $I = ...; ... }"
+      - pattern-not-inside: "class $C { ... static readonly $C $I = new $C(...); ... }"
+      - pattern-not-inside: "class $C { ... static $C $I { get; } = new $C(...); ... }"
+
+  - id: cw-acquire-never-released-csharp
+    languages: [csharp]
+    severity: INFO
+    message: A disposable is created in a method and neither disposed, returned nor handed on.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
+    paths: *notests
+    patterns:
+      - pattern-either: [{pattern: var $X = new $T(...);}, {pattern: $D $X = new $T(...);}]
+      - metavariable-regex: {metavariable: $T, regex: '^(FileStream|StreamReader|StreamWriter|SqlConnection|TcpClient|Process)$'}
+      # Semgrep does not read `await using (x.ConfigureAwait(false))` as a using statement.
+      - pattern-not-regex: '[\w.<>?]+\s+(\w+)\s*=\s*new\s[^;]*;\s*await\s+using\s*\(\s*\1\b'
+      - pattern-not-regex: 'using\s*\(?\s*[\w.<>?]+\s+\w+\s*=[^;{]*[;{]'
+      - pattern-not-inside: "var $X = new $T(...); ... <... $X.Dispose() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $X.Dispose() ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... $X.Close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $X.Close() ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... $X.DisposeAsync() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $X.DisposeAsync() ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... try { ... } finally { ... $X.Dispose(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.Dispose(); ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... try { ... } finally { ... $X.Close(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.Close(); ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... using ($X) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... using ($X) { ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... using ($X.$CFG(...)) { ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... await using ($X.$CFG(...)) { ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... return $M(..., $X, ...);"
+      - pattern-not-inside: "var $X = new $T(...); ... using (var $Y = new $W(..., $X, ...)) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... using ($X.$CFG(...)) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... await using ($X.$CFG(...)) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... return $M(..., $X, ...);"
+      - pattern-not-inside: "$D $X = new $T(...); ... using (var $Y = new $W(..., $X, ...)) { ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... return $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return $X;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... $Q.$M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $Q.$M(..., $X, ...) ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... $M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $M(..., $X, ...) ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... using (var $Y = new $W(..., $X, ...)) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... using (var $Y = new $W(..., $X, ...)) { ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... $OBJ.$FIELD = $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $OBJ.$FIELD = $X;"
+      - pattern-not-inside: "var $X = new $T(...); ... $FIELD = $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $FIELD = $X;"
+      # A reader over a stream that a using block already owns has nothing of its own to release.
+      - pattern-not-inside: "using (var $S = $B) { ... var $X = new $T($S, ...); ... }"
+      - pattern-not-inside: "using (var $S = $B) { ... $D $X = new $T($S, ...); ... }"
+      - pattern-not-inside: "using ($A $S = $B) { ... var $X = new $T($S, ...); ... }"
+      - pattern-not-inside: "using ($A $S = $B) { ... $D $X = new $T($S, ...); ... }"
+
+  - id: cw-acquire-never-released-java
+    languages: [java]
+    severity: INFO
+    message: A closeable is opened in a method and neither closed, returned nor handed on.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
+    paths: &notests2 {exclude: ["testFixtures", "*Test.java", "*Tests.java", "*IT.java"]}
+    patterns:
+      - pattern: $D $X = new $T(...);
+      - metavariable-regex: {metavariable: $T, regex: '^(FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|Socket)$'}
+      - pattern-not-regex: 'try\s*\([^{]*\{'
+      - pattern-not-inside: "$D $X = new $T(...); ... $X.close();"
+      - pattern-not-inside: "$D $X = new $T(...); ... $V1 = <... $X.close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $A1 $V1 = <... $X.close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return <... $X.close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... if (<... $X.close() ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... while (<... $X.close() ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($A1 $V1 = <... $X.close() ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.close(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... return $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $Q.$M(..., $X, ...);"
+      - pattern-not-inside: "$D $X = new $T(...); ... $V1 = <... $Q.$M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $A1 $V1 = <... $Q.$M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return <... $Q.$M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... if (<... $Q.$M(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... while (<... $Q.$M(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($A1 $V1 = <... $Q.$M(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... $M(..., $X, ...);"
+      - pattern-not-inside: "$D $X = new $T(...); ... $V1 = <... $M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $A1 $V1 = <... $M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return <... $M(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... if (<... $M(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... while (<... $M(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($A1 $V1 = <... $M(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... new $W(..., $X, ...);"
+      - pattern-not-inside: "$D $X = new $T(...); ... $V1 = <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $A1 $V1 = <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... if (<... new $W(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... while (<... new $W(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($A1 $V1 = <... new $W(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($X) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... this.$FIELD = $X;"
+
+  - id: cw-acquire-never-released-python
+    languages: [python]
+    severity: INFO
+    message: A file or socket is opened and neither closed, returned, handed on nor managed by a with block.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
+    paths: &notests3 {exclude: ["test_*.py", "*_test.py", "conftest.py"]}
+    patterns:
+      - pattern-either: [{pattern: $X = open(...)}, {pattern: $X = socket.socket(...)}]
+      # A resource kept on an object has the object's lifetime, not the function's.
+      - metavariable-regex: {metavariable: $X, regex: '^[A-Za-z_]\w*$'}
+      - pattern-inside: |
+          def $F(...):
+              ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              <... $X.close() ...>
+              ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              with $X:
+                  ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              <... $X.detach() ...>
+              ...
+      # Duplicated onto a standard stream, it is meant to stay open for the life of the process.
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              os.dup2($X.fileno(), ...)
+              ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              return $X
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              return ..., $X, ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              yield $X
+              ...
+      # Passing it to another call counts as handing it on.
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              <... $G(..., $X, ...) ...>
+              ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              <... $G(..., $K=$X, ...) ...>
+              ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              $O.$ATTR = $X
+              ...
+  - id: cw-acquire-read-never-released-python
+    languages: [python]
+    severity: INFO
+    message: A file is opened and given to a parser that reads it and leaves it open, and nothing closes it.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
+    paths: {exclude: ["test_*.py", "*_test.py", "conftest.py"]}
+    patterns:
+      - pattern: $X = open(...)
+      - metavariable-regex: {metavariable: $X, regex: '^[A-Za-z_]\w*$'}
+      - pattern-either:
+          - pattern-inside: |
+              def $F(...):
+                  ...
+                  <... json.load($X, ...) ...>
+                  ...
+          - pattern-inside: |
+              def $F(...):
+                  ...
+                  <... yaml.load($X, ...) ...>
+                  ...
+          - pattern-inside: |
+              def $F(...):
+                  ...
+                  <... yaml.safe_load($X, ...) ...>
+                  ...
+          - pattern-inside: |
+              def $F(...):
+                  ...
+                  <... pickle.load($X, ...) ...>
+                  ...
+          - pattern-inside: |
+              def $F(...):
+                  ...
+                  <... tomllib.load($X, ...) ...>
+                  ...
+          - pattern-inside: |
+              def $F(...):
+                  ...
+                  <... csv.reader($X, ...) ...>
+                  ...
+          - pattern-inside: |
+              def $F(...):
+                  ...
+                  <... csv.DictReader($X, ...) ...>
+                  ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              <... $X.close() ...>
+              ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              with $X:
+                  ...
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              return $X
+      - pattern-not-inside: |
+          def $F(...):
+              ...
+              $O.$ATTR = $X
+              ...
+
+  - id: cw-acquire-never-released-go
+    languages: [go]
+    severity: INFO
+    message: A file or response body is opened and never closed, returned or handed on.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
+    paths: {exclude: ["*_test.go"]}
+    pattern-either:
+      - patterns:
+          - pattern-either: [{pattern: "$X, $E := os.Open(...)"}, {pattern: "$X, $E := os.Create(...)"}]
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              defer $X.Close()
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              <... $X.Close() ...>
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              <... $Q.$M(..., $X, ...) ...>
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              <... $M(..., $X, ...) ...>
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              return ..., <... $X ...>, ...
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              $Z.$FIELD = $X
+      - patterns:
+          - pattern: "$X, $E := http.Get(...)"
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              defer $X.Body.Close()
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              <... $X.Body.Close() ...>
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              <... $Q.$M(..., $X, ...) ...>
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              <... $M(..., $X, ...) ...>
+          - pattern-not-inside: |
+              $X, $E := $P.$O(...)
+              ...
+              return $X, ...
+
+  - id: cw-subscription-never-removed-ts
+    languages: [typescript, javascript]
+    severity: INFO
+    message: An effect or component adds a global listener or interval and returns no cleanup.
+    metadata: {category: correctness, cwe: ["CWE-401: Missing Release of Memory after Effective Lifetime"], class: subscription-never-removed, confidence: MEDIUM}
+    patterns:
+      - pattern-either: [{pattern: "useEffect(() => { ... window.addEventListener($E, $H); ... }, ...)"}, {pattern: "useEffect(() => { ... setInterval(...); ... }, ...)"}, {pattern: "useEffect(() => { ... $I = setInterval(...); ... }, ...)"}]
+      - pattern-not: "useEffect(() => { ... return () => { ... }; }, ...)"
+      - pattern-not: "useEffect(() => { ... return () => $Z(...); }, ...)"
+      # Kept on a ref, the timer outlives this effect and is usually cleared by another one.
+      - pattern-not: "useEffect(() => { ... $REF.current = setInterval(...); ... }, ...)"
+
+  - id: cw-release-skipped-python
+    languages: [python]
+    severity: INFO
+    message: A resource is closed further down, but an earlier exit leaves the function without closing it.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: release-skipped, confidence: MEDIUM}
+    paths: {exclude: ["test_*.py", "*_test.py", "conftest.py"]}
+    patterns:
+      - pattern-either: [{pattern: $X = open(...)}, {pattern: $X = socket.socket(...)}]
+      - metavariable-regex: {metavariable: $X, regex: '^[A-Za-z_]\w*$'}
+      - pattern-inside: |
+          $X = $A(...)
+          ...
+          if $C:
+              ...
+              return ...
+          ...
+          $X.close()
+      - pattern-not-inside: |
+          $X = $A(...)
+          ...
+          if $C:
+              ...
+              $X.close()
+              ...
+              return ...
+      - pattern-not-inside: |
+          $X = $A(...)
+          ...
+          try:
+              ...
+          finally:
+              ...
+              $X.close()
+              ...
+      - pattern-not-inside: |
+          $X = $A(...)
+          ...
+          if not $X:
+              ...
+              return ...
+      - pattern-not-inside: |
+          $X = $A(...)
+          ...
+          if $X is None:
+              ...
+              return ...
+      - pattern-not-inside: |
+          $X = $A(...)
+          ...
+          if $C:
+              ...
+              return <... $X ...>
+
+  - id: cw-release-skipped-in-loop-python
+    languages: [python]
+    severity: INFO
+    message: "A loop opens a resource and moves on to the next pass after an error without closing it, so each failed pass leaks one."
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: release-skipped, confidence: MEDIUM}
+    paths: {exclude: ["test_*.py", "*_test.py", "conftest.py"]}
+    patterns:
+      - pattern-either: [{pattern: $X = open(...)}, {pattern: $X = socket.socket(...)}]
+      - metavariable-regex: {metavariable: $X, regex: '^[A-Za-z_]\w*$'}
+      - pattern-inside: |
+          for $I in $L:
+              ...
+              $X = $A(...)
+              ...
+              continue
+      - pattern-not-inside: |
+          for $I in $L:
+              ...
+              $X = $A(...)
+              ...
+              <... $X.close() ...>
+      - pattern-not-inside: |
+          for $I in $L:
+              ...
+              $X = $A(...)
+              ...
+              <... $G(..., $X, ...) ...>
+      - pattern-not-inside: |
+          for $I in $L:
+              ...
+              $X = $A(...)
+              ...
+              with $X:
+                  ...
+      - pattern-not-inside: |
+          for $I in $L:
+              ...
+              $X = $A(...)
+              ...
+              $O.$ATTR = $X
+
+  - id: cw-release-skipped-csharp
+    languages: [csharp]
+    severity: INFO
+    message: A resource is closed further down, but an earlier exit leaves the function without closing it.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: release-skipped, confidence: MEDIUM}
+    paths: {exclude: ["*.Tests", "*.Test", "*Tests", "*Test", "testFixtures", "*Tests.cs", "*Test.cs"]}
+    patterns:
+      - pattern-either: [{pattern: var $X = new $T(...);}, {pattern: $D $X = new $T(...);}]
+      - metavariable-regex: {metavariable: $T, regex: '^(FileStream|StreamReader|StreamWriter|SqlConnection|TcpClient|Process)$'}
+      - pattern-not-regex: 'using\s*\(?\s*[\w.<>?]+\s+\w+\s*=[^;{]*[;{]'
+      - pattern-either:
+          - pattern-inside: "var $X = new $T(...); ... if ($C) { ... return ...; } ... $X.Dispose();"
+          - pattern-inside: "var $X = new $T(...); ... if ($C) return ...; ... $X.Dispose();"
+          - pattern-inside: "var $X = new $T(...); ... if ($C) { ... return ...; } ... $X.Close();"
+          - pattern-inside: "var $X = new $T(...); ... if ($C) return ...; ... $X.Close();"
+          - pattern-inside: "$D $X = new $T(...); ... if ($C) { ... return ...; } ... $X.Dispose();"
+          - pattern-inside: "$D $X = new $T(...); ... if ($C) return ...; ... $X.Dispose();"
+          - pattern-inside: "$D $X = new $T(...); ... if ($C) { ... return ...; } ... $X.Close();"
+          - pattern-inside: "$D $X = new $T(...); ... if ($C) return ...; ... $X.Close();"
+      - pattern-not-inside: "var $X = new $T(...); ... if ($C) { ... $X.Dispose(); ... return ...; }"
+      - pattern-not-inside: "var $X = new $T(...); ... try { ... } finally { ... $X.Dispose(); ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... if ($C) { ... $X.Close(); ... return ...; }"
+      - pattern-not-inside: "var $X = new $T(...); ... try { ... } finally { ... $X.Close(); ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... if ($C) { ... return $X; }"
+      - pattern-not-inside: "var $X = new $T(...); ... using ($X) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... if ($C) { ... $X.Dispose(); ... return ...; }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.Dispose(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... if ($C) { ... $X.Close(); ... return ...; }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.Close(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... if ($C) { ... return $X; }"
+      - pattern-not-inside: "$D $X = new $T(...); ... using ($X) { ... }"
+
+  - id: cw-release-skipped-java
+    languages: [java]
+    severity: INFO
+    message: A resource is closed further down, but an earlier exit leaves the function without closing it.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: release-skipped, confidence: MEDIUM}
+    paths: {exclude: ["testFixtures", "*Test.java", "*Tests.java", "*IT.java"]}
+    patterns:
+      - pattern: $D $X = new $T(...);
+      - metavariable-regex: {metavariable: $T, regex: '^(FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|Socket)$'}
+      - pattern-not-regex: 'try\s*\([^{]*\{'
+      - pattern-either:
+          - pattern-inside: "$D $X = new $T(...); ... if ($C) { ... return ...; } ... $X.close();"
+          - pattern-inside: "$D $X = new $T(...); ... if ($C) return ...; ... $X.close();"
+      - pattern-not-inside: "$D $X = new $T(...); ... if ($C) { ... $X.close(); ... return ...; }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.close(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... if ($C) { ... return $X; }"
+
+  - id: cw-release-skipped-go
+    languages: [go]
+    severity: INFO
+    message: A resource is closed further down, but an earlier exit leaves the function without closing it.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: release-skipped, confidence: MEDIUM}
+    paths: {exclude: ["*_test.go"]}
+    patterns:
+      - pattern-either: [{pattern: "$X, $E := os.Open(...)"}, {pattern: "$X, $E := os.Create(...)"}]
+      - pattern-inside: |
+          $X, $E := $P.$O(...)
+          if $E != nil {
+              ...
+          }
+          ...
+          if $C {
+              ...
+              return ...
+          }
+          ...
+          $X.Close()
+      - pattern-not-inside: |
+          $X, $E := $P.$O(...)
+          ...
+          defer $X.Close()
+      - pattern-not-inside: |
+          $X, $E := $P.$O(...)
+          if $E != nil {
+              ...
+          }
+          ...
+          if $C {
+              ...
+              $X.Close()
+              ...
+              return ...
+          }
+      - pattern-not-inside: |
+          $X, $E := $P.$O(...)
+          ...
+          defer func() {
+              ...
+              $X.Close()
+              ...
+          }()
+      - pattern-not-inside: |
+          $X, $E := $P.$O(...)
+          if $E != nil {
+              ...
+          }
+          ...
+          if $C {
+              ...
+              return ..., <... $X.Close() ...>
+          }
+      - pattern-not-inside: |
+          $X, $E := $P.$O(...)
+          if $E != nil {
+              ...
+          }
+          ...
+          if $C {
+              ...
+              return <... $X.Close() ...>
+          }
+
+  - id: cw-lent-never-released-csharp
+    languages: [csharp]
+    severity: INFO
+    message: A resource is passed to a method of the same class that only uses it, and neither of the two ever closes it.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
+    paths: {exclude: ["*.Tests", "*.Test", "*Tests", "*Test", "testFixtures", "*Tests.cs", "*Test.cs"]}
+    patterns:
+      - pattern-either: [{pattern: var $X = new $T(...);}, {pattern: $D $X = new $T(...);}]
+      - metavariable-regex: {metavariable: $T, regex: '^(FileStream|StreamReader|StreamWriter|SqlConnection|TcpClient|Process)$'}
+      - pattern-not-regex: 'using\s*\(?\s*[\w.<>?]+\s+\w+\s*=[^;{]*[;{]'
+      - pattern-either:
+          - pattern-inside: "var $X = new $T(...); ... $M(..., $X, ...);"
+          - pattern-inside: "$D $X = new $T(...); ... $M(..., $X, ...);"
+      - pattern-inside: "class $C { ... $R $M(...) { ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $P.Dispose(); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $P.Close(); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... return $P; ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $F = $P; ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $Q.$N(..., $P, ...); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $N(..., $P, ...); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $V = new $W(..., $P, ...); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... using ($P) { ... } ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... using (var $V = new $W(..., $P, ...)) { ... } ... } ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... <... $X.Dispose() ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... $X.Close() ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... return $X;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... $Q.$N(..., $X, ...) ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "var $X = new $T(...); ... $O.$F = $X;"
+      - pattern-not-inside: "var $X = new $T(...); ... $F = $X;"
+      - pattern-not-inside: "var $X = new $T(...); ... try { ... } finally { ... $X.Dispose(); ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... try { ... } finally { ... $X.Close(); ... }"
+      - pattern-not-inside: "var $X = new $T(...); ... using ($X) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $X.Dispose() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $X.Close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... $Q.$N(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $O.$F = $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $F = $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.Dispose(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.Close(); ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... using ($X) { ... }"
+
+  - id: cw-lent-never-released-java
+    languages: [java]
+    severity: INFO
+    message: A resource is passed to a method of the same class that only uses it, and neither of the two ever closes it.
+    metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
+    paths: {exclude: ["testFixtures", "*Test.java", "*Tests.java", "*IT.java"]}
+    patterns:
+      - pattern: $D $X = new $T(...);
+      - metavariable-regex: {metavariable: $T, regex: '^(FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|Socket)$'}
+      - pattern-not-regex: 'try\s*\([^{]*\{'
+      - pattern-either:
+          - pattern-inside: "$D $X = new $T(...); ... $M(..., $X, ...);"
+      - pattern-inside: "class $C { ... $R $M(...) { ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $P.close(); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... return $P; ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $F = $P; ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $Q.$N(..., $P, ...); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $N(..., $P, ...); ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(..., $PT $P, ...) { ... $V = new $W(..., $P, ...); ... } ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... $X.close();"
+      - pattern-not-inside: "$D $X = new $T(...); ... $V1 = <... $X.close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $A1 $V1 = <... $X.close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return <... $X.close() ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... if (<... $X.close() ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... while (<... $X.close() ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($A1 $V1 = <... $X.close() ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... return $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $Q.$N(..., $X, ...);"
+      - pattern-not-inside: "$D $X = new $T(...); ... $V1 = <... $Q.$N(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $A1 $V1 = <... $Q.$N(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return <... $Q.$N(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... if (<... $Q.$N(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... while (<... $Q.$N(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($A1 $V1 = <... $Q.$N(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... new $W(..., $X, ...);"
+      - pattern-not-inside: "$D $X = new $T(...); ... $V1 = <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $A1 $V1 = <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... return <... new $W(..., $X, ...) ...>;"
+      - pattern-not-inside: "$D $X = new $T(...); ... if (<... new $W(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... while (<... new $W(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... try ($A1 $V1 = <... new $W(..., $X, ...) ...>) { ... }"
+      - pattern-not-inside: "$D $X = new $T(...); ... $O.$F = $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... $F = $X;"
+      - pattern-not-inside: "$D $X = new $T(...); ... try { ... } finally { ... $X.close(); ... }"
+
+  - id: cw-subscription-lifetime-unknown-csharp
+    languages: [csharp]
+    severity: INFO
+    message: "An instance subscribes to an event of an injected service and never unsubscribes. It leaks if the class is created more than once and is harmless if it lives as long as the service; this file cannot say which."
+    metadata: {category: correctness, cwe: ["CWE-401: Missing Release of Memory after Effective Lifetime"], class: subscription-never-removed, confidence: LOW}
+    paths: {exclude: ["*.Tests", "*.Test", "*Tests", "*Test", "testFixtures", "*Tests.cs", "*Test.cs"]}
+    patterns:
+      - pattern-inside: "class $C { ... }"
+      - pattern: $PUB.$EV += $H;
+      - metavariable-regex: {metavariable: $H, regex: '^(this\.)?[A-Z_]\w*$'}
+      - metavariable-regex: {metavariable: $PUB, regex: '^(this\.)?\w*([Ss]ervice|[Ss]ettings)$'}
+      - pattern-inside: "class $C { ... $C(...) { ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(...) { ... $PUB.$EV -= $H; ... } ... }"
+      - pattern-not-inside: "class $C { ... $R $M(...) { ... $PUB2.$EV -= $H; ... } ... }"
+      - pattern-not-inside: "class $C { ... static $R $H(...) { ... } ... }"
+      - pattern-not-inside: "static class $C { ... }"
+      - pattern-not-inside: "class $C { ... static readonly Lazy<$C> $I = ...; ... }"
+      - pattern-not-inside: "class $C { ... static readonly $C $I = new $C(...); ... }"

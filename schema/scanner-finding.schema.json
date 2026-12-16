@@ -2005,6 +2005,90 @@
         }
       }
     },
+    "lintLifetime": {
+      "type": "array",
+      "description": "One row per resource-lifetime match: something opened or subscribed to and not released. Correctness, never a SAST verdict, so no `cwe` column even though the rules carry CWE-772 and CWE-401: that column feeds the SAST corroboration join. `sev` is low for every rule but cw-subscription-lifetime-unknown-csharp, whose rows are undetermined: whether that subscription leaks depends on how many times the class is created, which the file does not say.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "file",
+          "line",
+          "sev",
+          "message"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "prepended by the rollup fleet flatten"
+          },
+          "annotation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "at",
+              "reason",
+              "who",
+              "whoKind"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "accept",
+                  "false-positive",
+                  "wont-fix"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "who": {
+                "type": "string"
+              },
+              "whoKind": {
+                "type": "string"
+              }
+            }
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Rule"
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "File"
+          },
+          "line": {
+            "type": "integer",
+            "title": "Line"
+          },
+          "sev": {
+            "type": "string",
+            "enum": [
+              "",
+              "crit",
+              "high",
+              "med",
+              "low"
+            ],
+            "title": "Severity"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4080,
+            "title": "Message"
+          }
+        }
+      }
+    },
     "mobileManifest": {
       "type": "array",
       "description": "One row per AndroidManifest.xml / Info.plist finding. `rule` is the lane's own dotted id (mobile/exported-no-permission, mobile/debuggable, mobile/cleartext-traffic, mobile/allow-backup) and `sev` comes from the SARIF level alone. No `cwe` field: none of the rules carries a CWE tag, and cweOf() would return an empty join rather than a mapping — so none is declared instead of inventing one. What it deliberately does NOT report is the load-bearing part: a LAUNCHER activity with exported=\"true\" is exempt (it must be exported for the app to start), and the ABSENCE of allowBackup or networkSecurityConfig is never a finding, because absence is the platform default rather than a decision. A lane that fires on ~100% of its subjects measures the platform, not the application — the GuardDog capability-* shape. Against real output, a deliberately bad manifest yields 7 findings (5 error / 2 warning) and a well-formed one yields ZERO.",

@@ -31,6 +31,7 @@ export const LANE_SECTION = Object.freeze({
   lintGo: 'lint',
   lintPython: 'lint',
   lintJava: 'lint',
+  lintLifetime: 'lint',
   // Lanes that reached the roster after this map was last extended, so laneSection() answered
   // 'other' and they rendered under a literal Other heading. Sectioned by what each READS.
   sastCCppcheck: 'static', sastCFlawfinder: 'static', sastCodeqlRust: 'static', sastCodeqlGo: 'static',

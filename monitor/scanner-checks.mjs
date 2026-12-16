@@ -25,6 +25,7 @@ export const SCANNER_CHECKS = Object.freeze({
   sastPhp: 'sast-php-phpcs',
   sastPhpPsalm: 'sast-php-psalm',
   lintJava: 'lint-java-pmd',
+  lintLifetime: 'lint-resource-lifetime',
   mobileManifest: 'mobile-manifest',
   nodeHazards: 'node-hazards',
   sastCobol: 'sast-cobol-cobolwork',
