@@ -19,9 +19,9 @@ const self = { selfName: SELF, selfRunId: '99' };
 
 test('a commit is clear only when every other check passed and at least one succeeded', () => {
   assert.equal(judgeChecks([own, run('tests', 'completed', 'success'), run('docs', 'completed', 'skipped'), run('CodeQL', 'completed', 'neutral')], self).verdict, 'clear');
-  const red = judgeChecks([own, run('tests', 'completed', 'success'), run('The action with the fast group\'s scanners installed', 'completed', 'failure')], self);
+  const red = judgeChecks([own, run('tests', 'completed', 'success'), run('Fast scanner(s) installed', 'completed', 'failure')], self);
   assert.equal(red.verdict, 'blocked');
-  assert.deepEqual(red.failed, ["The action with the fast group's scanners installed (failure)"]);
+  assert.deepEqual(red.failed, ['Fast scanner(s) installed (failure)']);
   for (const conclusion of ['cancelled', 'timed_out', 'action_required', 'stale', 'startup_failure', null]) {
     assert.equal(judgeChecks([own, run('tests', 'completed', 'success'), run('x', 'completed', conclusion)], self).verdict, 'blocked', String(conclusion));
   }

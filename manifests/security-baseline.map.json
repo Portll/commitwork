@@ -1155,10 +1155,9 @@
     },
     "sast": {
       "line": 217,
-      "description": "Static analysis with Semgrep auto rules (SARIF)",
+      "description": "Static analysis with Semgrep auto rules (SARIF). Off by default since 2026-12-15: sast-opengrep runs these packs in `all` and `fast`, and this lane sits in `compare`, which `commitwork run` reaches only when the lane is named.",
       "groups": [
-        "all",
-        "fast"
+        "compare"
       ],
       "tools": [
         "semgrep"
@@ -1623,10 +1622,11 @@
       "universal": false
     },
     "sast-opengrep": {
-      "line": 261,
-      "description": "SAST via Opengrep — the OSS fork of Semgrep, AT MEASURED PARITY WITH IT ON THE REGISTRY PACKS, LOOP-CARRIED TAINT EXCEPTED (see notes), AND 4.6x FASTER. As of opengrep 1.26.0 (2026-08-11) it consumes the same rule YAML, resolves the same `p/` registry packs, emits the same SARIF including invocations[], and fails closed on a 404'd ruleset exactly as Semgrep does — so parseReport's tool-failure guard already covers it with no new format. As of 2026-08-26, on 5 public repositories (cheerio, undici, reflex, revive, grpc-java) with identical packs and semgrep 1.172.0 without --pro-intrafile so the engine is the only variable: RESTRICTED TO THE RULES BOTH ENGINES LOADED, semgrep 346 findings and opengrep 347 — exact parity plus one, opengrep finding a reflex row semgrep missed. Wall clock 806s vs 176s, and 125s vs 16s on undici. The raw totals (394 vs 347) differ by ONE RULE, java.lang.security.audit.active-debug-code-printstacktrace at 48 hits, which is not in opengrep's loaded set at all: from the same `p/` names semgrep resolved 3033 rules and opengrep 1157. THAT IS REGISTRY RULE RESOLUTION, NOT ENGINE CAPABILITY, and pinning both engines to a vendored rule set closes it. DO NOT PASS `--pro`: as of 2026-08-26 it prints a full scan banner, exits 0, and writes a SARIF with 0 results and 0 rules where the same command without it yields 175 — a silent clean, the exact class the reporting checks must detect. `--dataflow-traces` runs but emits no codeFlows, and there is no working interfile mode behind the inherited Pro flags. NOT IN THE `all` GROUP because it runs the same rules over the same tree as `sast`, so scheduling both would report every finding twice — that is an argument for choosing ONE engine, never a reason to ship one that runs nowhere. It sits in `compare` beside sast-auto so a named group reaches it; swapping it into `all` in place of `sast` is an operator re-basis, not a side effect.",
+      "line": 260,
+      "description": "SAST via Opengrep — the OSS fork of Semgrep, AT MEASURED PARITY WITH IT ON THE REGISTRY PACKS, LOOP-CARRIED TAINT EXCEPTED (see notes), AND 4.6x FASTER. As of opengrep 1.26.0 (2026-08-11) it consumes the same rule YAML, resolves the same `p/` registry packs, emits the same SARIF including invocations[], and fails closed on a 404'd ruleset exactly as Semgrep does — so parseReport's tool-failure guard already covers it with no new format. As of 2026-08-26, on 5 public repositories (cheerio, undici, reflex, revive, grpc-java) with identical packs and semgrep 1.172.0 without --pro-intrafile so the engine is the only variable: RESTRICTED TO THE RULES BOTH ENGINES LOADED, semgrep 346 findings and opengrep 347 — exact parity plus one, opengrep finding a reflex row semgrep missed. Wall clock 806s vs 176s, and 125s vs 16s on undici. The raw totals (394 vs 347) differ by ONE RULE, java.lang.security.audit.active-debug-code-printstacktrace at 48 hits, which is not in opengrep's loaded set at all: from the same `p/` names semgrep resolved 3033 rules and opengrep 1157. THAT IS REGISTRY RULE RESOLUTION, NOT ENGINE CAPABILITY, and pinning both engines to a vendored rule set closes it. DO NOT PASS `--pro`: as of 2026-08-26 it prints a full scan banner, exits 0, and writes a SARIF with 0 results and 0 rules where the same command without it yields 175 — a silent clean, the exact class the reporting checks must detect. `--dataflow-traces` runs but emits no codeFlows, and there is no working interfile mode behind the inherited Pro flags. THE SAST ENGINE IN `all` AND `fast` SINCE 2026-12-15, in place of `sast`: Semgrep is off by operator decision (an operator re-basis, not a side effect). The two run the same rules over the same tree, so scheduling both would report every finding twice; only one may sit in a group, and `sast` moved to `compare` beside sast-auto, so `commitwork run` reaches it only when it is named. `commitwork scan` still runs every installed check, groups aside, so a box that must never run Semgrep keeps semgrep uninstalled or disables the lane in its scan configuration.",
       "groups": [
-        "compare"
+        "all",
+        "fast"
       ],
       "tools": [
         "opengrep"
@@ -2213,7 +2213,6 @@
       "node-hazards",
       "npm-audit",
       "posture-scorecard",
-      "sast",
       "sast-bearer",
       "sast-c-cppcheck",
       "sast-c-flawfinder",
@@ -2229,6 +2228,7 @@
       "sast-elixir-sobelow",
       "sast-go-gosec",
       "sast-joern",
+      "sast-opengrep",
       "sast-php-phpcs",
       "sast-php-psalm",
       "sast-python-bandit",
@@ -2259,8 +2259,8 @@
       "secrets-cobol-jcl"
     ],
     "compare": [
+      "sast",
       "sast-auto",
-      "sast-opengrep",
       "secrets-betterleaks"
     ],
     "deep": [
@@ -2306,9 +2306,9 @@
       "jackson-caseinsensitive-guard",
       "mobile-manifest",
       "node-hazards",
-      "sast",
       "sast-c-cppcheck",
       "sast-c-flawfinder",
+      "sast-opengrep",
       "secrets",
       "secrets-gitleaks",
       "vendor-scan"

@@ -1,5 +1,5 @@
 name: commitwork security baseline
-description: Run commitwork's security baseline over a checkout, write its findings as SARIF, and upload them to code scanning.
+description: Run commitwork's security baseline over a checkout, write its findings as SARIF, upload them to code scanning, and optionally post them on the pull request as a review.
 author: Portll
 
 inputs:
@@ -35,6 +35,38 @@ inputs:
     description: "'true' passes --trust-repo-manifest, letting lanes that execute a script the scanned repository supplies run. Leave 'false' for any checkout whose contents you did not write."
     required: false
     default: 'false'
+  cache:
+    description: "'true' keeps scanner installs, lane results whose inputs did not change, and source parses between runs with actions/cache; 'false' starts every run cold. A cached result is used only when its key, which covers everything the lane reads, matches."
+    required: false
+    default: 'true'
+  pipeline:
+    description: "'true' runs the analysis pipeline over the SARIF before upload: source parse, languages, site map, weaknesses per node, chains into findings, CW class and CWE, remediation rules, dismissals and exclusion markers. 'false' uploads the baseline's SARIF as it is."
+    required: false
+    default: 'true'
+  dismissals:
+    description: Path of the dismissals file, relative to the scanned repository. On a pull request it is read from the base commit, so a change cannot dismiss its own findings.
+    required: false
+    default: '.commitwork/dismissals.json'
+  pr-review:
+    description: "'true' shows the findings on the pull request on pull_request events: inline review comments on changed lines and one summary comment edited in place; needs `pull-requests: write`. 'handoff' posts nothing and writes the `review-handoff` file for a workflow_run job that runs review/action.yml, so the scan job needs no write permission; a pull request from a fork hands off this way under 'true' too. Other events skip it with a warning."
+    required: false
+    default: 'false'
+  review-level:
+    description: "The lowest SARIF level the review reports: 'error', 'warning' or 'note'."
+    required: false
+    default: 'warning'
+  review-max-comments:
+    description: The most new inline comments one run posts, 0 to 50. Every finding is still listed in the summary comment.
+    required: false
+    default: '25'
+  review-scope:
+    description: "'diff' reports findings in files the pull request changes and counts the rest; 'all' also lists findings in unchanged files in the summary comment."
+    required: false
+    default: 'diff'
+  github-token:
+    description: The token the review is posted with. The default is the job's GITHUB_TOKEN.
+    required: false
+    default: ${{ github.token }}
 
 outputs:
   sarif:
@@ -55,6 +87,21 @@ outputs:
   failed:
     description: "'true' when the step fails under fail-on and fail-on-unmeasured, else 'false'."
     value: ${{ steps.run.outputs.failed }}
+  review:
+    description: "What pr-review did: posted, updated, posted-without-inline, nothing-new, handed-off, fork-handoff, not-a-pull-request, no-checkout, no-sarif, no-token, forbidden or api-error. Empty when pr-review is 'false'."
+    value: ${{ steps.review.outputs.review }}
+  review-url:
+    description: The address of the review this run posted, or empty.
+    value: ${{ steps.review.outputs.review-url }}
+  review-comments:
+    description: Number of new inline comments this run posted.
+    value: ${{ steps.review.outputs.review-comments }}
+  summary-url:
+    description: The summary comment's address, or empty.
+    value: ${{ steps.review.outputs.summary-url }}
+  review-handoff:
+    description: The hand-off file a workflow_run job needs to post, written when the review was handed off; upload it with the SARIF. Empty otherwise.
+    value: ${{ steps.review.outputs.review-handoff }}
 
 runs:
   using: composite
@@ -70,6 +117,13 @@ runs:
         INPUT_FAIL_ON_UNMEASURED: ${{ inputs.fail-on-unmeasured }}
         INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
         INPUT_TRUST_REPO_MANIFEST: ${{ inputs.trust-repo-manifest }}
+        INPUT_CACHE: ${{ inputs.cache }}
+        INPUT_PIPELINE: ${{ inputs.pipeline }}
+        INPUT_DISMISSALS: ${{ inputs.dismissals }}
+        INPUT_PR_REVIEW: ${{ inputs.pr-review }}
+        INPUT_REVIEW_LEVEL: ${{ inputs.review-level }}
+        INPUT_REVIEW_MAX_COMMENTS: ${{ inputs.review-max-comments }}
+        INPUT_REVIEW_SCOPE: ${{ inputs.review-scope }}
       run: |
         set -euo pipefail
         bad() { echo "::error::commitwork: $1"; exit 2; }
@@ -79,9 +133,16 @@ runs:
         case "$INPUT_SARIF" in -*) bad "sarif must not begin with a dash" ;; esac
         case "$INPUT_PATH$INPUT_SARIF" in *$'\n'*|*$'\r'*) bad "path and sarif must be one line" ;; esac
         case "$INPUT_FAIL_ON" in error|warning|note|none) ;; *) bad "fail-on must be error, warning, note or none" ;; esac
-        for pair in "upload-sarif=$INPUT_UPLOAD_SARIF" "fail-on-unmeasured=$INPUT_FAIL_ON_UNMEASURED" "trust-repo-manifest=$INPUT_TRUST_REPO_MANIFEST"; do
+        # Inside the repository: no leading slash or dash, no .. segment, one line.
+        case "$INPUT_DISMISSALS" in ''|/*|-*|..|../*|*/..|*/../*|*$'\n'*|*$'\r'*) bad "dismissals must be a path inside the repository" ;; esac
+        case "$INPUT_REVIEW_LEVEL" in error|warning|note) ;; *) bad "review-level must be error, warning or note" ;; esac
+        case "$INPUT_REVIEW_SCOPE" in diff|all) ;; *) bad "review-scope must be diff or all" ;; esac
+        case "$INPUT_REVIEW_MAX_COMMENTS" in ''|*[!0-9]*|???*) bad "review-max-comments must be a number from 0 to 50" ;; esac
+        if [ "$INPUT_REVIEW_MAX_COMMENTS" -gt 50 ]; then bad "review-max-comments must be a number from 0 to 50"; fi
+        for pair in "upload-sarif=$INPUT_UPLOAD_SARIF" "fail-on-unmeasured=$INPUT_FAIL_ON_UNMEASURED" "trust-repo-manifest=$INPUT_TRUST_REPO_MANIFEST" "cache=$INPUT_CACHE" "pipeline=$INPUT_PIPELINE"; do
           case "${pair#*=}" in true|false) ;; *) bad "${pair%%=*} must be true or false" ;; esac
         done
+        case "$INPUT_PR_REVIEW" in true|false|handoff) ;; *) bad "pr-review must be true, false or handoff" ;; esac
         case "$INPUT_INSTALL_TOOLS" in
           true|false) ;;
           ''|,*|*,|*,,*|*[!a-z0-9.,_-]*) bad "install-tools must be true, false, or a comma-separated list of scanner names" ;;
@@ -91,26 +152,90 @@ runs:
       with:
         node-version: '26'
 
+    # Before anything is installed: which scanners the lanes that can run here need, and the cache keys.
+    # A lane whose path gates cannot pass on this checkout is skipped by `commitwork run` whatever is
+    # installed, so its scanner is not installed for it. Nothing is dropped: every lane still runs or
+    # is reported exactly as before.
+    - name: Plan the run
+      id: plan
+      shell: bash
+      env:
+        INPUT_CHECKS: ${{ inputs.checks }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
+        ACTION_PATH: ${{ github.action_path }}
+        HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
+        WORKSPACE: ${{ github.workspace }}
+        TEMP_DIR: ${{ runner.temp }}
+      run: |
+        set -euo pipefail
+        case "$INPUT_PATH" in /*) repo="$INPUT_PATH" ;; *) repo="$WORKSPACE/$INPUT_PATH" ;; esac
+        tools=""
+        case "$INPUT_INSTALL_TOOLS" in
+          false) ;;
+          true)
+            if [ -d "$repo" ]; then
+              tools=$(CW_REPORT_DIR="$TEMP_DIR/commitwork/tools" node "$HELPER_PATH" tools "$INPUT_CHECKS" "$repo")
+            else
+              tools=$(CW_REPORT_DIR="$TEMP_DIR/commitwork/tools" node "$HELPER_PATH" tools "$INPUT_CHECKS")
+            fi ;;
+          *) tools="$INPUT_INSTALL_TOOLS" ;;
+        esac
+        # The install cache holds binaries and virtualenvs built on one runner image, so the image is in
+        # its key; so are the install catalogue, the pins and the list of scanners.
+        # Hashed with node, which every runner has: macOS ships no sha256sum.
+        hash16() { node -e 'const c=[];process.stdin.on("data",(b)=>c.push(b)).on("end",()=>process.stdout.write(require("crypto").createHash("sha256").update(Buffer.concat(c)).digest("hex").slice(0,16)))'; }
+        pins=$(cat "$ACTION_PATH/manifests/install-catalog.json" "$ACTION_PATH/manifests/tool-pins.json" | hash16)
+        list=$(printf '%s' "$tools" | hash16)
+        image="${ImageOS:-${RUNNER_OS:-unknown}}-${ImageVersion:-unknown}-${RUNNER_ARCH:-unknown}"
+        scope=$(printf '%s\n%s\n%s' "$INPUT_CHECKS" "$INPUT_PATH" "$INPUT_INSTALL_TOOLS" | hash16)
+        tools_dir="$HOME/.cache/commitwork-tools"
+        {
+          echo "tools=$tools"
+          echo "tools-key=commitwork-tools-v1-$image-$pins-$list"
+          # One state cache per job and scope. Every run saves its own (the run id is in the key) and
+          # restores the newest earlier one by prefix: a key per commit let whichever job finished
+          # first claim it, so a job with other tools inherited its parses and the next run saved nothing.
+          echo "state-prefix=commitwork-state-v1-${RUNNER_OS:-unknown}-${GITHUB_JOB:-job}-$scope-"
+          echo "state-key=commitwork-state-v1-${RUNNER_OS:-unknown}-${GITHUB_JOB:-job}-$scope-${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-1}"
+          # `commitwork setup` installs into a directory of the action's own, so the cache holds the
+          # scanners asked for and nothing the runner image already had (its own pipx home is 136 MB
+          # and root-owned, slower to restore than the install it would save).
+          echo "tools-dir=$tools_dir"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore installed scanners
+      if: inputs.install-tools != 'false' && inputs.cache == 'true' && steps.plan.outputs.tools != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.plan.outputs.tools-dir }}
+        key: ${{ steps.plan.outputs.tools-key }}
+
+    # Release pins with a publisher signature (opengrep, trufflehog) install only when cosign
+    # verifies them, and runners do not ship cosign; without it those lanes would never measure.
+    - name: Install cosign
+      if: inputs.install-tools != 'false'
+      uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
     - name: Install scanners
       if: inputs.install-tools != 'false'
       shell: bash
       env:
-        INPUT_CHECKS: ${{ inputs.checks }}
-        INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
+        PLANNED_TOOLS: ${{ steps.plan.outputs.tools }}
+        TOOLS_DIR: ${{ steps.plan.outputs.tools-dir }}
         CLI_PATH: ${{ github.action_path }}/bin/commitwork.mjs
-        HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
         TEMP_DIR: ${{ runner.temp }}
       run: |
         set -euo pipefail
-        tools="$INPUT_INSTALL_TOOLS"
-        if [ "$tools" = true ]; then
-          tools=$(CW_REPORT_DIR="$TEMP_DIR/commitwork/tools" node "$HELPER_PATH" tools "$INPUT_CHECKS")
-        fi
+        # Release binaries, pipx and go all install under the action's tools directory, which is cached.
+        export CW_SETUP_BIN_DIR="$TOOLS_DIR/bin" PIPX_HOME="$TOOLS_DIR/pipx" PIPX_BIN_DIR="$TOOLS_DIR/bin" GOBIN="$TOOLS_DIR/bin"
+        export PATH="$TOOLS_DIR/bin:$PATH"
+        tools="$PLANNED_TOOLS"
         if [ -z "$tools" ]; then
-          echo "commitwork: the selected lanes require no catalogued scanner"
+          echo "commitwork: the lanes that can run on this checkout require no catalogued scanner"
           exit 0
         fi
-        echo "commitwork: installing $tools"
+        echo "commitwork: installing $tools (a scanner restored from the cache is verified and kept)"
         rc=0
         CW_REPORT_DIR="$TEMP_DIR/commitwork/setup" node "$CLI_PATH" setup --yes --only "$tools" < /dev/null || rc=$?
         # 20 an install failed, 21 one needs an administrator. A lane whose scanner is missing does not
@@ -120,6 +245,16 @@ runs:
           20|21) echo "::warning::commitwork: setup did not install every scanner asked for (exit $rc); the lanes that need one will not measure" ;;
           *) exit "$rc" ;;
         esac
+
+    # Lane results whose key matched (lane-reuse.mjs) and source parses keyed by content, from the
+    # latest run on this branch or the base branch.
+    - name: Restore lane results and parses
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/commitwork-cache
+        key: ${{ steps.plan.outputs.state-key }}
+        restore-keys: ${{ steps.plan.outputs.state-prefix }}
 
     - name: Run the baseline
       id: run
@@ -132,6 +267,11 @@ runs:
         INPUT_FAIL_ON_UNMEASURED: ${{ inputs.fail-on-unmeasured }}
         INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
         INPUT_TRUST_REPO_MANIFEST: ${{ inputs.trust-repo-manifest }}
+        INPUT_CACHE: ${{ inputs.cache }}
+        INPUT_PIPELINE: ${{ inputs.pipeline }}
+        INPUT_DISMISSALS: ${{ inputs.dismissals }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        TOOLS_DIR: ${{ steps.plan.outputs.tools-dir }}
         CLI_PATH: ${{ github.action_path }}/bin/commitwork.mjs
         HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
         WORKSPACE: ${{ github.workspace }}
@@ -149,7 +289,14 @@ runs:
         # An earlier run's file must not be judged as this one's when the export fails.
         rm -f -- "$sarif"
         mkdir -p "$work/run/$slug" "$work/cwd"
-        if [ "$INPUT_INSTALL_TOOLS" != false ]; then export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"; fi
+        if [ "$INPUT_INSTALL_TOOLS" != false ]; then export PATH="$TOOLS_DIR/bin:$HOME/.local/bin:${PIPX_BIN_DIR:-$HOME/.local/bin}:${GOBIN:-${GOPATH:-$HOME/go}/bin}:$PATH"; fi
+        state=""
+        if [ "$INPUT_CACHE" = true ]; then
+          state="$TEMP_DIR/commitwork-cache"
+          mkdir -p "$state/lanes" "$state/parse"
+          # Reuse is keyed on every input a lane reads (bin/lib/lane-reuse.mjs); a lane that declares none always runs.
+          export CW_LANE_REUSE=on CW_LANE_CACHE="$state/lanes"
+        fi
 
         # The bundled baseline only. A repo-local commitwork.json is never read, and repo-supplied
         # scripts run only when the caller opts in; an inherited trust variable does not opt in.
@@ -169,7 +316,58 @@ runs:
           echo "report-dir=$work/run/$slug"
           echo "repo=$repo"
         } >> "$GITHUB_OUTPUT"
+        if [ "$INPUT_PIPELINE" = true ] && [ "$xcode" -eq 0 ] && [ -f "$sarif" ]; then
+          base=-
+          case "$BASE_SHA" in
+            '') ;;
+            *[!0-9a-f]*) base=unavailable; echo "::warning::commitwork: the base commit is not a commit id; dismissals are not applied" ;;
+            *)
+              # A shallow checkout lacks the base commit; fetch it alone, with hooks off, to read the
+              # dismissals and the changed lines there. Without it dismissals are not applied.
+              if git -C "$repo" cat-file -e "$BASE_SHA^{commit}" 2>/dev/null \
+                || git -C "$repo" -c core.hooksPath=/dev/null -c core.fsmonitor=false fetch --quiet --no-tags --no-recurse-submodules --depth=1 origin "$BASE_SHA" < /dev/null; then
+                base="$BASE_SHA"
+              else
+                base=unavailable
+                echo "::warning::commitwork: the base commit could not be fetched; dismissals are not applied and no exclusion is marked as added"
+              fi ;;
+          esac
+          cache_dir=-
+          if [ -n "$state" ]; then cache_dir="$state/parse"; fi
+          node "$HELPER_PATH" pipeline "$sarif" "$work/run/$slug" "$repo" "$base" "$cache_dir" "$INPUT_DISMISSALS" < /dev/null
+        fi
         node "$HELPER_PATH" report "$sarif" "$code" "$xcode" "$INPUT_FAIL_ON" "$INPUT_FAIL_ON_UNMEASURED"
+
+    # Before the upload, which fails the step on a private repository without Advanced Security.
+    # This step itself only fails on a usage error: its verdict goes to Apply fail-on as `failed`.
+    - name: Review the pull request
+      id: review
+      if: (inputs.pr-review == 'true' || inputs.pr-review == 'handoff') && steps.run.outputs.sarif != ''
+      shell: bash
+      env:
+        INPUT_PR_REVIEW: ${{ inputs.pr-review }}
+        INPUT_REVIEW_LEVEL: ${{ inputs.review-level }}
+        INPUT_REVIEW_MAX_COMMENTS: ${{ inputs.review-max-comments }}
+        INPUT_REVIEW_SCOPE: ${{ inputs.review-scope }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        HELPER_PATH: ${{ github.action_path }}/bin/lib/github-action.mjs
+        SARIF: ${{ steps.run.outputs.sarif }}
+        REPO: ${{ steps.run.outputs.repo }}
+      run: |
+        set -euo pipefail
+        # Comments go on repository paths, so the scanned directory's place in its checkout, and only
+        # on the commit the pull request's diff is of, so the commit the checkout holds. Read-only git,
+        # so any owner of the directory is accepted.
+        if ! prefix=$(git -c safe.directory='*' -C "$REPO" rev-parse --show-prefix 2>/dev/null); then
+          echo "::error::commitwork review: the scanned directory is not inside a git checkout, so findings cannot be placed on the pull request"
+          printf 'review=no-checkout\nreview-comments=0\nreview-url=\nsummary-url=\nreview-handoff=\nfailed=true\n' >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        head=$(git -c safe.directory='*' -C "$REPO" rev-parse HEAD 2>/dev/null || true)
+        how=post
+        if [ "$INPUT_PR_REVIEW" = handoff ]; then how=handoff; fi
+        # The hand-off file sits beside the SARIF, so one artifact upload of that directory carries both.
+        node "$HELPER_PATH" review "$SARIF" "$prefix" "$head" "$INPUT_REVIEW_LEVEL" "$INPUT_REVIEW_MAX_COMMENTS" "$INPUT_REVIEW_SCOPE" "$how" "$(dirname "$SARIF")/commitwork-review.json" < /dev/null
 
     - name: Upload the SARIF to code scanning
       if: inputs.upload-sarif == 'true' && steps.run.outputs.sarif != ''
@@ -183,10 +381,13 @@ runs:
       shell: bash
       env:
         FAILED: ${{ steps.run.outputs.failed }}
+        REVIEW_FAILED: ${{ steps.review.outputs.failed }}
       run: |
         set -euo pipefail
+        review=0
+        if [ "$REVIEW_FAILED" = true ]; then echo "::error::commitwork: the pull request review was not posted; the reason is in the review step's log"; review=1; fi
         case "$FAILED" in
-          false) exit 0 ;;
+          false) exit "$review" ;;
           true) echo "::error::commitwork: the step fails; the reasons are in the run step's log and the job summary"; exit 1 ;;
           *) echo "::error::commitwork reached no verdict"; exit 1 ;;
         esac

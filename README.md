@@ -370,7 +370,8 @@ below.
 
 [`action.yml`](action.yml) is a composite action. It runs `commitwork run <checks>` with the
 bundled security baseline over a checkout, exports the run with `commitwork sarif`, and uploads the
-SARIF to code scanning.
+SARIF to code scanning. With `pr-review: 'true'` it also shows the findings on the pull request, as
+inline comments on changed lines and one summary comment ([below](#reviewing-a-pull-request)).
 
 ```yaml
 jobs:
@@ -399,11 +400,21 @@ The public repository has no release tags. Pin `Portll/commitwork` to a commit S
 | `upload-sarif` | `true` | Upload the SARIF to code scanning. Needs `security-events: write`. |
 | `fail-on` | `error` | The lowest SARIF level that fails the step: `error` (critical and high), `warning` (also medium), `note` (any result), or `none`. |
 | `fail-on-unmeasured` | `false` | Also fail the step when a lane did not measure. Otherwise each such lane is a warning annotation. |
-| `install-tools` | `false` | `true` runs `commitwork setup --yes` for the scanners the selected lanes require; a comma-separated list installs those scanners instead. |
+| `install-tools` | `false` | `true` runs `commitwork setup --yes` for the scanners the selected lanes that can run on this checkout require; a comma-separated list installs those scanners instead. |
 | `trust-repo-manifest` | `false` | Pass `--trust-repo-manifest`, so lanes that execute a script the scanned repository supplies can run. |
+| `cache` | `true` | Keep scanner installs, lane results whose inputs did not change, and source parses between runs with `actions/cache`. `false` starts every run cold. |
+| `pipeline` | `true` | Run the analysis pipeline over the SARIF before it is uploaded (below). `false` uploads the baseline's SARIF as it is. |
+| `dismissals` | `.commitwork/dismissals.json` | The dismissals file, relative to the scanned repository. On a pull request it is read from the base commit. |
+| `pr-review` | `false` | On a `pull_request` event, `true` posts inline comments on changed lines and keeps one summary comment up to date; needs `pull-requests: write`. `handoff` posts nothing and leaves a file for a second workflow to post with (see forks below). |
+| `review-level` | `warning` | The lowest SARIF level reported: `error`, `warning` or `note`. |
+| `review-max-comments` | `25` | The most new inline comments one run posts, 0 to 50. Every finding is still in the summary comment. |
+| `review-scope` | `diff` | `diff` lists findings in files the pull request changes and counts the rest; `all` also lists findings in unchanged files. |
+| `github-token` | the job's `GITHUB_TOKEN` | The token the review is posted with. |
 
 Outputs: `sarif` (empty when none was written), `report-dir` (each lane's report and
-`checks-status.json`), `exit-code` (of `commitwork run`), `results`, `unmeasured` and `failed`.
+`checks-status.json`), `exit-code` (of `commitwork run`), `results`, `unmeasured` and `failed`; with
+`pr-review`, also `review` (what it did), `review-url`, `review-comments`, `summary-url` and
+`review-handoff` (the hand-off file's path, when the review was handed off).
 
 **What a hosted runner has.** The action installs Node 26 with `actions/setup-node`, which stays on
 PATH for the rest of the job. A GitHub-hosted runner has none of the scanners most lanes wrap. With
@@ -420,6 +431,59 @@ under bubblewrap where it works on the runner. Otherwise a lane that executes re
 records `noscan` and the rest run unconfined, and each lane's row in `checks-status.json` records
 which.
 
+**Less CPU without less coverage.** Every lane the group names still runs, or is reported as not
+measured, exactly as before; the savings come from not doing work whose answer is already known.
+- **Only the scanners a lane can use.** Before installing, the action asks each selected lane's path
+  gates (a `.git`, the files it reads, a source of its languages) whether it can run on this
+  checkout. `commitwork run` skips a lane whose gates fail whatever is installed, so its scanner is
+  not installed for it. On the dirty scan canary `fast` installs 3 scanners instead of 8 and `all`
+  21 instead of 41; on this repository, 6 instead of 8 and 28 instead of 41.
+- **Installs kept between runs.** Release binaries, pipx environments and Go binaries install into
+  the action's own `~/.cache/commitwork-tools`, which is cached, keyed on the runner image, the
+  install catalogue, the pins and the scanner list. Only what the action installed is cached, not
+  the runner's preinstalled pipx tools. A restored scanner is still checked by `setup` before it is
+  used. Lane results and parses are cached per job, and every run saves its own.
+- **Lane results kept between runs.** Lanes that declare `reuse` (CodeQL, Joern, cppcheck) restore
+  their last result when the key, which covers every input the lane reads, has not changed
+  ([`bin/lib/lane-reuse.mjs`](bin/lib/lane-reuse.mjs)). Any other change runs the lane.
+- **Parses kept between runs.** The pipeline caches each file's parse by its content, so only
+  changed files are lexed again. On this repository (4,963 source files) the pipeline took 4.2 s of
+  CPU cold and 0.36 s with the cache warm, measured with `process.cpuUsage()` and written to
+  `pipeline.json` in the report directory.
+
+**The pipeline.** Between the SARIF export and the upload, [`bin/lib/action-pipeline.mjs`](bin/lib/action-pipeline.mjs)
+runs nine stages and writes what each found to `pipeline.json` and to the SARIF.
+1. **Parse:** every source file, lexed by [`bin/lib/source-nodes.mjs`](bin/lib/source-nodes.mjs) with comments and strings masked. When the baseline found nothing, only the files the change touched are read.
+2. **Languages:** each file's language, and whether it was lexed, read as a whole file only, or could not be read (`void`, never guessed).
+3. **Site map:** functions, methods and classes with their lines and calls, routes (Express, Flask, FastAPI, Spring, Go, Rust, WordPress) and request-input lines.
+4. **Weaknesses per node:** each result attached to the innermost node holding its line.
+5. **Chains into findings:** weak nodes joined when one calls the other directly or through one node, as one `CWF-` finding with the highest level among its results (never a new one) and the route or input it is reachable from.
+6. **Mapping:** the commitwork class (CW, from [`manifests/semgrep-classes`](manifests/semgrep-classes)) and CWE ids from the rule, the class manifest or `monitor/ruleId-cwe.json`. A rule that asserts neither stays unmapped and is counted; its name is not read for a CWE.
+7. **Remediation:** the rule from [`manifests/remediation-rules.json`](manifests/remediation-rules.json), class first, then CWE, with what it closes, the class it could introduce and how to verify it.
+8. **Dismissals:** the dismissals file (below).
+9. **Exclusions:** `commitwork-exclude-*` markers in code comments (below).
+
+A stage that cannot run leaves the SARIF as the baseline wrote it and says why in a warning, so a
+pipeline failure never hides a result.
+
+**Dismissals.** `.commitwork/dismissals.json` records judgements on findings:
+`{"version": 1, "dismissals": [{"rule": "secrets/generic", "file": "test/**", "reason": "test fixtures hold fake keys", "expires": "2027-06-30"}]}`.
+Each entry needs a `reason` and an `id` (a result's identity or a `CWF-` finding) or a `file`
+(exact, or a directory ending in `/**`), so none can match everything; `rule`, `id` and `file` must
+all match. An expired entry no longer applies and is listed. A dismissed result keeps its place in
+the SARIF with an external, accepted suppression and does not count toward `fail-on`. On a pull
+request the file is read from the base commit, so a change cannot dismiss its own findings; when the
+base cannot be read, nothing is dismissed.
+
+**Exclusion markers.** A comment marks code a reviewer has looked at:
+`// commitwork-exclude-next-line[CWE-78]: runs a fixed command`, `commitwork-exclude-line`, or a
+`commitwork-exclude-start: reason` / `commitwork-exclude-end` block. The scope in brackets may name
+CW classes, CWEs or rule ids and leaves the marker covering every result when absent. A reason is
+required; a marker without one, an unclosed block or a stray end is refused and reported. A marker
+already on the base branch gives the result an in-source, accepted suppression. One the pull
+request adds is recorded as `underReview`, listed in the job summary, and still counts toward
+`fail-on` until it merges.
+
 **How the step ends.** `commitwork run` exits 0 whatever it found, 1 when a lane failed to execute
 and 2 when it could not run. The action therefore judges findings from the SARIF, against
 `fail-on`. Exit 1 or 2, a failed export or a missing SARIF fails the step whatever `fail-on` says.
@@ -435,6 +499,136 @@ fails the step. Set `upload-sarif: 'false'` there and keep the SARIF from the `s
 [`.github/workflows/github-action.yml`](.github/workflows/github-action.yml) runs the action from this
 checkout over the dirty scan canary, once with no scanner installed and once with `install-tools`.
 
+#### Reviewing a pull request
+
+```yaml
+on: pull_request
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write    # the review
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}  # the commit the diff is of, so lines match
+      - uses: Portll/commitwork@<commit-sha>
+        with:
+          install-tools: 'true'
+          upload-sarif: 'false'   # or keep it, and add security-events: write
+          pr-review: 'true'
+```
+
+Two things are written, through the REST API with the job's own token, and nothing else:
+
+- **Inline comments.** A finding on a line the pull request changed becomes an inline comment, in one
+  review of event `COMMENT` per run. It never approves and never requests changes, so it cannot block
+  a merge; `fail-on` stays the gate. A review is posted only when a run finds something on a changed
+  line that no earlier review reported, and it carries at most `review-max-comments` (25) comments.
+- **One summary comment.** It lists every finding in the changed files, counts the rest (`review-scope:
+  all` lists them), names every lane that did not measure, and links the run. It is created when
+  there is first something to show and then edited in place when a push changes it, so the pull request shows
+  the current state without a new comment each time. A run that changes nothing edits nothing.
+  Findings the pipeline marks as dismissed or excluded on the base commit are counted there, not
+  shown; an exclusion marker this change adds is still shown, so a change cannot silence itself.
+
+Each inline comment carries a hidden marker keyed on the finding's line-free identity, so a finding
+that only moved lines is not posted again. Only comments by `github-actions[bot]` count, as markers
+or as the summary, so pasting one silences nothing; a run whose token is another account's re-reports
+until `CW_REVIEW_AUTHORS` names it.
+
+That keeps the action well inside GitHub's limits: one run makes three paged reads and at most two
+writes, a review and one comment edit. GitHub asks integrations not to create content in bursts,
+and a busy pull request gets one edited comment rather than one per push.
+
+Scanner text sits in a code block, so it cannot mention anyone, link or render markup, and a
+secret-scanning lane's message is never repeated: the comment names the rule and the line, and the
+text stays in the SARIF.
+
+- **Checkout.** `pull_request` checks out the merge commit by default, whose line numbers can differ
+  from the head commit's. When the checkout is not the head commit, nothing is placed inline and the
+  summary says why. Check out `github.event.pull_request.head.sha`, as above.
+- **Failures.** A review asked for and not posted (no token, a refused permission, an API error)
+  fails the action at its last step, after the upload, with the reason in the log and the job
+  summary. If GitHub refuses an inline line, those findings go in the summary instead
+  (`posted-without-inline`).
+- **Code scanning.** `upload-sarif` still works beside the review. Repositories with GitHub Code
+  Security get the same findings as code scanning alerts as well.
+- **Privacy.** The scan runs on the runner, as everywhere else. Nothing leaves it except the comments,
+  posted to the repository's own pull request.
+
+#### Pull requests from forks
+
+A pull request from a fork runs with a read-only token, so its scan job cannot post. There the
+action writes a hand-off file beside the SARIF (`review` is `fork-handoff`, a warning, not a failure)
+and puts the findings on changed lines in file annotations, which need no write access. To get the
+comments too, upload both files and post them from a second workflow that runs on `workflow_run`,
+holds the write token, and checks out and runs nothing from the pull request.
+[`review/action.yml`](review/action.yml) is that posting step. It treats the files as untrusted:
+it posts only when the pull request is open and its head is the commit and repository the scan ran
+for, keeps no link from the SARIF, and takes its settings from its own inputs. Never use
+`pull_request_target` for this, which would run a contributor's code with a write token.
+
+```yaml
+# .github/workflows/commitwork.yml: the scan, with no write permission
+on: pull_request
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - id: commitwork
+        uses: Portll/commitwork@<commit-sha>
+        with:
+          install-tools: 'true'
+          upload-sarif: 'false'
+          pr-review: handoff    # every pull request, fork or not, is posted by the second workflow
+          sarif: commitwork-out/commitwork.sarif
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.commitwork.outputs.review-handoff != ''
+        with:
+          name: commitwork-review
+          path: commitwork-out/
+```
+
+```yaml
+# .github/workflows/commitwork-review.yml: the posting, on the base repository's code only
+on:
+  workflow_run:
+    workflows: [commitwork]   # the scan workflow's name
+    types: [completed]
+jobs:
+  post:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read           # download the scan run's artifact
+      pull-requests: write    # the comments
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: commitwork-review
+          path: commitwork-review
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: Portll/commitwork/review@<commit-sha>
+        with:
+          sarif: commitwork-review/commitwork.sarif
+          handoff: commitwork-review/commitwork-review.json
+```
+
+Neither workflow needs `checks: write`: annotations come from workflow commands, and no check run is
+created. A pull request from a branch of the same repository can use the one-job setup above
+instead; `pr-review: 'true'` hands off on its own when it sees a fork.
+
 ## 2. The security baseline — 92 checks
 
 [`manifests/security-baseline.json`](manifests/security-baseline.json) is the portable check set,
@@ -442,7 +636,8 @@ organised into twelve groups (`all`, `fast`, `supply-chain`, `deep`, `runtime`, 
 `rust`, `elixir`, `haskell`, `cobol`, `wp-dynamic`). Each check wraps a scanner, normalises its output into
 commitwork's finding schema, and records `noscan` naming the missing tool when a check applies to
 the repository but its binary is absent. Group membership is the union of the top-level `groups`
-map and each check's own `groups` tags. **85 are in `all`**, the group the schedule runs. The seven outside it are `sast-opengrep`,
+map and each check's own `groups` tags. **85 are in `all`**, the group the schedule runs. The seven outside it are `sast`
+(Semgrep, off by default since 2026-12-15, with Opengrep's `sast-opengrep` in `all` and `fast` in its place),
 `sast-auto` and `secrets-betterleaks` (the `compare` group: second engines whose counts stay out of
 the headline total), `lint-rust-clippy`, `sast-codeql-swift` and `sast-codeql-go` (all three
 build the code), and `wp-dynamic-witness` (the `wp-dynamic` group: it runs the plugin).

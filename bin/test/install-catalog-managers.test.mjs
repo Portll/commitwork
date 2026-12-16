@@ -161,7 +161,7 @@ test('the catalogue\'s real gaps are named, and are the only ones', () => {
     .filter(([, spec]) => absenceKind(spec) === 'catalog-gap')
     .map(([n]) => n).sort();
   // Pinned deliberately: a NEW uninstallable tool should fail this and be a decision, not a drift.
-  assert.deepEqual(gaps, ['opengrep', 'sobelow'],
+  assert.deepEqual(gaps, ['sobelow'],
     'a tool with no installer for any manager is a hole in the catalogue — declare it here knowingly');
 });
 
@@ -219,16 +219,26 @@ test('every release entry pins an upstream repo, a tag and a SHA-256 per platfor
   for (const [name, { release }] of entries) {
     assert.match(release.repo, /^[\w.-]+\/[\w.-]+$/, `${name}.release.repo`);
     assert.match(release.tag, /^v?\d+\.\d+\.\d+$/, `${name}.release.tag`);
-    const plats = Object.keys(release).filter((k) => !['repo', 'tag', 'signing'].includes(k));
+    const plats = Object.keys(release).filter((k) => !['repo', 'tag', 'signing', 'unpublished'].includes(k));
     assert.deepEqual(plats.sort(), ['darwin', 'linux', 'win32'], `${name}: every platform setup runs on has a pin, so release outranks the managers everywhere`);
+    // A platform/arch the upstream does not build is declared, never silently left out: an
+    // undeclared gap reads like a pin somebody forgot.
+    const unpublished = release.unpublished || [];
     for (const plat of plats) {
-      assert.deepEqual(Object.keys(release[plat]).sort(), ['arm64', 'x64'], `${name}.release.${plat} pins both architectures`);
+      const want = ['arm64', 'x64'].filter((a) => !unpublished.includes(`${plat}/${a}`));
+      assert.deepEqual(Object.keys(release[plat]).sort(), want, `${name}.release.${plat} pins every architecture upstream publishes`);
       for (const [a, asset] of Object.entries(release[plat])) {
         assert.match(asset.sha256, /^[0-9a-f]{64}$/, `${name}.release.${plat}.${a}.sha256`);
+        if (asset.raw === true) {
+          // A bare binary's name carries no version (opengrep_osx_arm64); the SHA-256 pin is what binds it to the tag.
+          assert.ok(!/\.(tar\.gz|tgz|zip)$/.test(asset.asset), `${name}.release.${plat}.${a}: a raw pin is not an archive`);
+          continue;
+        }
         assert.ok(/\.(tar\.gz|zip)$/.test(asset.asset) && asset.asset.includes(release.tag.replace(/^v/, '')), `${name}.release.${plat}.${a}.asset names the pinned version`);
         assert.ok(plat === 'win32' || !asset.asset.endsWith('.zip'), `${name}.release.${plat}.${a}: GNU tar on Linux cannot read a zip`);
       }
     }
+    for (const u of unpublished) assert.ok(!release[u.split('/')[0]]?.[u.split('/')[1]], `${name}: ${u} is declared unpublished and pinned at once`);
   }
 });
 
@@ -241,6 +251,23 @@ test('every release entry declares what publisher signature it was measured to c
     const s = release.signing;
     assert.ok(s && SIGNING_KINDS.includes(s.kind), `${name}.release.signing.kind must be one of ${SIGNING_KINDS.join(', ')}`);
     if (s.kind === 'none') { assert.match(s.checkedAt || '', /^\d{4}-\d{2}-\d{2}$/, `${name}: a measured absence carries checkedAt`); continue; }
+    if (s.kind === 'cosign-blob') {
+      // Keyless per-binary signatures from a rolling-release workflow on a branch: the certificate
+      // SAN carries no tag, so the identity anchors repo, workflow and branch, and the SHA-256 pin
+      // (rechecked by lib/release-signing.mjs before cosign runs) is what binds the bytes to the tag.
+      assert.equal(s.issuer, GITHUB_ACTIONS_ISSUER, `${name}: identity is a GitHub Actions workflow`);
+      assert.match(s.checkedAt || s.verifiedAt || '', /^\d{4}-\d{2}-\d{2}$/, `${name}: the SAN reading is dated`);
+      assert.ok(s.identity.startsWith('^') && s.identity.endsWith('$'), `${name}: identity is anchored at both ends`);
+      const re = new RegExp(s.identity);
+      const [owner] = release.repo.split('/');
+      const san = `https://github.com/${release.repo}/.github/workflows/rolling-release.yml@refs/heads/main`;
+      assert.match(san, re, `${name}: identity matches its own repo's release workflow`);
+      assert.doesNotMatch(san.replace(`/${owner}/`, '/someone-else/'), re, `${name}: identity rejects a fork`);
+      assert.doesNotMatch(san.replace('refs/heads/main', 'refs/heads/attacker'), re, `${name}: identity rejects another branch`);
+      assert.doesNotMatch(san.replace('rolling-release.yml', 'other.yml'), re, `${name}: identity rejects another workflow`);
+      assert.doesNotMatch(san.replace('github.com', 'githubXcom'), re, `${name}: the dots are escaped`);
+      continue;
+    }
     const version = release.tag.replace(/^v/, '');
     assert.ok(s.checksums.includes(version), `${name}.release.signing.checksums names the pinned version`);
     assert.equal(s.issuer, GITHUB_ACTIONS_ISSUER, `${name}: identity is a GitHub Actions workflow`);

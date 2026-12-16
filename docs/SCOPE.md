@@ -28,7 +28,7 @@ key; they are data, such as formats, tool pins and the install catalogue.
 | `supply-chain` | 15 | |
 | `langs` | 7 | Rust, Elixir, Haskell and COBOL lanes, also split out as `rust` (3), `elixir` (1), `haskell` (1) and `cobol` (3). |
 | `runtime` | 4 | Live-target lanes; see below. |
-| `compare` | 3 | `secrets-betterleaks`, `sast-opengrep` and `sast-auto`; none of them is in `all`. |
+| `compare` | 3 | `secrets-betterleaks`, `sast` and `sast-auto`; none of them is in `all`. `sast` is Semgrep, off by default since 2026-12-15 (`run` reaches it only when it is named); `sast-opengrep` runs in its place in `all` and `fast`. |
 
 Six checks are outside `all`: the three `compare` lanes, and `lint-rust-clippy`,
 `sast-codeql-swift` and `sast-codeql-go`. Those three build or load the scanned tree, so they carry

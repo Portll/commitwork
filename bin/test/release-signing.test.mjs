@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { verifyReleaseSignature, checksumFor, cosignArgv, signingKind, signingAssets, GITHUB_ACTIONS_ISSUER } from '../../lib/release-signing.mjs';
+import { createHash } from 'node:crypto';
+import { verifyReleaseSignature, checksumFor, cosignArgv, cosignBlobArgv, blobSigningAssets, signingKind, signingAssets, GITHUB_ACTIONS_ISSUER } from '../../lib/release-signing.mjs';
 
 const POSIX = process.platform !== 'win32';
 const SHA = 'a'.repeat(64);
@@ -24,6 +25,13 @@ function stubCosign(t, { exit = 0 }) {
   process.env.CW_COSIGN_BIN = join(d, 'cosign');
   return { argv: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []) };
 }
+
+// cosign-blob: a raw binary signed on its own, its .sig and .cert beside it (opengrep's layout).
+const RAW = 'zz_linux_x86';
+const RAW_BYTES = Buffer.from('raw binary bytes');
+const RAW_SHA = createHash('sha256').update(RAW_BYTES).digest('hex');
+const BLOB = { kind: 'cosign-blob', identity: '^https://github\\.com/o/zz/\\.github/workflows/rolling-release\\.yml@refs/heads/main$', issuer: GITHUB_ACTIONS_ISSUER };
+const blobSiblings = () => ({ [`${RAW}.sig`]: 'sig', [`${RAW}.cert`]: 'cert' });
 
 const serve = (files) => async (name) => { if (!(name in files)) throw new Error('HTTP 404'); return Buffer.from(files[name]); };
 const siblings = (checksums = CHECKSUMS) => ({ [SIGNING.checksums]: checksums, [`${SIGNING.checksums}.sig`]: 'sig', [`${SIGNING.checksums}.pem`]: 'pem' });
@@ -43,8 +51,9 @@ test('cosignArgv binds certificate, signature, identity and issuer to the checks
   assert.deepEqual(signingAssets(SIGNING), { checksums: 'zz_1.0.0_checksums.txt', signature: 'zz_1.0.0_checksums.txt.sig', certificate: 'zz_1.0.0_checksums.txt.pem' });
 });
 
-test('signingKind is undeclared for anything but the two recorded kinds', () => {
+test('signingKind is undeclared for anything but the three recorded kinds', () => {
   assert.equal(signingKind({ signing: SIGNING }), 'cosign-checksums');
+  assert.equal(signingKind({ signing: BLOB }), 'cosign-blob');
   assert.equal(signingKind({ signing: { kind: 'none', checkedAt: '2026-10-08' } }), 'none');
   assert.equal(signingKind({}), 'undeclared');
   assert.equal(signingKind({ signing: { kind: 'gpg' } }), 'undeclared');
@@ -117,4 +126,54 @@ test('an undeclared block passes at the sha256 tier as undetermined, never as ve
   const r = await verifyReleaseSignature({ spec: {}, asset: ASSET, sha256: SHA, fetchAsset: serve({}) });
   assert.equal(r.tier, 'sha256');
   assert.match(r.detail, /undeclared in the catalogue \(undetermined\)/);
+});
+
+test('cosignBlobArgv verifies the asset itself against its own .sig and .cert', () => {
+  assert.deepEqual(blobSigningAssets(RAW), { signature: `${RAW}.sig`, certificate: `${RAW}.cert` });
+  assert.deepEqual(cosignBlobArgv(BLOB, '/d', RAW).slice(1), ['verify-blob', '--certificate', `/d/${RAW}.cert`, '--signature', `/d/${RAW}.sig`,
+    '--certificate-identity-regexp', BLOB.identity, '--certificate-oidc-issuer', GITHUB_ACTIONS_ISSUER, `/d/${RAW}`]);
+});
+
+test('cosign-blob: verified bytes that match the pin pass at the cosign tier, without a second download', { skip: !POSIX && 'sh stub' }, async (t) => {
+  const stub = stubCosign(t, { exit: 0 });
+  const fetched = [];
+  const files = blobSiblings();
+  const r = await verifyReleaseSignature({ spec: { signing: BLOB }, asset: RAW, sha256: RAW_SHA, bytes: RAW_BYTES, fetchAsset: async (n) => { fetched.push(n); return serve(files)(n); } });
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.tier, 'cosign');
+  assert.match(r.detail, /on the asset itself/);
+  assert.deepEqual(fetched.sort(), [`${RAW}.cert`, `${RAW}.sig`], 'the binary already in hand is not fetched again');
+  const argv = stub.argv();
+  assert.equal(argv[0], 'verify-blob');
+  assert.ok(argv.at(-1).endsWith(`/${RAW}`), 'cosign is pointed at the binary, not a checksums file');
+});
+
+test('cosign-blob: cosign exiting non-zero refuses', { skip: !POSIX && 'sh stub' }, async (t) => {
+  stubCosign(t, { exit: 1 });
+  const r = await verifyReleaseSignature({ spec: { signing: BLOB }, asset: RAW, sha256: RAW_SHA, bytes: RAW_BYTES, fetchAsset: serve(blobSiblings()) });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /verify-blob exit 1 — stub says no/);
+});
+
+test('cosign-blob: bytes that do not hash to the pin refuse before cosign runs', { skip: !POSIX && 'sh stub' }, async (t) => {
+  const stub = stubCosign(t, { exit: 0 });
+  const r = await verifyReleaseSignature({ spec: { signing: BLOB }, asset: RAW, sha256: 'c'.repeat(64), bytes: RAW_BYTES, fetchAsset: serve(blobSiblings()) });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /not the pinned c{64}/);
+  assert.deepEqual(stub.argv(), ['version'], 'only the presence probe ran');
+});
+
+test('cosign-blob: a missing .cert refuses before cosign runs', { skip: !POSIX && 'sh stub' }, async (t) => {
+  const stub = stubCosign(t, { exit: 0 });
+  const files = blobSiblings(); delete files[`${RAW}.cert`];
+  const r = await verifyReleaseSignature({ spec: { signing: BLOB }, asset: RAW, sha256: RAW_SHA, bytes: RAW_BYTES, fetchAsset: serve(files) });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, new RegExp(`could not fetch ${RAW}.cert — HTTP 404`));
+  assert.deepEqual(stub.argv(), ['version']);
+});
+
+test('cosign-blob: a block with no identity refuses rather than verifying against nothing', async () => {
+  const r = await verifyReleaseSignature({ spec: { signing: { kind: 'cosign-blob', issuer: GITHUB_ACTIONS_ISSUER } }, asset: RAW, sha256: RAW_SHA, bytes: RAW_BYTES, fetchAsset: serve({}) });
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /missing identity or issuer/);
 });

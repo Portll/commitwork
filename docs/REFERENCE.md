@@ -12,7 +12,7 @@ verified against the code. Check definitions are indexed in [MANIFEST-MAP.md](MA
 |---|---:|---:|---:|
 | Commands (a usage line in the header) | 354 | 290 | 64 |
 | Exit codes (declared in the header) | 370 | 170 | 200 |
-| `CW_*` environment variables (described in an `env` header) | 970 | 236 | 734 |
+| `CW_*` environment variables (described in an `env` header) | 975 | 241 | 734 |
 | Lane manifest check keys in use (described in the schema) | 45 | 43 | 2 |
 
 Commands are the population of `bin/exit-codes.mjs`: top-level `bin/`, `monitor/` and `cra/`
@@ -2838,7 +2838,7 @@ cra/watch.mjs — exploited-vulnerability watch with CRA Art.
 
 ## Environment variables
 
-970 `CW_*` names read by tracked non-test sources: 841 by name, and
+975 `CW_*` names read by tracked non-test sources: 846 by name, and
 129 indirect (quoted in a file that reads the environment by a computed key, so the read
 is likely but not shown). At most 6 readers are listed per name. A description is taken from
 a reader's `env` header section when one has it, otherwise from another file's, which is named.
@@ -3514,6 +3514,7 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_REMEDIATION_OUT` | direct | `bin/remediation-web.mjs` | undocumented |
 | `CW_REMEDIATION_POLICY` | direct | `monitor/remediation-policy.mjs` | undocumented |
 | `CW_REMEDIATION_POLICY_SCHEMA` | direct | `monitor/remediation-policy.mjs` | undocumented |
+| `CW_REMEDIATION_RULES` | direct | `bin/lib/action-pipeline.mjs` | the remediation rule table, default manifests/remediation-rules.json, refused unless it fits its schema |
 | `CW_REMEDIATION_SOURCE_OUT` | indirect | `monitor/remediation-source.mjs` | undocumented |
 | `CW_RENOVATE_CONFIG` | direct | `monitor/renovate-status.mjs` | undocumented |
 | `CW_RENOVATE_DIR` | direct | `monitor/renovate-dryrun.mjs` | undocumented |
@@ -3534,12 +3535,15 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_RETENTION_KEEP` | direct | `monitor/compact-reports.mjs` | undocumented |
 | `CW_RETRO_CLONES` | direct | `monitor/retro-ledger.mjs` | undocumented |
 | `CW_RETRO_SRC` | direct | `monitor/retro-ledger.mjs` | undocumented |
+| `CW_REVIEW_AUTHORS` | direct | `bin/lib/github-pr-review.mjs` | comma-separated logins whose markers count; default github-actions[bot] |
+| `CW_REVIEW_DRY_RUN` | direct | `bin/lib/github-pr-review.mjs` | a path: write the requests there instead of sending them |
 | `CW_ROLLUP` | direct | `monitor/liveness.mjs` | rollup override via cra/lib resolvePaths (`bin/issue-loop.mjs`) |
 | `CW_ROLLUPS_CACHE` | direct | `admin/routes/rollups.mjs` | undocumented |
 | `CW_ROOT` | direct | `bin/boot-harness.sh`, `bin/commitwork.mjs`, `bin/depscan-scan.sh`, `bin/egress-proxy.sh`, `bin/jvm-resolve.sh`, `bin/lockfile-synth.sh` and 5 more | undocumented |
 | `CW_ROSTER_MAX_FEED_LAG_MS` | direct | `bin/session-roster.mjs` | undocumented |
 | `CW_ROSTER_MIN_SPAN_MS` | direct | `bin/session-roster.mjs` | undocumented |
 | `CW_ROSTER_STALE_MS` | direct | `bin/session-roster.mjs` | undocumented |
+| `CW_RULE_CWE` | direct | `bin/lib/action-pipeline.mjs` | the per-engine rule to CWE tables, default monitor/ruleId-cwe.json |
 | `CW_RULE_TITLES` | direct | `monitor/rule-titles.mjs` | the table's path, default monitor/data/rule-titles.json |
 | `CW_RUNNER_CONFIG` | direct | `runner/config.mjs` | else &lt;private dir&gt;/runner.json |
 | `CW_RUNNER_DISK_GB` | direct | `bin/hermetic-test.mjs` | default 14 |
@@ -3572,6 +3576,7 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_SECURITY_BASELINE` | indirect | `monitor/package-inventory.mjs` | undocumented |
 | `CW_SELFDIR` | direct | `bin/boot-harness.sh`, `bin/lockfile-synth.sh` | undocumented |
 | `CW_SELF_SWEEP_DEADLINE_MIN` | direct | `monitor/sweep.mjs` | undocumented |
+| `CW_SEMGREP_CLASSES_DIR` | direct | `bin/lib/action-pipeline.mjs` | the class manifests, default manifests/semgrep-classes |
 | `CW_SEMGREP_RETRY` | direct | `bin/semgrep-retry.mjs` | 0 or off switches the retry off and the main scan's timeouts stand as reduced coverage |
 | `CW_SEMGREP_RETRY_BATCH_FILES` | direct | `bin/semgrep-retry.mjs` | files per Semgrep run, default 50; a run that completes is merged before the next starts |
 | `CW_SEMGREP_RETRY_BUDGET_SEC` | direct | `bin/semgrep-retry.mjs` | wall-clock seconds for all the batches together, default 600; a batch that passes it is killed, its files and every later batch are named as not retried, and the batches already merged stand |

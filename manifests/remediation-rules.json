@@ -1,0 +1,101 @@
+{
+  "$comment": "Remediation rules the action pipeline (bin/lib/action-pipeline.mjs) suggests for a finding, keyed by commitwork weakness class (manifests/semgrep-classes/<class>.yaml) and by CWE. A class rule wins over a CWE rule. Every rule follows monitor/failure-taxonomy.json's remediationRule: it names what it closes and the class it could introduce (raises), with the circumstance in `when`, because a fix with no stated risk is unreviewed, not safe. A suggestion is a draft for a person: nothing applies it. A finding with no rule here records that no rule matched; it is never handed a generic one. CWE ids used under MITRE CWE Terms of Use (attribution required).",
+  "version": 1,
+  "cw": {
+    "alloc-sized-by-data": {
+      "action": "Bound the count before it sizes anything: compare it with a fixed ceiling, and with the bytes actually remaining in the input, and refuse rather than clamp.",
+      "closes": ["CWE-789", "CWE-400", "CWE-770"],
+      "raises": [{ "id": "CWE-190", "when": "the ceiling check multiplies the count by an element size without an overflow-safe operation" }],
+      "verify": "A test that feeds a count above the ceiling and asserts the refusal before any allocation."
+    },
+    "boundary-throw-uncaught": {
+      "action": "Catch the parse error at the request boundary and answer it as a client error (400 or the protocol's equivalent); log the reason without echoing the input.",
+      "closes": ["CWE-755", "CWE-248"],
+      "raises": [{ "id": "CWE-209", "when": "the error message or stack trace is returned to the caller" }],
+      "verify": "A test that sends malformed input and asserts a client-error response and a still-running process."
+    },
+    "container-privilege": {
+      "action": "Remove privileged mode, host-root capabilities and the Docker socket mount; grant the single capability or device the workload needs, or run the step in a disposable VM.",
+      "closes": ["CWE-250"],
+      "raises": [{ "id": "CWE-269", "when": "the replacement adds a capability (SYS_ADMIN, NET_ADMIN) that is as broad as privileged mode" }],
+      "verify": "Inspect the running container: no --privileged, no /var/run/docker.sock, CapEff limited to what was granted."
+    },
+    "data-path-unconfined": {
+      "action": "Resolve the joined path to its real path and require it to stay under the intended root; reject absolute segments, '..' and links that leave the root.",
+      "closes": ["CWE-22"],
+      "raises": [{ "id": "CWE-367", "when": "the check and the open are separate calls on a path an attacker can swap between them" }],
+      "verify": "Tests with '../', an absolute path and a symlink out of the root, each refused."
+    },
+    "dispatch-by-data-name": {
+      "action": "Map the incoming name through a fixed allowlist of handlers instead of looking it up on an object or module.",
+      "closes": ["CWE-470"],
+      "raises": [{ "id": "CWE-1321", "when": "the allowlist is a plain object whose prototype keys (constructor, __proto__) still resolve" }],
+      "verify": "A test that sends constructor, __proto__ and an unlisted name, each refused."
+    },
+    "fetch-then-load": {
+      "action": "Pin what is fetched by digest and verify it before running or deserialising it; prefer a format that cannot execute code (JSON over pickle).",
+      "closes": ["CWE-494", "CWE-502"],
+      "raises": [{ "id": "CWE-1104", "when": "the pinned digest is never updated, freezing a component with known flaws" }],
+      "verify": "Alter one byte of the fetched artifact and assert the load is refused."
+    },
+    "html-sink-from-state": {
+      "action": "Render the value as text, or pass it through a vetted sanitiser configured for the sink, instead of assigning it to an HTML sink.",
+      "closes": ["CWE-79"],
+      "raises": [{ "id": "CWE-116", "when": "a hand-written escape replaces the framework's encoder and misses a context (attribute, URL, script)" }],
+      "verify": "A test that puts <img src=x onerror=alert(1)> into the state and asserts it renders as text."
+    },
+    "link-following": {
+      "action": "Walk or copy without following links (lstat, symlinks=True, follow_symlinks=False) and bound the recursion depth.",
+      "closes": ["CWE-59", "CWE-674"],
+      "raises": [{ "id": "CWE-20", "when": "links are now copied as links into a destination that later follows them" }],
+      "verify": "A fixture tree with a link to / and a link cycle; the walk neither leaves the tree nor loops."
+    },
+    "memory-bounds": {
+      "action": "Check the length against the destination size with overflow-safe arithmetic before the copy, and do not hold pointers or references into a container that can grow.",
+      "closes": ["CWE-787", "CWE-120", "CWE-125", "CWE-190", "CWE-416", "CWE-825"],
+      "raises": [{ "id": "CWE-193", "when": "the new bound is off by one against a terminator the copy also writes" }],
+      "verify": "Run the unit under AddressSanitizer with an oversized input and a growth during iteration."
+    },
+    "shell-command-assembled": {
+      "action": "Run the program directly with an argument vector instead of a shell string; if a shell is unavoidable, pass values as positional parameters, never by interpolation.",
+      "closes": ["CWE-78"],
+      "raises": [{ "id": "CWE-88", "when": "a value that starts with '-' is passed in an argument position where the program reads it as an option (add '--')" }],
+      "verify": "A test with a value containing ; $( ) and a leading '-', each passed through as one inert argument."
+    },
+    "sql-text-assembled": {
+      "action": "Bind values as parameters; take identifiers (table, column, sort order) only from a fixed allowlist, never from the value itself.",
+      "closes": ["CWE-89"],
+      "raises": [{ "id": "CWE-89", "when": "an identifier position is moved to interpolation from an allowlist that is built from input" }],
+      "verify": "A test with ' OR '1'='1 in each value position, returning no extra rows."
+    }
+  },
+  "cwe": {
+    "CWE-15": { "action": "Accept only a fixed set of option keys and validate each value against its type before writing the setting.", "closes": ["CWE-15"], "raises": [{ "id": "CWE-20", "when": "values are validated per key in a table that falls through to accept for an unknown key" }] },
+    "CWE-22": { "action": "Resolve the path and require it to stay under the intended root; reject '..', absolute paths and links out of the root.", "closes": ["CWE-22"], "raises": [{ "id": "CWE-367", "when": "the check and the open are separate calls on a swappable path" }] },
+    "CWE-59": { "action": "Do not follow links during the operation (lstat, O_NOFOLLOW, follow_symlinks=False).", "closes": ["CWE-59"], "raises": [{ "id": "CWE-20", "when": "links are preserved into a destination that later follows them" }] },
+    "CWE-78": { "action": "Run the program with an argument vector, not a shell string.", "closes": ["CWE-78"], "raises": [{ "id": "CWE-88", "when": "a value beginning with '-' reaches an option position" }] },
+    "CWE-79": { "action": "Encode for the output context, or render as text; sanitise only with a vetted library configured for the sink.", "closes": ["CWE-79"], "raises": [{ "id": "CWE-116", "when": "a hand-written encoder misses a context" }] },
+    "CWE-89": { "action": "Bind values as query parameters; allowlist identifiers.", "closes": ["CWE-89"], "raises": [{ "id": "CWE-89", "when": "an allowlist is derived from input" }] },
+    "CWE-94": { "action": "Remove the evaluation of data as code; parse the data with a format-specific parser instead.", "closes": ["CWE-94", "CWE-95"], "raises": [{ "id": "CWE-502", "when": "eval is replaced by a deserialiser that can construct arbitrary types" }] },
+    "CWE-98": { "action": "Include only files from a fixed map of names to paths, never a path built from request input.", "closes": ["CWE-98"], "raises": [{ "id": "CWE-22", "when": "the map's values are joined with a further input segment" }] },
+    "CWE-200": { "action": "Return only the fields the caller is entitled to, from an explicit response shape.", "closes": ["CWE-200"], "raises": [{ "id": "CWE-639", "when": "the narrowed response is chosen by an id the caller supplies without an ownership check" }] },
+    "CWE-250": { "action": "Drop the elevated privilege and grant only the single capability needed.", "closes": ["CWE-250"], "raises": [{ "id": "CWE-269", "when": "the granted capability is as broad as the one removed" }] },
+    "CWE-295": { "action": "Restore certificate verification; pin the expected CA rather than disabling checks for a self-signed peer.", "closes": ["CWE-295"], "raises": [{ "id": "CWE-1104", "when": "a pinned CA is never rotated" }] },
+    "CWE-327": { "action": "Replace the algorithm with a current one for the purpose (SHA-256 or better for integrity, a password KDF such as Argon2id for passwords, AES-GCM for encryption).", "closes": ["CWE-327", "CWE-328"], "raises": [{ "id": "CWE-916", "when": "a fast hash is used for passwords where a slow KDF is required" }] },
+    "CWE-330": { "action": "Use the platform's cryptographically secure generator for tokens, ids and secrets.", "closes": ["CWE-330", "CWE-338"], "raises": [{ "id": "CWE-331", "when": "the secure output is truncated or mapped onto a small alphabet" }] },
+    "CWE-346": { "action": "Configure CORS with an explicit origin allowlist; never reflect the request's Origin, and never pair a wildcard with credentials.", "closes": ["CWE-346", "CWE-942"], "raises": [{ "id": "CWE-346", "when": "the allowlist is matched by substring or suffix without a dot boundary" }] },
+    "CWE-352": { "action": "Require a CSRF token or SameSite cookies on every state-changing request.", "closes": ["CWE-352"], "raises": [{ "id": "CWE-1275", "when": "SameSite=None is set to make a cross-site flow work" }] },
+    "CWE-362": { "action": "Make the read-modify-write atomic (a lock, a transaction or a compare-and-swap).", "closes": ["CWE-362"], "raises": [{ "id": "CWE-833", "when": "two locks are taken in different orders on different paths" }] },
+    "CWE-400": { "action": "Bound the resource: a size limit, a timeout and a rate limit on the path.", "closes": ["CWE-400", "CWE-770"], "raises": [{ "id": "CWE-20", "when": "the limit is enforced after the input has been read into memory" }] },
+    "CWE-470": { "action": "Select handlers through a fixed allowlist, not by name lookup on data.", "closes": ["CWE-470"], "raises": [{ "id": "CWE-1321", "when": "the allowlist is a plain object with live prototype keys" }] },
+    "CWE-494": { "action": "Verify a pinned digest or signature before running fetched code.", "closes": ["CWE-494"], "raises": [{ "id": "CWE-1104", "when": "the pin is never refreshed" }] },
+    "CWE-502": { "action": "Deserialise only a data-only format, or restrict the deserialiser to an allowlist of types.", "closes": ["CWE-502"], "raises": [{ "id": "CWE-20", "when": "the data-only format is then passed to a dynamic loader" }] },
+    "CWE-601": { "action": "Redirect only to relative paths or to an allowlist of hosts; reject scheme-relative '//' targets.", "closes": ["CWE-601"], "raises": [{ "id": "CWE-79", "when": "a javascript: URL passes a scheme check that only refuses http and https" }] },
+    "CWE-611": { "action": "Disable external entities and DTD processing on the parser.", "closes": ["CWE-611"], "raises": [{ "id": "CWE-776", "when": "DTDs stay enabled for entity expansion" }] },
+    "CWE-639": { "action": "Check that the caller owns or may read the object the id names, on every access, server side.", "closes": ["CWE-639"], "raises": [{ "id": "CWE-863", "when": "the check compares against a tenant id the caller can also supply" }] },
+    "CWE-732": { "action": "Create the file or directory with the narrowest permissions it needs (0600 for secrets) and do not widen them later.", "closes": ["CWE-732"], "raises": [{ "id": "CWE-276", "when": "the umask is relied on instead of an explicit mode" }] },
+    "CWE-755": { "action": "Handle the exceptional condition where it can occur and answer it explicitly.", "closes": ["CWE-755", "CWE-248"], "raises": [{ "id": "CWE-209", "when": "the handler returns the error detail to the caller" }] },
+    "CWE-798": { "action": "Remove the credential from the code and its history, rotate it at the issuer, and load it at run time from a secret store or the environment.", "closes": ["CWE-798", "CWE-259"], "raises": [{ "id": "CWE-532", "when": "the run-time value is logged on load" }] },
+    "CWE-918": { "action": "Fetch only allowlisted hosts and schemes, resolve once and refuse private and link-local addresses.", "closes": ["CWE-918"], "raises": [{ "id": "CWE-350", "when": "the host is re-resolved between the check and the request (DNS rebinding)" }] }
+  }
+}

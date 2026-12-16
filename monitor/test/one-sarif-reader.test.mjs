@@ -70,6 +70,10 @@ const EXCEPTIONS = {
     allow: /Array\.isArray\(j\.runs\)|Array\.isArray\(r\.results\)/,
     reason: 'artifactFindingCount shape-sniffs a BUFFER of any artifact kind (SARIF, bare array, JSONL) and returns null — unknown, never zero — for a runs-less object: the same discrimination this test guards, implemented for a non-path input readSarif cannot serve',
   },
+  'bin/lib/action-pipeline.mjs': {
+    allow: /const run = sarif\.runs && sarif\.runs\[0\];/,
+    reason: 'runPipeline enriches, in place, a SARIF document that runPipelineFiles has already classified with readSarif (ok or tool-failed); a document with no run, or a run with no results array, throws on the next line rather than reading as an empty scan',
+  },
   'monitor/rollup.mjs': {
     allow: /artifacts: \{ osv: existsSync\(join\(dir, 'osv\.sarif'\)\)/,
     reason: 'publishes artifact PRESENCE booleans as provenance facts on toolRuns — it gates no read and classifies no absence; the reads themselves go through readSarif',

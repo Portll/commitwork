@@ -1,0 +1,138 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Remediation rules",
+  "description": "The remediation rule the GitHub Action's pipeline attaches to a finding, by commitwork class (cw) and by CWE (cwe). Applied by loadRemediationRules() in bin/lib/action-pipeline.mjs through validateAgainstSchema, which refuses the table before any finding is mapped.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "cw",
+    "cwe"
+  ],
+  "properties": {
+    "$comment": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "cw": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "closes",
+          "raises"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The fix, in one or two sentences."
+          },
+          "closes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^CWE-[0-9]+$"
+            },
+            "description": "The CWEs the fix closes."
+          },
+          "raises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "when"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^(CWE-[0-9]+|[a-z][a-z0-9-]*)$"
+                },
+                "when": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "description": "What the fix could introduce, and when: the taxonomy's remediationRule shape."
+          },
+          "verify": {
+            "type": "string",
+            "minLength": 1,
+            "description": "How to show the fix holds."
+          }
+        }
+      }
+    },
+    "cwe": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^CWE-[0-9]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action",
+          "closes",
+          "raises"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The fix, in one or two sentences."
+          },
+          "closes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^CWE-[0-9]+$"
+            },
+            "description": "The CWEs the fix closes."
+          },
+          "raises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "when"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^(CWE-[0-9]+|[a-z][a-z0-9-]*)$"
+                },
+                "when": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "description": "What the fix could introduce, and when: the taxonomy's remediationRule shape."
+          },
+          "verify": {
+            "type": "string",
+            "minLength": 1,
+            "description": "How to show the fix holds."
+          }
+        }
+      }
+    }
+  }
+}

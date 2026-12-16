@@ -147,6 +147,12 @@
       "binding": "none"
     },
     {
+      "path": "manifests/remediation-rules.json",
+      "kind": "declaration",
+      "schema": "schema/remediation-rules.schema.json",
+      "binding": "validator"
+    },
+    {
       "path": "manifests/runtime.json",
       "kind": "declaration",
       "schema": "schema/manifest.schema.json",
