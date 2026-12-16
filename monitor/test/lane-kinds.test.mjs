@@ -26,13 +26,15 @@ const WAS_TOTALS_EXCLUDE = ['maliciousPackages', 'stubs', 'denoLint', 'denoTypes
   // lintHaskell/lintPython are. sastCodeqlJava holds the Java SECURITY axis (and PMD's own 2-rule
   // security.xml is deliberately not scanned by this lane); sastPhp is NOT the precedent here —
   // there is no sastJava at all, so nothing needs to stay out of this list the way sastPhp does.
+  // lintLifetime: Opengrep over manifests/semgrep-lifetime/, lane(H,'not-a-vulnerability') like every
+  // other lint here. Its rules carry CWE-772 and CWE-401, and a CWE on a leak does not make it attackable.
   // cobolCoverage comes with the COBOL lanes. It is excluded for a
   // reason neither of the other two groups holds: not a duplicate of anything (no other lane
   // reports COBOL coverage) and not a lint. Its rows say what a scan did NOT read — unresolved
   // copybooks, unreadable members, the source formats found — and summing coverage into a severity
   // headline is the confusion the lane exists to prevent. Its sibling sastCobol is additive and
   // is deliberately NOT here, exactly as sastCodeqlJava is not here beside lintJava.
-  'depsReachability', 'depsRustAudit', 'depsBundlerAudit', 'lintRust', 'lintHaskell', 'lintGo', 'lintPython', 'lintJava', 'formatRust', 'sastAuto', 'cobolCoverage',
+  'depsReachability', 'depsRustAudit', 'depsBundlerAudit', 'lintRust', 'lintHaskell', 'lintGo', 'lintPython', 'lintJava', 'lintLifetime', 'formatRust', 'sastAuto', 'cobolCoverage',
   // CI health and hermetic tests are hygiene, counted apart from security totals.
   'actionsHealth', 'testHermetic',
   // secretsBetterleaks: lane(V,'duplicate'), a second engine over gitleaks' scope
@@ -47,7 +49,7 @@ const WAS_TOTALS_EXCLUDE = ['maliciousPackages', 'stubs', 'denoLint', 'denoTypes
   // depsMalwareList joined 2026-11-17: lane(I,'duplicate'), an operator-supplied malware list over
   // the lockfiles deps-osv's MAL- records (maliciousPackages) already answer for.
   'depsMalwareList'];
-const WAS_METRIC_CATEGORIES = ['stubs', 'denoLint', 'denoTypes', 'lintRust', 'lintHaskell', 'lintGo', 'lintPython', 'lintJava', 'formatRust', 'cobolCoverage', 'actionsHealth', 'testHermetic'];
+const WAS_METRIC_CATEGORIES = ['stubs', 'denoLint', 'denoTypes', 'lintRust', 'lintHaskell', 'lintGo', 'lintPython', 'lintJava', 'lintLifetime', 'formatRust', 'cobolCoverage', 'actionsHealth', 'testHermetic'];
 
 describe('derivation is inert', () => {
   test('TOTALS_EXCLUDE membership is unchanged', () => {

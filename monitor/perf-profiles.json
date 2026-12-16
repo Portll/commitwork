@@ -326,6 +326,11 @@
       "container": false,
       "note": "NOT MEASURED on a real corpus repo — declared light because Bandit is a pure AST walk with no compilation and no module-graph resolution (unlike golangci-lint or clippy), verified on a two-file fixture in milliseconds, but that is the same fixture-only caveat golangci-lint's own entry states and should be re-measured on a sample corpus before this class is trusted for a large Python codebase. No untrusted-execution question at all: Bandit never imports or runs the scanned code, only parses it."
     },
+    "lint-resource-lifetime": {
+      "cost": "medium",
+      "container": false,
+      "note": "Measured 2026-12-16 with Opengrep 1.30.0 at four jobs on 17 public repositories (218 to 3,865 files scanned each): 2 to 33 s per repository, the slowest being C# trees. No network, no build, no container."
+    },
     "lint-python-ruff": {
       "cost": "light",
       "container": false,

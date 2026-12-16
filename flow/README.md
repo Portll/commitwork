@@ -239,7 +239,8 @@ array or `{ records }`). Any engine that writes `codeFlows` is read, and it is n
 driver (CodeQL, Psalm, Semgrep). Changed 2026-11-18: the drawing takes one record per distinct
 source→sink route (`dataflowsFromResult`), where it used to take the first `codeFlow` of each
 result. Measured on a real CodeQL sweep, 3 results carried 6 distinct routes and the old reader drew
-3. `--issues` still places one issue per result (`dataflowFromResult`, its shortest route). Alone it draws
+3. `--issues` still places one issue per result (`dataflowFromResult`, its shortest route), and the
+issue's `source.tool` is the engine the SARIF names. Alone it draws
 `fromCodeFlows`, attributed to the SARIF's directory name. With `--repo` the two models merge
 (`mergeModels`): **a CodeQL process and a static module are one element when their repository-
 relative paths are equal** (`file://`, `./` dropped, an absolute path under the root made relative);
@@ -396,7 +397,14 @@ injection → system, and a few more rule families; a rule none of these names i
 A taint record without `path.trace` holds only its trace's two ends and its step count, so a step in
 a third file is not drawn; with `path.trace` and a `functionOf`, every step is placed in its
 function and the trace is drawn hop by hop. A record of a rule that traces no value is drawn at its
-place, from an origin marked `input not traced`, with `evidence.method` `pattern`. Every flow is
+place, from an origin marked `input not traced`, with `evidence.method` `pattern`. A record of a
+resource-lifetime rule (`manifests/semgrep-lifetime/`, recognised by its rule id: `heldOf`) has no
+input and no sink. It is drawn from the file or function that opened the resource to the resource, a
+store, or to the event publisher that keeps its handler, an external; the flow's label says what
+happened. With two or more steps it is two flows, the opening and the exit that skips the release.
+What is held carries no `impact`, so a leak is never a source-to-impact path, and its flows are
+`pattern`, so `--taint-only` leaves them out and `--scanner-only` keeps them. A rule that only asks a
+question (`cw-subscription-lifetime-unknown-*`) marks the element `unknown`. Every flow is
 `existence: unknown`: a CodeQL trace proves data can reach the sink, not that a run did.
 `dfd-rescan.mjs`'s `recordKey` is the rule plus `cra/dataflow-evidence.mjs` `routeKey`. That module
 dedupes one finding's routes by the same key, so the route the evidence index keeps is the route a

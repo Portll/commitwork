@@ -57,7 +57,7 @@ import { safeParseFile } from './safe-parse.mjs';
 // ── THE PART MODULES ─────────────────────────────────────────────────────────────────────────────
 // Imported for SCANNER_SPECS, the WCAG lane and the export block below.
 import { _zero, _emptyArtifact, _detailFor } from './extractors/core.mjs';
-import { _sarifCounts, _sarifDetail } from './extractors/sarif.mjs';
+import { _sarifCounts, _sarifDetail, lifetimeSev } from './extractors/sarif.mjs';
 import { _clippyCounts, _hlintCounts, _joernScanCounts, _bearerCounts, _sobelowCounts, _banditCounts, _brakemanCounts, _phpcsCounts, _pmdCounts, _shellcheckCounts, _actionlintCounts, _denoLintCounts, _denoCheckCounts, _cobolworkCounts, _rustfmtCounts, _cobolInventoryCounts, _wpAuthzCounts } from './extractors/sast-lint.mjs';
 import { _cargoAuditCounts, _bundlerAuditCounts, _trivyCounts, _malCounts, _govulnCounts, _gradleWrapperCounts, _depscanCounts, _guarddogCounts, _retireDetail, _depsContentCounts, _malwareListCounts, _wpIntegrityCounts, _wpAdvisoriesCounts } from './extractors/supply-chain.mjs';
 import { _socketCounts, _socketAlertCount, _socketAlertRows } from './extractors/socket.mjs';
@@ -173,6 +173,7 @@ const SCANNER_SPECS = [
   ['sastPhp', 'sast-php-phpcs', (d) => _phpcsCounts(d, 'phpcs.json')],
   ['sastPhpPsalm', 'sast-php-psalm', (d) => _sarifDetail(d, 'psalm.sarif', 'sastPhpPsalm', 'sast-php-psalm')],
   ['lintJava', 'lint-java-pmd', (d) => _pmdCounts(d, 'pmd.json')],
+  ['lintLifetime', 'lint-resource-lifetime', (d) => _sarifDetail(d, 'lifetime.sarif', 'lintLifetime', null, lifetimeSev)],
   ['mobileManifest', 'mobile-manifest', (d) => _sarifDetail(d, 'mobile-manifest.sarif', 'mobileManifest')],
   ['nodeHazards', 'node-hazards', (d) => _sarifDetail(d, 'node-hazards.sarif', 'nodeHazards')],
   ['sastCobol', 'sast-cobol-cobolwork', (d) => _cobolworkCounts(d, 'cobolwork.json')],
@@ -331,7 +332,7 @@ function _a11yCounts(dir, file) {
 // The names the rollup and its tests both need. `_`-prefixed internals are exported too, so tests
 // import them rather than reading them out of source.
 export {
-  _sarifCounts, _sarifDetail, _trivyCounts, _nucleiCounts, _malCounts,
+  _sarifCounts, _sarifDetail, lifetimeSev, _trivyCounts, _nucleiCounts, _malCounts,
   _weakRandomCounts, _socketCounts, _socketAlertCount, _trufflehogCounts, _hadolintCounts, _govulnCounts,
   _tlsHeaderCounts, _testsslCounts, _cspmCounts, _scorecardCounts, _depscanCounts, _gradleWrapperCounts, _schemathesisCounts, _gitleaksCounts, _guarddogCounts,
   SCANNER_SPECS, _a11yCounts, _stubCounts, _minifyCounts, _bolaCounts, _socketAlertRows,

@@ -113,6 +113,7 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   depsBundlerAudit: 'S',
   sastPhp: 'S',
   sastPhpPsalm: 'S',
+  lintLifetime: 'F',
   lintJava: 'F',          // PMD — sastCodeqlJava holds the Java SECURITY axis, this one does not
 
   // An exported component reachable by any app on the device, a debuggable build, cleartext

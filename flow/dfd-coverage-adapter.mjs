@@ -20,7 +20,7 @@
 // function ranges (codegraph/function-at.mjs functionsOf).
 
 import { fileOfNode } from './dfd-rescan.mjs';
-import { sinkKindOf } from './dfd-adapter.mjs';
+import { heldOf, sinkKindOf } from './dfd-adapter.mjs';
 
 const num = (s) => (/^\d+$/.test(s) ? Number(s) : null);
 
@@ -270,8 +270,9 @@ export function applyExercised(model, observed, { witness, entered = null, misse
  * The hops fromCodeFlows draws for one traced record when it places steps in functions (the record
  * carries path.trace; `functionOf` is the same resolver), each with the two trace steps it joins:
  * { from, to, a, b }. The first hop is the input into the first function (a and b are the source
- * step) and the last is the last function into the sink (both are the sink step). A record with no
- * trace gives none.
+ * step) and the last is the last function into the sink (both are the sink step). A resource-lifetime
+ * record's hops are the opening's function and the exit's, each into what is held, and each joins the
+ * opening step to the exit step: the leak ran only when both did. A record with no trace gives none.
  */
 export function traceHops(record, functionOf) {
   const p = record && record.path;
@@ -281,6 +282,11 @@ export function traceHops(record, functionOf) {
     return fn === undefined ? `code:${record.repo}:${st.file || p.source.file}` : `fn:${record.repo}:${st.file}#${fn ? fn.name : ''}`;
   };
   const first = p.trace[0];
+  const held = heldOf(record);
+  if (held) {
+    const exit = p.trace[p.trace.length - 1];
+    return [...new Set([place(first), place(exit)])].map((from) => ({ from, to: held.node.id, a: first, b: exit }));
+  }
   const hops = [{ from: `input:${record.repo}:${p.source.file}:${p.source.line}`, to: place(first), a: first, b: first }];
   let last = hops[0].to;
   let lastStep = first;

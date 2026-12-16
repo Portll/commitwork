@@ -20,6 +20,11 @@ import { classifyWorktreePath } from '../worktree-paths.mjs'; // a second checko
 import { coverageForLane, coverageLicensesAZero } from '../codeql-coverage.mjs'; // an unread file cannot testify that it is empty
 import { _zero, _emptyArtifact, _detailFor, capMessage } from './core.mjs';
 
+/**
+ * `sevOf(ruleId, band)` may regrade a rule. It may also answer 'undetermined' for a rule whose match is a
+ * question the file cannot settle: the row is kept with an empty severity and counted under
+ * `undetermined`, outside crit/high/med/low and outside `total`, as every lane here counts one.
+ */
 export function _sarifCounts(dir, file, collect, coverageOf = null, sevOf = null) {
   // Maps sarif-read states onto this file's vocabulary; 'unreadable' joins 'absent' as null
   // (a non-affirmed completion reads through checks-status provenance, never as counts)
@@ -43,11 +48,14 @@ export function _sarifCounts(dir, file, collect, coverageOf = null, sevOf = null
       const rule = rules[res.ruleId] || {};
       let b = sarifBand(res, rule);
       if (sevOf) b = sevOf(String(res.ruleId || rule.id || ''), b) || b;
+      const undetermined = b === 'undetermined';
+      if (undetermined) b = '';
+      const bump = (o) => { if (undetermined) o.undetermined = (o.undetermined || 0) + 1; else { o[b]++; o.total++; } };
       const loc = res.locations && res.locations[0] && res.locations[0].physicalLocation;
       const uri = (loc && loc.artifactLocation && loc.artifactLocation.uri) || '';
       // Suppressed in source: out of the counts like a fixture, and enumerable rather than dropped.
       if (isSuppressed(res)) {
-        sup[b]++; sup.total++;
+        bump(sup);
         sup.rows.push({ rule: res.ruleId || rule.id || '', file: uri, line: Number(loc && loc.region && loc.region.startLine) || 0, sev: b });
         continue;
       }
@@ -56,14 +64,14 @@ export function _sarifCounts(dir, file, collect, coverageOf = null, sevOf = null
       // keyed on such copies closed as FIXED when the worktree was deleted.
       const copy = classifyWorktreePath(uri);
       if (copy.worktree) {
-        wt[b]++; wt.total++;
+        bump(wt);
         wt.byName[copy.name] = (wt.byName[copy.name] || 0) + 1;
         wt.rows.push({ rule: res.ruleId || rule.id || '', file: uri, line: Number(loc && loc.region && loc.region.startLine) || 0, sev: b, pattern: copy.pattern, canonical: copy.canonical });
         continue;
       }
       const cls = classifyPath(uri);
       if (cls.fixture) {
-        fx[b]++; fx.total++;
+        bump(fx);
         fx.byPattern[cls.pattern] = (fx.byPattern[cls.pattern] || 0) + 1;
         // ENUMERABLE, not merely counted, so a fixture-path finding can be reached from the
         // published side as well as in the raw SARIF. These rows stay out of c[b] and out of
@@ -78,18 +86,18 @@ export function _sarifCounts(dir, file, collect, coverageOf = null, sevOf = null
         });
         continue;   // out of the published counts, enumerable in `fixtures.rows`, untouched on disk
       }
-      c[b]++; c.total++;
+      bump(c);
       if (collect) collect(res, rule, b);
     }
   }
   // Stated as a fraction, so a shrinking published count is visible rather than merely true.
-  if (fx.total) {
+  if (fx.rows.length) {
     c.fixtures = { ...fx, of: fx.total + c.total, note: `${fx.total} of ${fx.total + c.total} findings are under a test-fixture path and are excluded from these counts. They remain in the SARIF artifact on disk. Set CW_FIXTURE_PATHS=off to count them.` };
   }
-  if (sup.total) {
+  if (sup.rows.length) {
     c.suppressed = { ...sup, note: `${sup.total} finding(s) carry an in-source suppression and are excluded from these counts. They remain in the SARIF artifact on disk.` };
   }
-  if (wt.total) {
+  if (wt.rows.length) {
     c.worktrees = { ...wt, of: wt.total + c.total, note: `${wt.total} of ${wt.total + c.total} findings describe a copy of this repository under a worktree path and are excluded from these counts. Each row names the path it stands for. Set CW_WORKTREE_PATHS=off to count them.` };
   }
   // norules (zero rules loaded, zero results, runs present) is a void for the rule-driven engines
@@ -182,3 +190,8 @@ export function _sarifDetail(dir, file, key, coverageOf = null, sevOf = null) {
   const ruleTitles = sortedTitles(titles);
   return { ...c, ..._detailFor(key, rows), ...(ruleTitles ? { ruleTitles } : {}) };
 }
+
+// A subscription whose harm depends on how often the class is created: the file does not say, so the
+// row is a question and never a finding. Matched on the rule's own name, whatever path prefixes it.
+const LIFETIME_UNKNOWN = /(?:^|\.)cw-subscription-lifetime-unknown-[a-z]+$/;
+export function lifetimeSev(id, b) { return LIFETIME_UNKNOWN.test(id) ? 'undetermined' : b; }

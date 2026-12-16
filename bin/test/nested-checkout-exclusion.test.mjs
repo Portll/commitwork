@@ -50,7 +50,7 @@ const SPELLING = {
 const FILTERS = src('manifests/codeql-filters.txt').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 
 const PINNED = {
-  sast: 'semgrep', 'sast-opengrep': 'semgrep', 'sast-auto': 'semgrep',
+  sast: 'semgrep', 'sast-opengrep': 'semgrep', 'lint-resource-lifetime': 'semgrep', 'sast-auto': 'semgrep',
   'iac-config': 'trivy', 'deps-jvm': 'trivy',
   'deps-osv': 'osv', 'deps-retire': 'retire', 'dockerfile-lint': 'find',
   'sast-c-cppcheck': 'cppcheck', 'lint-java-pmd': 'pmd', 'sast-php-phpcs': 'phpcs', 'sast-php-psalm': 'psalm',

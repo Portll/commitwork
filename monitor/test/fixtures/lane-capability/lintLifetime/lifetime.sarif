@@ -1,0 +1,186 @@
+{
+ "version": "2.1.0",
+ "runs": [
+  {
+   "invocations": [
+    {
+     "executionSuccessful": true,
+     "toolExecutionNotifications": []
+    }
+   ],
+   "results": [
+    {
+     "fingerprints": {
+      "matchBasedId/v1": "f9b0dd0cde1ecc335db87cc8405907fa4009a1994e8994bcdb0cb1605d5c1580961c0d1a311f98919c567c5ede9db28358223bdc4b98baa79e5c47edfb230b2c_0"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "src/Report.cs",
+         "uriBaseId": "%SRCROOT%"
+        },
+        "region": {
+         "endColumn": 52,
+         "endLine": 7,
+         "snippet": {
+          "text": "        var reader = new StreamReader(\"title.txt\");"
+         },
+         "startColumn": 13,
+         "startLine": 7
+        }
+       }
+      }
+     ],
+     "message": {
+      "text": "A disposable is created in a method and neither disposed, returned nor handed on."
+     },
+     "properties": {},
+     "ruleId": "manifests.semgrep-lifetime.cw-acquire-never-released-csharp"
+    },
+    {
+     "fingerprints": {
+      "matchBasedId/v1": "f1e95008dfc1b34905d5c2af352bdee64ddb2dbeb598851ea368e16baaf308509dea1aaf4a66ab9e5b5c853ef2ea4d953ec508c2a9a22924f15c3c68a43f52b1_0"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "src/Report.cs",
+         "uriBaseId": "%SRCROOT%"
+        },
+        "region": {
+         "endColumn": 43,
+         "endLine": 16,
+         "snippet": {
+          "text": "        PriceService.Changed += OnChanged;"
+         },
+         "startColumn": 9,
+         "startLine": 16
+        }
+       }
+      }
+     ],
+     "message": {
+      "text": "An instance subscribes to an event of an injected service and never unsubscribes. It leaks if the class is created more than once and is harmless if it lives as long as the service; this file cannot say which."
+     },
+     "properties": {},
+     "ruleId": "manifests.semgrep-lifetime.cw-subscription-lifetime-unknown-csharp"
+    },
+    {
+     "fingerprints": {
+      "matchBasedId/v1": "92852418c6ada94ceb08c5e14c6cc7cc1726cfaa5ab63491438187ae2a4d8d6c7547f7baace5d1bfe40cf131f0610b18e810964fcf3b134d4f5ce35733497752_0"
+     },
+     "locations": [
+      {
+       "physicalLocation": {
+        "artifactLocation": {
+         "uri": "src/loader.py",
+         "uriBaseId": "%SRCROOT%"
+        },
+        "region": {
+         "endColumn": 24,
+         "endLine": 2,
+         "snippet": {
+          "text": "    handle = open(path)"
+         },
+         "startColumn": 5,
+         "startLine": 2
+        }
+       }
+      }
+     ],
+     "message": {
+      "text": "A resource is closed further down, but an earlier exit leaves the function without closing it."
+     },
+     "properties": {},
+     "ruleId": "manifests.semgrep-lifetime.cw-release-skipped-python"
+    }
+   ],
+   "tool": {
+    "driver": {
+     "name": "Opengrep OSS",
+     "rules": [
+      {
+       "defaultConfiguration": {
+        "level": "note"
+       },
+       "fullDescription": {
+        "text": "A disposable is created in a method and neither disposed, returned nor handed on."
+       },
+       "help": {
+        "markdown": "A disposable is created in a method and neither disposed, returned nor handed on.",
+        "text": "A disposable is created in a method and neither disposed, returned nor handed on."
+       },
+       "id": "manifests.semgrep-lifetime.cw-acquire-never-released-csharp",
+       "name": "manifests.semgrep-lifetime.cw-acquire-never-released-csharp",
+       "properties": {
+        "precision": "very-high",
+        "tags": [
+         "CWE-772: Missing Release of Resource after Effective Lifetime",
+         "MEDIUM CONFIDENCE",
+         "security"
+        ]
+       },
+       "shortDescription": {
+        "text": "Opengrep Finding: manifests.semgrep-lifetime.cw-acquire-never-released-csharp"
+       }
+      },
+      {
+       "defaultConfiguration": {
+        "level": "note"
+       },
+       "fullDescription": {
+        "text": "An instance subscribes to an event of an injected service and never unsubscribes. It leaks if the class is created more than once and is harmless if it lives as long as the service; this file cannot say which."
+       },
+       "help": {
+        "markdown": "An instance subscribes to an event of an injected service and never unsubscribes. It leaks if the class is created more than once and is harmless if it lives as long as the service; this file cannot say which.",
+        "text": "An instance subscribes to an event of an injected service and never unsubscribes. It leaks if the class is created more than once and is harmless if it lives as long as the service; this file cannot say which."
+       },
+       "id": "manifests.semgrep-lifetime.cw-subscription-lifetime-unknown-csharp",
+       "name": "manifests.semgrep-lifetime.cw-subscription-lifetime-unknown-csharp",
+       "properties": {
+        "precision": "very-high",
+        "tags": [
+         "CWE-401: Missing Release of Memory after Effective Lifetime",
+         "LOW CONFIDENCE",
+         "security"
+        ]
+       },
+       "shortDescription": {
+        "text": "Opengrep Finding: manifests.semgrep-lifetime.cw-subscription-lifetime-unknown-csharp"
+       }
+      },
+      {
+       "defaultConfiguration": {
+        "level": "note"
+       },
+       "fullDescription": {
+        "text": "A resource is closed further down, but an earlier exit leaves the function without closing it."
+       },
+       "help": {
+        "markdown": "A resource is closed further down, but an earlier exit leaves the function without closing it.",
+        "text": "A resource is closed further down, but an earlier exit leaves the function without closing it."
+       },
+       "id": "manifests.semgrep-lifetime.cw-release-skipped-python",
+       "name": "manifests.semgrep-lifetime.cw-release-skipped-python",
+       "properties": {
+        "precision": "very-high",
+        "tags": [
+         "CWE-772: Missing Release of Resource after Effective Lifetime",
+         "MEDIUM CONFIDENCE",
+         "security"
+        ]
+       },
+       "shortDescription": {
+        "text": "Opengrep Finding: manifests.semgrep-lifetime.cw-release-skipped-python"
+       }
+      }
+     ],
+     "semanticVersion": "1.30.0"
+    }
+   }
+  }
+ ],
+ "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json"
+}

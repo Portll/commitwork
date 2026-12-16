@@ -171,6 +171,12 @@ export const ROW_SCHEMAS = Object.freeze({
     identity: ['rule', 'file'],
     note: "One row per PMD violation, scoped to the errorprone/bestpractices/multithreading/performance rule categories only — codestyle, documentation and design are excluded so this stays a correctness/hygiene lint, the same restriction lintPython places on ruff's S-rules. PMD's own category/java/security.xml (2 rules: HardCodedCryptoKey, InsecureCryptoIv) is also excluded — that axis is sastCodeqlJava's territory, and a linter must never earn a green SAST row. `sev` folds PMD's 1-5 priority scale (1=High..5=Low) to high/med/low: 1-2 high, 3 med, 4-5 low. No `cwe` field: PMD's JSON renderer carries no CWE mapping for any rule.",
   },
+  lintLifetime: {
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['line', 'int', 'Line'], ['sev', 'sev', 'Severity'], ['message', 'text', 'Message']],
+    sort: ['file', 'line', 'rule', 'message'],
+    identity: ['rule', 'file'],
+    note: "One row per resource-lifetime match: something opened or subscribed to and not released. Correctness, never a SAST verdict, so no `cwe` column even though the rules carry CWE-772 and CWE-401: that column feeds the SAST corroboration join. `sev` is low for every rule but cw-subscription-lifetime-unknown-csharp, whose rows are undetermined: whether that subscription leaks depends on how many times the class is created, which the file does not say.",
+  },
   mobileManifest: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Manifest'], ['line', 'int', 'Line'], ['sev', 'sev', 'Severity'], ['message', 'text', 'Message']],
     sort: ['file', 'line', 'rule', 'message'],

@@ -469,6 +469,19 @@
    "draftedBy": "qwen/qwen3.8-27b (qwen-night batch 47, local, round 2)",
    "accepted": "2026-09-30"
   },
+  "lintLifetime": {
+   "source": "real",
+   "pruned": "12 unreferenced SARIF rule definitions removed",
+   "check": "lint-resource-lifetime",
+   "tools": [
+    "opengrep"
+   ],
+   "files": [
+    "lifetime.sarif",
+    "lifetime.sarif.exit"
+   ],
+   "accepted": "2026-12-16"
+  },
   "lintPython": {
    "source": "real",
    "check": "lint-python-ruff",

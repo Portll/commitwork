@@ -296,6 +296,48 @@ export const sinkKindOf = (rule) => {
   return hit ? { ...hit[1], category: hit[1].label } : { kind: 'external', subtype: 'system', label: 'unclassified sink', category: 'unclassified sink', impact: 'medium', unknown: true };
 };
 const at = (end) => `${end.file}:${end.line}`;
+const atLine = (end) => (Number.isInteger(end?.line) ? ` at line ${end.line}` : '');
+// the place as far as it is known: a record can name a file and no line
+const spotOf = (end) => (Number.isInteger(end.line) ? at(end) : end.file);
+
+// The resource-lifetime rules (manifests/semgrep-lifetime/), by the rule's own name whatever path
+// prefixes it: the id is the only thing a record holds that says what kind of rule this is. No input
+// arrives and nothing is sunk into: something is opened or subscribed to, and left held.
+const LIFETIME = /(?:^|\.)cw-(acquire|lent|release-skipped|subscription)-/;
+const LIFETIME_UNKNOWN = /(?:^|\.)cw-subscription-lifetime-unknown-/;
+export const isLifetimeRule = (rule) => LIFETIME.test(String(rule || ''));
+/** A rule that asks a question its file cannot answer: undetermined, never a finding. */
+export const isLifetimeQuestion = (rule) => LIFETIME_UNKNOWN.test(String(rule || ''));
+
+/**
+ * What a resource-lifetime record says is held, or null for any other rule: { node, opened, left,
+ * openedLabel, leftLabel }. `opened` is where it was opened or subscribed and `left` the exit that
+ * skips the release, each { file, line }; `left` is null unless the record's path has two or more
+ * steps, and `openedLabel` then says the whole of what the rule reported. The element is one per
+ * opening, because two handles opened in one file are two resources. It carries no `impact`: a leak
+ * is not a place an attacker's path ends.
+ */
+export function heldOf(r) {
+  const family = LIFETIME.exec(String(r?.rule || ''))?.[1];
+  if (!family) return null;
+  const p = r.reachability === 'reachable' && r.path?.source?.file && r.path.sink?.file ? r.path : null;
+  const opened = p ? p.source : { file: r.file, line: r.line };
+  const left = p && p.steps >= 2 ? p.sink : null;
+  const where = spotOf(opened);
+  const question = isLifetimeQuestion(r.rule);
+  const id = `held:${r.repo}:${where}`;
+  if (family === 'subscription') {
+    return { opened, left,
+      node: { id, kind: 'external', subtype: 'system', label: `event publisher subscribed to at ${where}`, ...(question ? { unknown: true } : {}),
+        note: question ? 'it keeps the handler for as long as it lives; whether that outlives the subscriber is not in this file, so this is a question and not a finding' : 'an event source, a listener target or a timer: it keeps the handler, and what the handler holds, until it is removed' },
+      openedLabel: left ? `subscribed${atLine(opened)}` : question ? 'subscribed, leak undetermined' : 'subscribed, never removed',
+      leftLabel: `leaves${atLine(left)} still subscribed${question ? ', leak undetermined' : ''}` };
+  }
+  return { opened, left,
+    node: { id, kind: 'store', label: `resource opened at ${where}`, note: 'a handle such as a file, a socket or a connection; the record does not say which' },
+    openedLabel: left ? `opened${atLine(opened)}` : family === 'release-skipped' ? 'opened, an earlier exit skips the release' : 'opened, never released',
+    leftLabel: `leaves${atLine(left)} without release` };
+}
 
 /**
  * cra/dataflow-evidence.mjs records (dataflowFromResult rows: { repo, rule, file, reachability, path:
@@ -323,6 +365,12 @@ const at = (end) => `${end.file}:${end.line}`;
  * about a regular expression, a TLS option or an escape has no taint to report. Only a record with
  * neither a path nor a file draws nothing, and is counted (noPath). Every flow is static, so its
  * existence is unknown: CodeQL proves data CAN reach the sink, and no runtime saw it do so.
+ *
+ * A record of a resource-lifetime rule is neither: it has no input and no sink (heldOf). It is drawn
+ * from the file or function that opened the resource to the resource it holds, a store, or to the
+ * event publisher that holds its handler, an external. A record with two or more steps is two flows,
+ * the opening and the exit that skips the release. Both carry evidence.method `pattern`: a path
+ * through the code was followed, and no value along it.
  */
 export function fromCodeFlows(records, { title, functionOf = null } = {}) {
   const omitted = { noPath: 0, unreadable: 0, ...(functionOf ? { noFunction: 0 } : {}) };
@@ -336,6 +384,7 @@ export function fromCodeFlows(records, { title, functionOf = null } = {}) {
     const refs = flows.get(key).evidence.refs;
     if (!refs.includes(ref)) refs.push(ref);
   };
+  let leaks = 0;
   for (const r of records || []) {
     const p = r?.path;
     if (!r || typeof r.repo !== 'string' || !r.rule) { omitted.unreadable++; continue; }
@@ -359,6 +408,16 @@ export function fromCodeFlows(records, { title, functionOf = null } = {}) {
       return node({ id: `sink:${r.repo}:${s.category}`, kind: s.kind, subtype: s.subtype, label: s.label, impact: s.impact,
         ...(s.unknown ? { unknown: true, note: `the rule id ${r.rule} does not say what its sink is` } : { note: `sink of ${r.repo}'s ${s.category} rules` }) });
     };
+    const held = heldOf(r);
+    if (held) {
+      const { opened, left } = held;
+      const ref = `${r.rule} ${spotOf(opened)}${left ? ` -> ${spotOf(left)}` : ''}`;
+      const site = (end) => (functionOf && Number.isInteger(end.line) ? place(end, end.file) : code(end.file));
+      flow(site(opened), node(held.node), held.openedLabel, ref, 'pattern');
+      if (left) flow(site(left), held.node.id, held.leftLabel, ref, 'pattern');
+      leaks++;
+      continue;
+    }
     if (!traced) {
       // A rule that matches code and traces no value (a regular expression, a TLS option, an
       // escape): it says what is weak and where, and nothing about which input arrives. Drawn at
@@ -402,7 +461,8 @@ export function fromCodeFlows(records, { title, functionOf = null } = {}) {
     title: title || 'code flows',
     source: {
       producer: 'codeql-code-flows',
-      note: 'CodeQL results (cra/dataflow-evidence.mjs). A taint trace is a static proof that data can reach a sink, not a runtime observation; a record holds its two ends, so a step in a third file is not drawn. A result of a rule that traces nothing is drawn at its place (evidence.method pattern), entered from an origin marked unknown.',
+      note: 'CodeQL results (cra/dataflow-evidence.mjs). A taint trace is a static proof that data can reach a sink, not a runtime observation; a record holds its two ends, so a step in a third file is not drawn. A result of a rule that traces nothing is drawn at its place (evidence.method pattern), entered from an origin marked unknown.'
+        + (leaks ? ' A result of a resource-lifetime rule is drawn as what it leaves held: it has no input and no sink.' : ''),
       omitted,
     },
     // with functions drawn every element sits in its file's group, and a repo group can be left empty
@@ -537,7 +597,9 @@ export const severityOf = (score) => (!Number.isFinite(score) ? 'undetermined' :
  * skipped }. The element is the static pass's module, else the code-flow adapter's file element;
  * a file with neither gets a module element of its own (`added`), marked as drawn for the result
  * alone, in the group named after its top directory when the model has one. A record with no rule
- * or no file is `skipped`. Status is undetermined: a result is a scanner's claim, not a verdict.
+ * or no file is `skipped`. Status is undetermined: a result is a scanner's claim, not a verdict. A
+ * lifetime rule that only asks a question says so in the issue's note. The tool is the record's
+ * `engine`; a record without one is taken as CodeQL's.
  */
 export function issuesFromRecords(model, records, { prefix = 'CQ' } = {}) {
   const ids = new Set(model.nodes.map((n) => n.id));
@@ -562,8 +624,8 @@ export function issuesFromRecords(model, records, { prefix = 'CQ' } = {}) {
     do { n++; id = `${prefix}-${String(n).padStart(2, '0')}`; } while (taken.has(id));
     taken.add(id);
     const steps = (r.path && Array.isArray(r.path.trace) ? r.path.trace : []).filter((st) => st.file && Number.isInteger(st.line)).map((st) => ({ file: st.file, line: st.line, ...(st.expr ? { expr: st.expr } : {}) }));
-    const source = { tool: 'codeql', rule: r.rule, file: r.file, ...(Number.isInteger(r.line) ? { line: r.line } : {}), ...(r.message ? { message: r.message } : {}), ...(steps.length ? { steps } : {}) };
-    findings.push({ id, at: { node }, title: `${r.rule} at ${r.file}${Number.isInteger(r.line) ? `:${r.line}` : ''}`, severity: severityOf(r.securitySeverity), status: 'undetermined', ...(r.cwe ? { cwe: r.cwe } : {}), source });
+    const source = { tool: r.engine || 'codeql', rule: r.rule, file: r.file, ...(Number.isInteger(r.line) ? { line: r.line } : {}), ...(r.message ? { message: r.message } : {}), ...(steps.length ? { steps } : {}) };
+    findings.push({ id, at: { node }, title: `${r.rule} at ${r.file}${Number.isInteger(r.line) ? `:${r.line}` : ''}`, severity: severityOf(r.securitySeverity), status: 'undetermined', ...(r.cwe ? { cwe: r.cwe } : {}), ...(isLifetimeQuestion(r.rule) ? { note: 'A question, not a finding: this file cannot say whether it leaks.' } : {}), source });
   }
   return { model: { ...model, nodes, findings }, placed: findings.length - (model.findings || []).length, added, skipped };
 }

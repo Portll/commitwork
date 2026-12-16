@@ -1224,6 +1224,16 @@
       "escalates": "NOT a security scan. Python security coverage is sast-python-bandit and sast-codeql-python. Kept out of SAST for the same reason as lint-go-golangci: a linter must not be able to produce a green security row."
     },
     {
+      "check": "lint-resource-lifetime",
+      "name": "Resource lifetimes — opened or subscribed, never released",
+      "type": "build-health",
+      "sourceKind": "source",
+      "oracleTier": 1,
+      "findsSourceVulns": false,
+      "weaknessClasses": [],
+      "escalates": "NOT a security scan. A leak is a correctness defect; it becomes an availability question only where untrusted input can drive the leaking path repeatedly, and nothing here traces that. Kept out of SAST for the same reason as lint-java-pmd."
+    },
+    {
       "check": "lint-java-pmd",
       "name": "PMD — Java correctness and hygiene",
       "type": "build-health",
