@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _sarifDetail, lifetimeSev } from '../extractors.mjs';
+import { laneLocaleEnv } from '../../bin/lib/scanner-env.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RULES = () => process.env.CW_SEMGREP_LIFETIME || join(ROOT, 'manifests', 'semgrep-lifetime');
@@ -67,7 +68,7 @@ describe('resource-lifetime rules', () => {
     const out = join(dir, 'out.json');
     const r = spawnSync('opengrep', ['scan', '--quiet', '--disable-version-check', '--json', '--output', out, '--config', RULES(), FIXTURES()], {
       encoding: 'utf8', timeout: 600_000,
-      env: { ...process.env, LC_ALL: process.env.LC_ALL || 'C.UTF-8' }, // as the check sets it: a non-ASCII .semgrepignore is fatal without a UTF-8 locale
+      env: { ...process.env, ...laneLocaleEnv({ requires: { tools: ['opengrep'] } }, process.env) }, // the locale the runner gives the lane
     });
     assert.ok(existsSync(out), `opengrep wrote no output (exit ${r.status}): ${(r.stderr || '').slice(0, 400)}`);
     const j = JSON.parse(readFileSync(out, 'utf8'));

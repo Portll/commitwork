@@ -85,20 +85,37 @@ export function npxEnv(env) {
   };
 }
 
+const namesUtf8 = (locale) => /(?:^|\.)utf-?8(?:@|$)/i.test(locale);
+
+// fact: an Opengrep lane always gets a UTF-8 locale / with none in effect, 1.30.0 decodes the scanned tree's .semgrepignore as ASCII and exits 2 on its first non-ASCII byte, so a repository could void its own SAST lane; launchd, cron and minimal containers set no locale, and PYTHONUTF8=1 does not reach the bundled interpreter (expiry: on an Opengrep bump that reads the file as UTF-8, prev: broken)
+// Semgrep 1.180.0 reads the same file under every locale, so it is not covered. LC_ALL because it is the one
+// variable that outranks an inherited LC_ALL=C.
+// On Linux only an LC_ALL that names UTF-8 stands. LANG and LC_CTYPE often name a locale the host has not installed
+// (a slim image, a name forwarded over ssh), which reads as ASCII, and nothing Opengrep prints depends on the
+// operator's language. An LC_ALL naming a UTF-8 locale that is not installed still fails.
+// macOS gets en_US.UTF-8, which it ships: C.UTF-8 is reported missing on macOS 12, where naming it reads as US-ASCII
+// (not re-measured). There any UTF-8 name in effect stands. Windows takes its encoding from the code page.
+export function laneLocaleEnv(check, env, { platform = process.platform } = {}) {
+  if (platform === 'win32' || !(check?.requires?.tools || []).includes('opengrep')) return {};
+  if (platform === 'darwin') return namesUtf8(env.LC_ALL || env.LC_CTYPE || env.LANG || '') ? {} : { LC_ALL: 'en_US.UTF-8' };
+  return namesUtf8(env.LC_ALL || '') ? {} : { LC_ALL: 'C.UTF-8' };
+}
+
 /**
  * The base env of a lane's shell: an allowlist where the check executes repo code or fetches its tool
- * through npx, the denylist otherwise. An npx lane also gets npxEnv.
+ * through npx, the denylist otherwise. An npx lane also gets npxEnv, an Opengrep lane laneLocaleEnv.
  */
 export function laneEnv(check, env) {
   const npx = fetchesWithNpx(check);
+  const locale = laneLocaleEnv(check, env);
   if (!(check && check.executesRepoCode === true) && !npx) {
-    return Object.fromEntries(Object.entries(scannerEnv(env)).filter(([k]) => !OPERATOR_SWITCHES.has(k) && (!isCredentialKey(k) || declaresCredential(check, k))));
+    return { ...Object.fromEntries(Object.entries(scannerEnv(env)).filter(([k]) => !OPERATOR_SWITCHES.has(k) && (!isCredentialKey(k) || declaresCredential(check, k)))), ...locale };
   }
   // A secret the check declares is the one credential it may hold.
   const keep = new Set([...((check.requires && check.requires.secrets) || []), ...dockerPassByName(env.BH_DOCKER_ARGS)]);
   const base = Object.fromEntries(Object.entries(env).filter(([k]) => REPO_CODE_KEYS.has(k) || keep.has(k)
     || REPO_CODE_PREFIXES.some((p) => k.startsWith(p))));
-  return npx ? { ...base, ...npxEnv(env) } : base;
+  return { ...base, ...locale, ...(npx ? npxEnv(env) : {}) };
 }
 
 // guard: the gh session reaches only a lane that declares its store and runs no repository code.
