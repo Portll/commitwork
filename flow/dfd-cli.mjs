@@ -27,7 +27,7 @@ import { basename, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson, storePath } from './store.mjs';
 import { validateDfd, analyse, filterModel, subgraph, taintOnly, scannerOnly } from '../lib/dfd.mjs';
-import { fromFlowGraph, fromCodeFlows, mergeModels, unknownOf, fromFindings, issuesFromRecords, applyVerdicts } from './dfd-adapter.mjs';
+import { fromFlowGraph, fromCodeFlows, mergeModels, unknownOf, fromFindings, issuesFromRecords, applyVerdicts, isLifetimeRule, isLifetimeQuestion } from './dfd-adapter.mjs';
 import { parseLcov, applyLcov, applyExercised, hopsExercisedByLcov, splitDrifted } from './dfd-coverage-adapter.mjs';
 import { analyseRepo, isSelf, lsFiles, targetSources, trackedSources } from './static.mjs';
 import { dataflowFromResult, dataflowsFromResult, engineOf } from '../cra/dataflow-evidence.mjs';
@@ -73,7 +73,9 @@ source (exactly one)
   --codeql <file>     a scanned repository's CodeQL code flows: a SARIF file, or dataflow records
                       (cra/dataflow-evidence.mjs rows, a JSON array or { records: [...] }). With
                       --repo, merged into its static graph: a CodeQL file and a module are one
-                      element when their repository-relative paths are equal
+                      element when their repository-relative paths are equal. A result of
+                      lint-resource-lifetime is drawn as the resource or subscription left held,
+                      with no input and no sink
   --tests             keep test modules and fixtures (left out by default)
   --imports           keep module-to-module imports as flows (left out by default: not data flows)
   --verdicts <file>   remediation verdicts onto the model's issues: a JSON array of
@@ -88,7 +90,8 @@ source (exactly one)
   --taint-only        keep only the flows a value was traced along (CodeQL code flows) and the elements
                       they join; what was left out is counted in the page's banner
   --scanner-only      keep every flow a scanner reported: the traced ones, and the results of rules
-                      that trace no value, each drawn at its place (evidence.method pattern)
+                      that trace no value, each drawn at its place (evidence.method pattern). A
+                      resource-lifetime result is one of these, and never a traced flow
   --functions         with --repo and --codeql: place every step of each CodeQL trace in the function
                       it sits in, one element per function, grouped by file (.mjs, .cjs, .js)
 
@@ -275,7 +278,7 @@ export function readCodeFlows(path, repo, { trace = false } = {}) {
   const records = [];
   const results = [];
   for (const r of rec.results) {
-    const facts = issueFacts(r, rules);
+    const facts = { ...issueFacts(r, rules), engine: engine === 'unknown' ? rec.tool || engine : engine };
     // --functions needs every step of the trace, which a record's path keeps only when asked
     for (const row of dataflowsFromResult(r, repo, null, { engine, trace })) records.push(Object.assign(row, facts));
     const one = dataflowFromResult(r, repo, null, { engine, trace });
@@ -510,8 +513,13 @@ function emit(opts, got, { stdout, fail }) {
   const hops = c && c.hops ? `; traced hops: ${c.hops.exercised} run by the tests, ${c.hops.notExercised} not, ${c.hops.unmeasured} on lines the report does not hold` : '';
   const vd = got.verdicts ? `; verdicts: ${got.verdicts.applied} applied, ${got.verdicts.unmatched} naming no issue, ${got.verdicts.ignored} ignored` : '';
   // results of rules that trace no value: on the diagram, and counted so the reader knows which kind
-  const sited = new Set(model.flows.filter((f) => f.evidence && f.evidence.method === 'pattern').flatMap((f) => f.evidence.refs || [])).size;
-  const pattern = sited ? `; ${sited} result(s) with no code flow drawn at their place, reach not traced` : '';
+  const refs = [...new Set(model.flows.filter((f) => f.evidence && f.evidence.method === 'pattern').flatMap((f) => f.evidence.refs || []))];
+  // a ref opens with its rule's id; a leak has no reach to trace, so it is counted apart
+  const leaks = refs.map((ref) => ref.split(' ')[0]).filter(isLifetimeRule);
+  const asked = leaks.filter(isLifetimeQuestion).length;
+  const sited = refs.length - leaks.length;
+  const pattern = (sited ? `; ${sited} result(s) with no code flow drawn at their place, reach not traced` : '')
+    + (leaks.length ? `; ${leaks.length} resource-lifetime result(s) drawn as what is left held${asked ? `, ${asked} of them undetermined` : ''}` : '');
   const moved = model.source?.omitted?.[DRIFT_KEY];
   const drift = moved ? `; NOT DRAWN: ${moved} code flow(s) whose source has moved since the scan (rescan, or draw at the scanned commit)` : '';
   stdout.write(`dfd: ${stats ? stats.elements : model.nodes.length} elements, ${stats ? stats.flows : model.flows.length} flows -> ${opts.out} (${emitWhat}${drawing})${unknown}${covered}${hops}${vd}${pattern}${drift}\n`);

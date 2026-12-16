@@ -12,7 +12,7 @@
 // patch (dfd@1 names a flow by its pair) and is listed as unexpressed.
 
 import { isDirected } from '../lib/dfd.mjs';
-import { sinkKindOf } from './dfd-adapter.mjs';
+import { heldOf, sinkKindOf } from './dfd-adapter.mjs';
 import { routeKey } from '../cra/dataflow-evidence.mjs';
 
 const FILE_PREFIXES = ['node:module:', 'code:'];
@@ -160,10 +160,12 @@ export function rescanScope(model, changedFiles, { hops = 1, fullOver = 0.25 } =
 // one identity, so a route the evidence index merged is the route a rescan compares.
 export const recordKey = (r) => [r.rule, routeKey(r.path)].join('\u0000');
 
-/** The from/to pairs fromCodeFlows draws for one record, in order: input -> source file [-> sink file] -> sink. */
+/** The from/to pairs fromCodeFlows draws for one record, in order: input -> source file [-> sink file] -> sink, or for a resource-lifetime rule each file -> what it holds. */
 export function pairsOfRecord(r) {
   const p = r.path;
   const code = (file) => `code:${r.repo}:${file}`;
+  const held = heldOf(r);
+  if (held) return [...new Set([p.source.file, p.sink.file])].map((file) => ({ from: code(file), to: held.node.id }));
   const out = [{ from: `input:${r.repo}:${p.source.file}:${p.source.line}`, to: code(p.source.file) }];
   if (p.sink.file !== p.source.file) out.push({ from: code(p.source.file), to: code(p.sink.file) });
   out.push({ from: code(p.sink.file), to: `sink:${r.repo}:${sinkKindOf(r.rule).category}` });
