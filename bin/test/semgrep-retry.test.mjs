@@ -707,3 +707,67 @@ describe('the command line', { skip: process.platform === 'win32' && 'the stub i
     assert.match(r.stderr, /usage/);
   });
 });
+
+// ── the engine sast-opengrep runs ───────────────────────────────────────────────────────────────
+// Opengrep parses its own flags, so a stub cannot show that it accepts the retry's. These run the
+// helper's command line against the real binary and are skipped, by name and reason, without it.
+describe('the retry against Opengrep', () => {
+  test('--metrics=off goes to Semgrep and not to Opengrep, however the binary is named', () => {
+    const passes = (bin) => {
+      const fx = fixture();
+      const fake = fakeSemgrep();
+      retrySemgrep({ sarifPath: fx.sarif, bin, configArgs: [], cwd: fx.scan, env: ENV, spawn: fake.spawn });
+      return fake.calls[0].args.includes('--metrics=off');
+    };
+    for (const bin of ['semgrep', '/opt/bin/semgrep', 'semgrep.exe']) assert.equal(passes(bin), true, bin);
+    for (const bin of ['opengrep', '/opt/bin/opengrep', 'opengrep.exe']) assert.equal(passes(bin), false, bin);
+  });
+
+  const OG_ENV = { ...process.env, LC_ALL: 'C.UTF-8', CW_SEMGREP_RETRY: '', CW_SEMGREP_RETRY_JOBS: '1', CW_SEMGREP_RETRY_TIMEOUT: '300', CW_SEMGREP_RETRY_BUDGET_SEC: '500' };
+  const opengrepPresent = () => spawnSync('opengrep', ['--version'], { encoding: 'utf8', timeout: 60_000 }).status === 0;
+  const SKIP = 'SKIPPED (not a silent pass): opengrep is not installed on this machine, so the retry was NOT run against it here';
+
+  /** A main scan that times out on slow.py at 1 s a rule; the same rule needs several seconds. */
+  function timedOut() {
+    const dir = mkdtempSync(join(tmpdir(), 'cw-og-retry-'));
+    const scan = join(dir, 'repo'); const out = join(dir, 'out');
+    mkdirSync(scan); mkdirSync(out);
+    const rule = join(dir, 'slow.yaml');
+    writeFileSync(rule, ['rules:', '  - id: slow', '    languages: [python]', '    severity: WARNING', '    message: slow', '    patterns:', '      - pattern: |',
+      ...['f($A)', '...', 'f($B)', '...', 'f($C)', '...', 'g($A, $B, $C)'].map((l) => `          ${l}`), ''].join('\n'));
+    writeFileSync(join(scan, 'slow.py'), ['def h():', ...Array.from({ length: 110 }, (_, i) => `    f(x${i})`), '    g(x1, x2, x3)', ''].join('\n'));
+    const sarif = join(out, 'semgrep.sarif'); const json = join(out, 'opengrep.json');
+    const r = spawnSync('opengrep', ['scan', '--config', rule, '--timeout', '1', '--json-output', json, '--sarif', '--output', sarif, '--quiet', '.'], { cwd: scan, env: OG_ENV, encoding: 'utf8', timeout: 300_000 });
+    assert.equal(r.status, 0, `the main scan did not complete: ${r.stderr}`);
+    const main = readSarif(sarif);
+    assert.deepEqual([main.resultCount, main.partialAnalysis], [0, [{ uri: 'slow.py', reasons: ['timeout'], notices: 1 }]], 'the fixture no longer times out at 1 s, so nothing below tests a retry');
+    const retry = (configArgs) => {
+      const p = spawnSync(process.execPath, [join(CW, 'bin', 'semgrep-retry.mjs'), sarif, '--json', json, '--bin', 'opengrep', '--', '--config', rule, ...configArgs], { cwd: scan, env: OG_ENV, encoding: 'utf8', timeout: 600_000 });
+      return { p, receipt: JSON.parse(readFileSync(join(out, 'semgrep-retry.json'), 'utf8')) };
+    };
+    return { sarif, retry };
+  }
+
+  test('a file the real opengrep timed out on is scanned again and recovered', { timeout: 900_000 }, (t) => {
+    if (!opengrepPresent()) return t.skip(SKIP);
+    const { sarif, retry } = timedOut();
+    const { p, receipt } = retry([]);
+    assert.equal(p.status, 0, p.stderr);
+    assert.equal(receipt.state, 'retried', receipt.reason);
+    assert.deepEqual([receipt.exit, receipt.jobs, receipt.files, receipt.recovered, receipt.stillTimedOut, receipt.resultsAdded], [0, 1, ['slow.py'], ['slow.py'], [], 1]);
+    const after = readSarif(sarif);
+    assert.equal(after.resultCount, 1);
+    assert.deepEqual(after.partialAnalysis, []);
+  });
+
+  test('a flag the real opengrep rejects is a failed retry: the receipt says why and the SARIF is unchanged', { timeout: 900_000 }, (t) => {
+    if (!opengrepPresent()) return t.skip(SKIP);
+    const { sarif, retry } = timedOut();
+    const before = readFileSync(sarif, 'utf8');
+    const { p, receipt } = retry(['--no-such-flag']);
+    assert.deepEqual([receipt.state, receipt.exit, receipt.recovered], ['failed', 2, undefined]);
+    assert.match(receipt.reason, /opengrep exited 2; the SARIF is unchanged/);
+    assert.match(p.stderr, /semgrep-retry: failed/);
+    assert.equal(readFileSync(sarif, 'utf8'), before);
+  });
+});

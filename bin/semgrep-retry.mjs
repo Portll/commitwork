@@ -191,6 +191,10 @@ export function mergeRetry(main, retryRuns, { files, timeoutSec, bin, at, exit, 
   return { doc: main, added: added.length };
 }
 
+// fact: only Semgrep is asked to switch its metrics off / Opengrep 1.30.0 has no --metrics option and exits 2 on it, so no file sast-opengrep timed out on was ever recovered; it accepts every other flag the retry passes (expiry: on an Opengrep bump, prev: broken)
+// Any other engine name gets the flag, so an unknown one fails by name rather than send telemetry unasked.
+const metricsArgs = (bin) => (/^opengrep(?:\.exe)?$/i.test(basename(bin)) ? [] : ['--metrics=off']);
+
 // A path becomes an argv entry, so one that reads as a flag or leaves the scan root is not retried.
 const retryable = (cwd, u) => {
   if (u.startsWith('-') || isAbsolute(u)) return false;
@@ -249,7 +253,7 @@ export function retrySemgrep({ sarifPath, jsonPath = null, bin = 'semgrep', conf
       continue;
     }
     const out = batchOutputs(sarif, i + 1);
-    const args = ['scan', ...configArgs, '--metrics=off', '--sarif', '--output', out.sarif,
+    const args = ['scan', ...configArgs, ...metricsArgs(bin), '--sarif', '--output', out.sarif,
       ...(askJson ? ['--json-output', out.json] : []), ...(jobs != null ? ['-j', String(jobs)] : []),
       '--timeout', String(ctl.timeoutSec), '--timeout-threshold', '0', '--quiet', ...batch];
     const startedMs = now();
