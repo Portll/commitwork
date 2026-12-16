@@ -48,6 +48,8 @@ describe('resource-lifetime rules', () => {
     for (const [what, re] of [['severity INFO', /^\s*severity:\s*INFO$/gm], ['category correctness', /category:\s*correctness/g], ['a class', /\bclass:\s*[a-z-]+/g], ['a CWE', /\bcwe:\s*\["CWE-\d+/g]]) {
       assert.equal([...src.matchAll(re)].length, ids.length, `every rule declares ${what}`);
     }
+    // Opengrep 2.0 and 2.1 reject a YAML alias that 1.x resolves, and drop the rule that holds it.
+    assert.doesNotMatch(src, /^[^#\n]*(?::|-|,|\{|\[)\s*[&*][A-Za-z]\w*(?=\s|$)/m, 'a YAML anchor or alias is not read by every supported Opengrep');
     const { want, deny } = annotations(FIXTURES());
     for (const id of ids) {
       assert.ok([...want].some((k) => k.endsWith(`:${id}`)), `${id} has no ruleid fixture, so nothing proves it fires`);

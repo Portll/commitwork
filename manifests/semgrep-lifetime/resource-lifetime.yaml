@@ -17,7 +17,7 @@ rules:
     severity: INFO
     message: A class attaches an instance handler to a long-lived event and never detaches it, so the publisher keeps every instance alive.
     metadata: {category: correctness, cwe: ["CWE-401: Missing Release of Memory after Effective Lifetime"], class: subscription-never-removed, confidence: LOW}
-    paths: &notests {exclude: ["*.Tests", "*.Test", "*Tests", "*Test", "testFixtures", "*Tests.cs", "*Test.cs"]}
+    paths: {exclude: ["*.Tests", "*.Test", "*Tests", "*Test", "testFixtures", "*Tests.cs", "*Test.cs"]}
     patterns:
       - pattern-inside: "class $C { ... }"
       - pattern: $PUB.$EV += $H;
@@ -37,7 +37,7 @@ rules:
     severity: INFO
     message: A disposable is created in a method and neither disposed, returned nor handed on.
     metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
-    paths: *notests
+    paths: {exclude: ["*.Tests", "*.Test", "*Tests", "*Test", "testFixtures", "*Tests.cs", "*Test.cs"]}
     patterns:
       - pattern-either: [{pattern: var $X = new $T(...);}, {pattern: $D $X = new $T(...);}]
       - metavariable-regex: {metavariable: $T, regex: '^(FileStream|StreamReader|StreamWriter|SqlConnection|TcpClient|Process)$'}
@@ -89,7 +89,7 @@ rules:
     severity: INFO
     message: A closeable is opened in a method and neither closed, returned nor handed on.
     metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
-    paths: &notests2 {exclude: ["testFixtures", "*Test.java", "*Tests.java", "*IT.java"]}
+    paths: {exclude: ["testFixtures", "*Test.java", "*Tests.java", "*IT.java"]}
     patterns:
       - pattern: $D $X = new $T(...);
       - metavariable-regex: {metavariable: $T, regex: '^(FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|Socket)$'}
@@ -132,7 +132,7 @@ rules:
     severity: INFO
     message: A file or socket is opened and neither closed, returned, handed on nor managed by a with block.
     metadata: {category: correctness, cwe: ["CWE-772: Missing Release of Resource after Effective Lifetime"], class: acquire-never-released, confidence: MEDIUM}
-    paths: &notests3 {exclude: ["test_*.py", "*_test.py", "conftest.py"]}
+    paths: {exclude: ["test_*.py", "*_test.py", "conftest.py"]}
     patterns:
       - pattern-either: [{pattern: $X = open(...)}, {pattern: $X = socket.socket(...)}]
       # A resource kept on an object has the object's lifetime, not the function's.
