@@ -130,8 +130,8 @@ test('an undeclared block passes at the sha256 tier as undetermined, never as ve
 
 test('cosignBlobArgv verifies the asset itself against its own .sig and .cert', () => {
   assert.deepEqual(blobSigningAssets(RAW), { signature: `${RAW}.sig`, certificate: `${RAW}.cert` });
-  assert.deepEqual(cosignBlobArgv(BLOB, '/d', RAW).slice(1), ['verify-blob', '--certificate', `/d/${RAW}.cert`, '--signature', `/d/${RAW}.sig`,
-    '--certificate-identity-regexp', BLOB.identity, '--certificate-oidc-issuer', GITHUB_ACTIONS_ISSUER, `/d/${RAW}`]);
+  assert.deepEqual(cosignBlobArgv(BLOB, '/d', RAW).slice(1), ['verify-blob', '--certificate', join('/d', `${RAW}.cert`), '--signature', join('/d', `${RAW}.sig`),
+    '--certificate-identity-regexp', BLOB.identity, '--certificate-oidc-issuer', GITHUB_ACTIONS_ISSUER, join('/d', RAW)]);
 });
 
 test('cosign-blob: verified bytes that match the pin pass at the cosign tier, without a second download', { skip: !POSIX && 'sh stub' }, async (t) => {

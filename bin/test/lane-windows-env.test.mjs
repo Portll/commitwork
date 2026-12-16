@@ -136,5 +136,8 @@ test('a lane runs with its env untouched on this platform', async (t) => {
         assert.equal(keys.has(k), wanted.has(k), `${k} ${wanted.has(k) ? 'did not reach' : 'reached'} the ${id} lane on ${process.platform}`);
       }
     }
-  } finally { rmSync(T, { recursive: true, force: true }); }
+  } finally {
+    // Windows can hold the run's files past its exit; a leftover temp dir is not this test's subject.
+    try { rmSync(T, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (e) { t.diagnostic(`left ${T} behind (${e.code})`); }
+  }
 });

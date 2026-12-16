@@ -7,6 +7,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { toolPrefixes } from '../commitwork.mjs';
 
+// toolPrefixes feeds the host sandbox's binds, and that sandbox exists only on darwin and linux.
+const POSIX = { skip: process.platform === 'win32' && 'the host sandbox and its tool binds exist only on darwin and linux' };
+
 const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'cw-tool-link-')));
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
@@ -16,7 +19,7 @@ function withPath(dir, fn) {
   try { return fn(); } finally { process.env.PATH = saved; }
 }
 
-test('a linked tool grants the link directory and the target prefix, and a plain tool only its prefix', () => {
+test('a linked tool grants the link directory and the target prefix, and a plain tool only its prefix', POSIX, () => {
   const home = join(TMP, 'home');
   const tools = join(home, '.cache', 'commitwork-tools');
   const venvBin = join(tools, 'pipx', 'venvs', 'cw-linked-tool', 'bin');
@@ -36,7 +39,7 @@ test('a linked tool grants the link directory and the target prefix, and a plain
   });
 });
 
-test('a link whose directory is the home directory grants no more than before', () => {
+test('a link whose directory is the home directory grants no more than before', POSIX, () => {
   const home = join(TMP, 'home2');
   const target = join(TMP, 'opt', 'thing', 'bin');
   mkdirSync(target, { recursive: true });
