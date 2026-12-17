@@ -7,7 +7,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync, mkdtempSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,8 +65,11 @@ describe('semgrep class rules', () => {
       t.skip('SKIPPED (not a silent pass): semgrep is not installed on this machine, so the class rules were NOT exercised here');
       return;
     }
-    const out = join(mkdtempSync(join(tmpdir(), 'cw-classes-')), 'out.json');
-    const r = spawnSync('semgrep', ['scan', '--metrics=off', '--quiet', '--json', '--output', out, '--config', RULES(), FIXTURES()],
+    // A copy outside fixtures/, so rules that exclude test and fixture paths still read it.
+    const root = mkdtempSync(join(tmpdir(), 'cw-classes-'));
+    cpSync(FIXTURES(), join(root, 'cases'), { recursive: true });
+    const out = join(root, 'out.json');
+    const r = spawnSync('semgrep', ['scan', '--metrics=off', '--quiet', '--json', '--output', out, '--config', RULES(), join(root, 'cases')],
       { encoding: 'utf8', timeout: 600000 });
     assert.ok(existsSync(out), `semgrep wrote no output (exit ${r.status}): ${(r.stderr || '').slice(0, 400)}`);
     const j = JSON.parse(readFileSync(out, 'utf8'));
