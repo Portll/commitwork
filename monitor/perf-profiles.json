@@ -641,6 +641,12 @@
       "minDepth": 1,
       "note": "Reads the tree's lockfiles (dot-directories and dependency folders skipped) and looks each resolved package up in an operator-supplied list already on disk; no network, no build. As of 2026-11-23, on a 4-lockfile repository: 0.5-1.1 s wall over three runs — process start dominates."
     },
+    "deps-exist": {
+      "cost": "light",
+      "container": false,
+      "minDepth": 1,
+      "note": "Reads the tree's manifests and lockfiles (dot-directories and dependency folders skipped) and asks each package's public registry one or two small requests; no build. Wall time is the registry round-trips: up to CW_DEPS_EXIST_CONCURRENCY (default 6, crates.io at most 2) in flight per registry, each bounded by CW_DEPS_EXIST_TIMEOUT_MS. As of 2026-12-17, the 4-package golden seed against a file:// mirror: under 0.2 s wall, process start dominating; a live run is not yet profiled."
+    },
     "agent-instructions": {
       "cost": "light",
       "container": false,

@@ -622,6 +622,15 @@ export const ROW_SCHEMAS = Object.freeze({
     identity: ['rule', 'file', 'package'],
     note: 'One row per resolved package found in an operator-supplied malware list by bin/malware-list.mjs: listed-malware (crit), listed-protestware (high), listed-telemetry (low), and listed-other for a list reason the lane does not know, kept with no severity. `file` is the lockfile, never a source path. The list is the operator\'s own (by default ~/.commitwork/malware-lists/); commitwork ships and fetches none, and the lane records each list by entry count and SHA-256. Not added to headline totals: deps-osv\'s MAL- rows answer the same question. Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.',
   },
+  depsExist: {
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Manifest'], ['ecosystem', 'str', 'Ecosystem'], ['package', 'str', 'Package'],
+      ['version', 'str', 'Version'], ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['file', 'ecosystem', 'package', 'version', 'rule'],
+    // (rule, manifest, ecosystem, package, version) is the place: no line, because a manifest
+    // re-serialised by an install moves every entry and none of them changed.
+    identity: ['rule', 'file', 'ecosystem', 'package', 'version'],
+    note: 'One row per dependency that its public registry does not hold, by bin/deps-exist.mjs: dep-not-in-registry (high, the registry answered 404 for the name), dep-version-unpublished (high, the package exists and the locked or exact version does not), dep-version-very-new (low, published inside CW_DEPS_EXIST_MIN_AGE_HOURS, default 72). `file` is the manifest or lockfile that names the package. Packages resolved from another registry, index, git or path are not rows; lookups with no answer (offline, timeout, 429) are counted as unmeasured beside the rows and make the read partial, never clean. Rows whose path lies under a nested agent worktree (a WORKTREE_ROOTS entry in monitor/worktree-paths.mjs) are set aside under `worktrees`, severity intact, and are not in these counts.',
+  },
   depsContent: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Lockfile key'], ['package', 'str', 'Package'],
       ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],

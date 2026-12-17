@@ -128,6 +128,8 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   // installed tree that disagrees with its lockfile: the dependency content is the attack surface.
   depsContent: 'S',
   depsMalwareList: 'S',
+  // A dependency nobody published is a name anyone can claim: supply-chain attack surface.
+  depsExist: 'S',
 
   // A directive hidden in the file an agent obeys is the agentic attack surface itself.
   agentInstructions: 'S',

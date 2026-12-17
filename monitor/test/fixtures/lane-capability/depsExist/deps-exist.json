@@ -1,0 +1,77 @@
+{
+  "tool": "deps-exist",
+  "summary": {
+    "findings": 3,
+    "byRule": {
+      "dep-not-in-registry": 1,
+      "dep-version-unpublished": 1,
+      "dep-version-very-new": 1
+    },
+    "filesScanned": 2,
+    "packagesChecked": 4,
+    "minAgeHours": 72,
+    "manifests": [
+      {
+        "path": "package-lock.json",
+        "ecosystem": "npm",
+        "role": "locked",
+        "packages": 3
+      },
+      {
+        "path": "package.json",
+        "ecosystem": "npm",
+        "role": "declared",
+        "packages": 1
+      }
+    ],
+    "unmeasured": [],
+    "unmeasuredCount": 0,
+    "notApplicable": [],
+    "notApplicableCount": 0,
+    "unparseable": [],
+    "unreadable": [],
+    "sources": {
+      "npm": "file (CW_DEPS_EXIST_NPM_URL)",
+      "pypi": "https://pypi.org",
+      "crates": "https://crates.io"
+    },
+    "requests": {
+      "network": 0,
+      "file": 4,
+      "failed": 0,
+      "notAsked": 0
+    }
+  },
+  "findings": [
+    {
+      "rule": "dep-version-very-new",
+      "path": "package-lock.json",
+      "ecosystem": "npm",
+      "package": "@cw-fixture/fresh",
+      "version": "2.0.0",
+      "sev": "low",
+      "cwe": "CWE-1357",
+      "detail": "@cw-fixture/fresh@2.0.0 was published 2026-12-16T18:00:00.000Z, 6 hour(s) before this run: inside the 72-hour window in which a compromised release is still live and not yet pulled"
+    },
+    {
+      "rule": "dep-version-unpublished",
+      "path": "package-lock.json",
+      "ecosystem": "npm",
+      "package": "cw-fixture-pulled",
+      "version": "1.0.1",
+      "sev": "high",
+      "cwe": "CWE-1357",
+      "detail": "cw-fixture-pulled@1.0.1 is not installable from npm: it was published and later removed"
+    },
+    {
+      "rule": "dep-not-in-registry",
+      "path": "package.json",
+      "ecosystem": "npm",
+      "package": "cw-fixture-invented",
+      "version": "",
+      "sev": "high",
+      "cwe": "CWE-1357",
+      "detail": "cw-fixture-invented does not exist on npm: the registry answered 404 for the name. Whoever registers it next is what this package.json installs"
+    }
+  ]
+}

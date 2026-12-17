@@ -3810,6 +3810,46 @@
       ],
       "formatNotes": "malware-list.json is the shared in-house rule-counts shape: {tool:'malware-list', summary:{findings, byRule, filesScanned, packagesChecked, lists:{npm,pypi:{path, state, entries, sha256}}, lockfiles, unmeasured, unparseable, unreadable, undetermined?, partial?, partialReasons?, voidReason?, noList?, noLockfile?, couldNotRun?}, findings:[{rule, path, ecosystem, package, version, sev, cwe, detail}]}. filesScanned counts lockfiles that resolved at least one version and were checked against a list; 0 is a void with voidReason. Exit 2 with couldNotRun names the list that could not be read.",
       "notes": "NOT ADDITIVE to the headline totals: deps-osv reads OSV's MAL- records for the same question, so a package on both would count twice; the rows stay actionable one by one. The appliesIfExists gate names root files only; the walk itself goes six directories deep and skips node_modules, vendor, build output and virtualenvs. Under the macOS sandbox only ~/.commitwork/malware-lists is readable: a list named elsewhere under home is refused (EPERM) and the lane exits 2 saying which list, which is the fail-closed answer rather than an empty one."
+    },
+    {
+      "id": "deps-exist",
+      "egress": "registry",
+      "description": "Does every dependency the tree names exist in the public registry it resolves from (bin/deps-exist.mjs), zero dependencies. The advisory lanes ask whether a locked version has a published CVE, and every one of them answers 'nothing known' for a name nobody ever published: a package a code generator invented, a typo, a name pulled from the registry. Such a name is unclaimed, and whoever registers it next is what the next install fetches. Reads package.json, package-lock.json and npm-shrinkwrap.json (npm, asked of registry.npmjs.org), requirements*.txt, pyproject.toml, Pipfile.lock and poetry.lock (PyPI, asked of pypi.org), Cargo.toml and Cargo.lock (crates.io), six directories deep. A lockfile entry is checked at its locked version; a manifest entry at its version when exact, by name otherwise, and only when no lockfile beside it names the package. Rules: dep-not-in-registry (high, CWE-1357 \u2014 the registry answers 404 for the name), dep-version-unpublished (high, CWE-1357 \u2014 the package exists and the locked or exactly declared version does not: unpublished, never published, or a PyPI release whose every file was deleted), dep-version-very-new (low, CWE-1357 \u2014 the resolved version was published less than CW_DEPS_EXIST_MIN_AGE_HOURS ago, default 72, read at call time). A package resolved from somewhere else (a private registry named by its lockfile `resolved` or an .npmrc, another index, git, a path, a workspace member, a bundled dependency) is listed in notApplicable and never asked. A lookup with no answer (offline, a timeout, a refused connection, a 429, any other status, a body out of shape) is listed in unmeasured with its reason and makes the read partial; after a 429, or three failed lookups in a row, a registry is not asked again this run and every lookup left is unmeasured saying so. Never a finding and never clean.",
+      "remediationPrompt": "You are remediating dependency-existence findings from deps-exist.json (findings[] with rule, path, ecosystem, package, version, sev, cwe, detail; path is the manifest or lockfile that names the package). Per rule: dep-not-in-registry \u2014 the name is unclaimed on the public registry. Find out where it came from before anything else: a typo of a real package, a name a code generator or a snippet invented, a package that was taken down, or an internal package that should resolve from a private registry. Fix the name to the real package, or remove it, or route it to its private registry (an .npmrc scope, an index URL, a Cargo `registry =`) so no public lookup can ever resolve it; if anyone installed from this manifest since the name was added, check whether the name has been registered by someone else in the meantime and treat that install as hostile if so. dep-version-unpublished \u2014 the locked or pinned version cannot be fetched: move to a published version with the package manager (`npm install <pkg>@<version>`, `pip install <pkg>==<version>` then re-lock, `cargo update -p <crate> --precise <version>`) and commit the lockfile; an npm version replaced by `0.0.1-security` was taken down as malicious, so treat any machine that installed it as compromised. dep-version-very-new \u2014 the release is inside the window in which a compromised version is still live and not yet pulled: hold it, pin the previous version, and re-scan once the window has passed. summary.unmeasured lists packages whose existence was NOT checked (registry unreachable, rate-limited, timed out): re-run with the network before calling the tree clean. Do not auto-fix dep-not-in-registry: renaming a dependency to a similar-looking published name is exactly how a typosquat gets installed. Show the manifest and lockfile diff per finding.",
+      "local": [
+        "node \"$CW_ROOT/bin/deps-exist.mjs\" . > \"$CW_REPORT_DIR/deps-exist.json\" 2>\"$CW_REPORT_DIR/deps-exist.log\"; echo $? > \"$CW_REPORT_DIR/deps-exist.json.exit\""
+      ],
+      "report": {
+        "file": "deps-exist.json",
+        "format": "rule-counts",
+        "exitCodes": {
+          "0": { "outcome": "measured", "meaning": "ran, or wrote a partial or void report saying what it could not look up" },
+          "1": { "outcome": "unmeasured", "meaning": "node failed to load the script; no report, the error is in deps-exist.log" },
+          "2": { "outcome": "unmeasured", "meaning": "the root is unreadable, not a directory, or the scan failed; no report" }
+        }
+      },
+      "requires": {
+        "tools": [
+          "node"
+        ]
+      },
+      "appliesIfExists": [
+        "package.json",
+        "package-lock.json",
+        "npm-shrinkwrap.json",
+        "requirements.txt",
+        "pyproject.toml",
+        "Pipfile.lock",
+        "poetry.lock",
+        "Cargo.toml",
+        "Cargo.lock"
+      ],
+      "groups": [
+        "all",
+        "supply-chain"
+      ],
+      "formatNotes": "deps-exist.json is the shared in-house rule-counts shape: {tool:'deps-exist', summary:{findings, byRule, filesScanned, packagesChecked, minAgeHours, manifests:[{path, ecosystem, role, packages}], unmeasured:[{path, ecosystem, package, version?, kind, why}], unmeasuredCount, notApplicable:[{path, ecosystem, package, version?, why}], notApplicableCount, unparseable, unreadable, sources:{npm, pypi, crates}, requests:{network, file, failed, notAsked}, partial?, partialReasons?, voidReason?, noManifest?}, findings:[{rule, path, ecosystem, package, version, sev, cwe, detail}]}. filesScanned counts manifests and lockfiles in which at least one package got an answer from its registry; 0 is a void whose voidReason names the cause (no manifest, everything resolves elsewhere, or every lookup failed). unmeasured kinds: offline, timeout, network, rate-limited, http, shape, too-large, not-asked (the registry's breaker tripped), unaskable (a name or version outside the registry grammar, never sent), over-cap (past CW_DEPS_EXIST_MAX_LOOKUPS, default 3000), age-unknown (no publish time, so the very-new window was not measured); any of them sets partial. Row identity is (rule, path, ecosystem, package, version), never a line. npm is asked for its abbreviated package document, and for the full document only when a wanted version exists and the package was modified inside the window; PyPI and crates.io per version, and for the package on a version 404, so a missing version is told apart from a missing package. EGRESS: registry. Sends package names and versions to registry.npmjs.org, pypi.org and crates.io (CW_DEPS_EXIST_NPM_URL, CW_DEPS_EXIST_PYPI_URL, CW_DEPS_EXIST_CRATES_URL take an http(s) base or a file:// mirror) with a commitwork User-Agent and a CW_DEPS_EXIST_TIMEOUT_MS timeout (default 20000); CW_DEPS_EXIST_OFFLINE=1 sends nothing and voids the lane. No key is needed; none is read.",
+      "notes": "Kept apart from deps-content, which is egress none and reads the lockfile alone: the existence question IS the registry conversation, and giving deps-content the network would change the class of a lane whose zero is read as 'nothing on disk is wrong'. dep-version-unpublished overlaps npm-versions' lockedUnpublished flag in deps-updates, which is an inventory and counts; this lane turns it into a row. The appliesIfExists names match anywhere in the tree (bare names), and the walk itself goes six directories deep and skips node_modules, vendor, build output and virtualenvs. Why CWE-1357 (Reliance on Insufficiently Trustworthy Component) for all three: a name with no publisher is the limit case of an untrusted component, because its trust is whoever claims it next; an unpublished version is one the build cannot reproduce from its source of record; a release inside the cooldown window has had no time to be vetted. CWE-829 describes the slopsquatting consequence once someone registers the name, but the defect this lane can observe is the reliance, which is what 1357 names. Closes the taxonomy cells CONFABULATED\u00b7B2 (a dependency a code generator invented) and EARLY\u00b7B2 (a release consumed before it could be pulled)."
     }
   ]
 }

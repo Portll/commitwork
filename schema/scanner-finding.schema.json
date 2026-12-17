@@ -6436,6 +6436,109 @@
         }
       }
     },
+    "depsExist": {
+      "type": "array",
+      "description": "One row per dependency that its public registry does not hold, by bin/deps-exist.mjs: dep-not-in-registry (high, the registry answered 404 for the name), dep-version-unpublished (high, the package exists and the locked or exact version does not), dep-version-very-new (low, published inside CW_DEPS_EXIST_MIN_AGE_HOURS, default 72). `file` is the manifest or lockfile that names the package. Packages resolved from another registry, index, git or path are not rows; lookups with no answer (offline, timeout, 429) are counted as unmeasured beside the rows and make the read partial, never clean. Rows whose path lies under a nested agent worktree (a WORKTREE_ROOTS entry in monitor/worktree-paths.mjs) are set aside under `worktrees`, severity intact, and are not in these counts.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "file",
+          "ecosystem",
+          "package",
+          "version",
+          "sev",
+          "cwe",
+          "message"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "prepended by the rollup fleet flatten"
+          },
+          "annotation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "at",
+              "reason",
+              "who",
+              "whoKind"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "accept",
+                  "false-positive",
+                  "wont-fix"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "who": {
+                "type": "string"
+              },
+              "whoKind": {
+                "type": "string"
+              }
+            }
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Rule"
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Manifest"
+          },
+          "ecosystem": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Ecosystem"
+          },
+          "package": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Package"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Version"
+          },
+          "sev": {
+            "type": "string",
+            "enum": [
+              "",
+              "crit",
+              "high",
+              "med",
+              "low"
+            ],
+            "title": "Severity"
+          },
+          "cwe": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Weakness"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4080,
+            "title": "Detail"
+          }
+        }
+      }
+    },
     "depsContent": {
       "type": "array",
       "description": "One row per dependency-content finding from bin/deps-content.mjs: an install hook that fetches or executes (dep-install-exec), a registry package with no or a sha1 integrity hash (dep-missing-integrity / dep-weak-integrity), or an installed version that disagrees with the lockfile (dep-version-drift). `file` is the lockfile key (node_modules/<pkg>), never a source path. A hook's command is never carried: it is attacker-authored text. `cwe` is the rule's declared weakness (CWE-829, CWE-494, CWE-1357). Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.",

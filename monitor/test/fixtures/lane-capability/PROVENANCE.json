@@ -260,6 +260,19 @@
    "draftedBy": "qwen/qwen3.8-27b (qwen-night batch 47, m4, round 2r)",
    "accepted": "2026-09-30"
   },
+  "depsExist": {
+   "source": "real",
+   "check": "deps-exist",
+   "tools": [
+    "node"
+   ],
+   "files": [
+    "deps-exist.json",
+    "deps-exist.json.exit"
+   ],
+   "draftedBy": "synthetic seed: invented cw-fixture package names against a file:// registry mirror (CW_DEPS_EXIST_NPM_URL), CW_NOW pinned; no registry was contacted",
+   "accepted": "2026-12-17"
+  },
   "depsGo": {
    "source": "real",
    "check": "deps-go-govulncheck",

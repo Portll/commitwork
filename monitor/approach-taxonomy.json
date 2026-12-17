@@ -1476,6 +1476,19 @@
       "note": "Exact name and version against a list the operator supplies (by default ~/.commitwork/malware-lists/); commitwork ships and fetches none, and the list's terms are between the operator and its publisher. The answer is only as current as that file: the summary records each list's entry count and SHA-256 so a result names the snapshot it was measured against. A tree whose ecosystem has no list is unmeasured, never clean. Not added to headline totals: deps-osv's MAL- records answer the same question."
     },
     {
+      "check": "deps-exist",
+      "name": "Dependency existence — names and versions the public registry actually holds",
+      "type": "supply-chain",
+      "sourceKind": "dependencies",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [
+        "malicious-package"
+      ],
+      "escalates": "Escalate dep-not-in-registry first: the name is unclaimed, and the next person to register it is what this manifest installs. Find where the name came from (a typo, a snippet or a code generator that invented it, a takedown, an internal package missing its private-registry route) before anyone installs from the manifest again, and check whether the name has since been registered by someone else. dep-version-unpublished is second: an npm version replaced by a security holding package was taken down as malicious. dep-version-very-new is a hold, not an incident: the release is inside the window in which a compromised version is still live.",
+      "note": "Asks registry.npmjs.org, pypi.org and crates.io whether each declared or locked name, and each locked or exact version, exists. A package resolved from somewhere else (a private registry, another index, git, a path, a workspace member) is not a registry question and is listed as notApplicable, never asked. A lookup with no answer (offline, a timeout, a 429, a registry the lane stopped asking) is unmeasured and makes the read partial, never clean; the advisory lanes cannot stand in for it, because each of them answers 'nothing known' for a name nobody published."
+    },
+    {
       "check": "agent-instructions",
       "name": "Agent instruction files — hidden characters and injected directives",
       "type": "sast",

@@ -81,6 +81,7 @@ export const SCANNER_CHECKS = Object.freeze({
   shellLint: 'shell-lint',
   depsContent: 'deps-content',
   depsMalwareList: 'deps-malware-list',
+  depsExist: 'deps-exist',
   agentInstructions: 'agent-instructions',
   // Reads the object graph for WHO made each commit, not the tree for what it contains.
   commitProvenance: 'commit-provenance',
