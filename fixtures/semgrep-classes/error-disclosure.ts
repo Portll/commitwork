@@ -93,6 +93,15 @@ export async function expressRelay(res: Res) {
 	}
 }
 
+export async function decompressLocally(url: string) {
+	const res = await fetch(url);
+	if (!res.ok || !res.body) return false;
+	const gz = new Uint8Array(await res.arrayBuffer());
+	const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
+	// ok: cw-web-upstream-error-relayed
+	return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 // --- cw-web-error-detail-in-response ---
 
 export function rpcFailed(error: { code?: string; message?: string; hint?: string }) {

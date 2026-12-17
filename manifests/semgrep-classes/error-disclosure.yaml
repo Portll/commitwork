@@ -181,12 +181,14 @@ rules:
               - pattern: $RESP($R.body, ...)
               - pattern: $RESP(await $R.$READ(), ...)
               - pattern: '$RESP($B, {..., status: $R.status, ...})'
-              - pattern: new $RESP($R.body, ...)
-              - pattern: new $RESP(await $R.$READ(), ...)
-              - pattern: 'new $RESP($B, {..., status: $R.status, ...})'
+              - pattern: new Response($R.body, ...)
+              - pattern: new Response(await $R.$READ(), ...)
+              - pattern: 'new Response($B, {..., status: $R.status, ...})'
               - pattern: $C.json($B, $R.status)
               - pattern: $RES.status($R.status).$SEND($B)
               - pattern: $RES.status($E.response.status).$SEND($E.response.data)
+          # read locally (new Response(stream).arrayBuffer()), never sent
+          - pattern-not-inside: new Response(...).$M(...)
           - pattern-not-inside: |
               if ($R.ok) { ... }
           - pattern-not-inside: |
