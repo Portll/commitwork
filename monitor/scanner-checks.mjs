@@ -98,6 +98,7 @@ export const SCANNER_CHECKS = Object.freeze({
   wpAuthz: 'wp-authz',
   actionsGaps: 'actions-gaps',
   actionsHealth: 'actions-health',
+  configKeys: 'config-keys',
   testHermetic: 'test-hermetic',
   jacksonCaseInsensitive: 'jackson-caseinsensitive-guard',
 });

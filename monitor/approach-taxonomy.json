@@ -1738,6 +1738,17 @@
       "note": "Zero-dependency block-YAML reader over .github/workflows/*.yml at the root only, which is the only place GitHub reads workflows from. As of 2026-09-16 (zizmor 1.30.1), excessive-permissions and dangerous-triggers fire at the regular persona the zizmor lane runs; self-hosted-runner fires only at --persona auditor, which also emits anonymous-definition and concurrency-limits on every job. This lane is therefore the only witness for self-hosted-runner at the zizmor lane's persona, the only witness anywhere for the trigger-plus-checkout compound, and the witness for all three on a hosted runner where zizmor is absent. weaknessClasses carries ci-workflow-injection (CWE-829 and CWE-1104 are in its cwes); CWE-250 and CWE-284 ride on the rows through ruleId-cwe.json. runsOnDynamic and runnerGroups are stated counts of what the walk could not settle, never findings."
     },
     {
+      "check": "config-keys",
+      "name": "Unrecognised configuration keys — workflow, dependabot, package.json and tsconfig keys the tool does not read",
+      "type": "posture",
+      "sourceKind": "config",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [],
+      "escalates": "Escalate a config-unknown-key-workflow row on a permissions block or under on: first: a misspelt permissions key leaves GITHUB_TOKEN at the repository default (write-all on an older repository), and an unknown event name is accepted by GitHub's parser, so the workflow silently never runs on that trigger. config-unknown-key-tsconfig on a strict* or noImplicit* option is next, because the compiler check the author believed was on has never run. Dependabot rows mean an update policy (schedule, grouping, a registry credential) is not in force. config-unknown-key-package is low: package.json is an open namespace that tools read their own keys from.",
+      "note": "Zero-dependency walk against curated allowlists in manifests/config-keys.json, one list per nesting level, each with checkedAt and its upstream source URL; the workflow lists are held equal to the workflow schema vendored in lib/actions-schema.mjs by bin/test/config-keys.test.mjs. Tier 2: the target is asserted against a list, and a key newer than the list reads as unknown until the list is edited, which is why membership errs towards inclusion. weaknessClasses is deliberately empty: CWE-1188 rides on the rows, and no class in the vocabulary is a fair claim for 'a setting is not in force' without over-declaring coverage. A file that does not parse makes the report partial, never clean."
+    },
+    {
       "check": "actions-health",
       "name": "Actions health — red streaks, jobs Actions refused to start, billed minutes",
       "type": "build-health",

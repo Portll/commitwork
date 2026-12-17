@@ -81,6 +81,7 @@ const HELPER = {
   'weak-random': ['bin/weak-random-detect.mjs', SHARED_LIST],
   'minify-detect': ['bin/minify-detect.mjs', SHARED_LIST],
   'node-hazards': ['bin/node-hazards.mjs', SHARED_LIST],
+  'config-keys': ['bin/config-keys.mjs', SHARED_LIST],
   'agent-instructions': ['bin/agent-instructions.mjs', SHARED_LIST],
   'model-artefacts': ['bin/model-artefacts.mjs', SHARED_LIST],
   'webshell-detect': ['bin/webshell-detect.mjs', LITERAL],

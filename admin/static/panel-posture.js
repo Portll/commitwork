@@ -392,6 +392,7 @@ const SCANNER_LABEL={
   treeIntegrity:'Tree integrity · git drift on a web root, installed-package RECORD hashes',
   actionsGaps:'CI gaps · self-hosted runners, triggering-head checkouts, missing permissions',
   actionsHealth:'CI health · red streaks, jobs never started, billed minutes',
+  configKeys:'Config keys · workflow, dependabot, package.json and tsconfig keys the tool does not read',
   testHermetic:'Hermetic tests · cargo test on an empty home, disk headroom',
   jacksonCaseInsensitive:'Config guard · Jackson case-insensitive properties (CVE-2026-54515)',
   sastCobol:'SAST · cobolwork (COBOL, JCL, CICS)',

@@ -51,6 +51,7 @@
       "gate-weakening",
       "actions-gaps",
       "actions-health",
+      "config-keys",
       "webshell-detect",
       "log-evidence",
       "yara-witness",
@@ -3480,6 +3481,50 @@
         "all"
       ],
       "formatNotes": "actions-gaps.json is the shared in-house rule-counts shape: {tool:'actions-gaps', summary:{findings, byRule, filesScanned, filesExamined, workflowsDir, jobsScanned, privilegedTriggerWorkflows, runsOnDynamic, runnerGroups, unparseable, unparseableFiles, unreadable, unreadableFiles, skipped, skippedFiles, void, voidReason?}, findings:[{rule, path, sev, cwe, job, step, line, detail}]}, read by the `rule-counts` branch of parseReport. Findings sort by (path, rule, job); identity is (rule, file, job), never line. GATE: appliesIfExists .github/workflows, the same declaration as actions-zizmor, so a repo with no workflows directory reads `skip \u2014 n/a \u2014 none of .github/workflows present` in both lanes instead of n/a in one and `noscan \u2014 scanned 0 files` in the other; a directory that exists but holds no readable yaml still reaches the scanner and is its stated void. runsOnDynamic counts jobs whose runs-on is an expression the walk could not resolve through strategy.matrix, and runnerGroups counts runner-group jobs carrying no self-hosted label \u2014 both are stated, neither is published as a finding. Exit 0 ran, 2 could not run (root unreadable or not a directory). SECOND WITNESS: zizmor (actions-zizmor) emits excessive-permissions for an absent permissions: block and dangerous-triggers for the trigger alone at the persona the fleet runs, and self-hosted-runner only at --persona auditor; zizmor is absent on hosted runners, so this walk is the witness there, and everywhere it is the only witness for self-hosted-runner and for the trigger-plus-checkout compound. Where both run, the actionsPosture extractor pins zizmor/self-hosted-runner and zizmor/dangerous-triggers to high and zizmor/excessive-permissions to med so the two lanes agree on severity."
+    },
+    {
+      "id": "config-keys",
+      "egress": "none",
+      "description": "Configuration keys the consuming tool does not recognise (bin/config-keys.mjs), zero dependencies. A misspelt or made-up key is ignored by the tool that reads the file, or makes it reject the file, so the setting the author meant is not in force and nothing says so. Rules, all CWE-1188 (the resource starts from the tool's default because the key meant to replace it was dropped): config-unknown-key-workflow (med) \u2014 .github/workflows/*.yml keys at the top level, `on:` event names (scalar, list or mapping; GitHub's parser accepts an unknown event name and the workflow never fires on it), each event's filters, workflow_dispatch/workflow_call inputs, outputs and secrets, permissions scopes, defaults, concurrency, jobs (a job with uses: is read against the reusable-job keys), strategy, runs-on, environment, container, services and steps; config-unknown-key-dependabot (med) \u2014 .github/dependabot.yml top level, updates entries and their schedule, commit-message, pull-request-branch-name, cooldown, allow, ignore and groups, registries and multi-ecosystem groups; config-unknown-key-tsconfig (med) \u2014 every unknown compilerOptions key in tsconfig*.json / jsconfig*.json (JSONC, case-blind as TypeScript is), and at the top level only a key within two edits of a TypeScript key, because other tools keep their own keys there; config-unknown-key-package (low) \u2014 unknown top-level package.json keys, low because tools read their own configuration from that namespace. Known keys are curated data in manifests/config-keys.json, one list per nesting level, each with checkedAt and its upstream source URL; the workflow lists are held equal to the vendored workflow schema (lib/actions-schema.mjs) by a test. Each finding names the KEY and its JSON pointer and a nearest known key within two edits; never a value.",
+      "remediationPrompt": "You are remediating unknown configuration keys from config-keys.json (findings[] with rule, path, key, pointer, suggestion?, sev, cwe, detail; no values by design). Each row names a key the consuming tool does not read. Open the file at the pointer. If `suggestion` is the key that was meant, rename the key and confirm the value is valid for the real key: the setting has never been in force, so turning it on can change behaviour (a workflow's permissions narrowing, a stricter compiler reporting new errors, an engines range refusing an install), and that change is the point, not a regression to undo. If the key is a newer one the allowlist lacks, check the tool's reference page and add it to the list in manifests/config-keys.json with a new checkedAt; do not rename a key that is correct. If it is another tool's configuration in package.json, leave it and add the name to CW_CONFIG_KEYS_PACKAGE_EXTRA for that repository. If it is dead configuration nobody reads, delete it. Never silence a row by deleting a key whose intent was real without restoring that intent under the right name.",
+      "local": [
+        "node \"$CW_ROOT/bin/config-keys.mjs\" . > \"$CW_REPORT_DIR/config-keys.json\" 2>\"$CW_REPORT_DIR/config-keys.log\"; echo $? > \"$CW_REPORT_DIR/config-keys.json.exit\""
+      ],
+      "report": {
+        "file": "config-keys.json",
+        "format": "rule-counts",
+        "exitCodes": {
+          "0": {
+            "outcome": "measured",
+            "meaning": "ran, or wrote a void report because no configuration file could be read"
+          },
+          "1": {
+            "outcome": "unmeasured",
+            "meaning": "node failed to load the script; no report, the error is in config-keys.log"
+          },
+          "2": {
+            "outcome": "unmeasured",
+            "meaning": "the root is unreadable, the allowlist file is unusable or the exclusion list is unreadable, or the scan failed; no report"
+          }
+        }
+      },
+      "requires": {
+        "tools": [
+          "node"
+        ]
+      },
+      "appliesIfExists": [
+        ".github/workflows",
+        ".github/dependabot.yml",
+        ".github/dependabot.yaml",
+        "package.json",
+        "tsconfig.json",
+        "jsconfig.json"
+      ],
+      "groups": [
+        "all"
+      ],
+      "formatNotes": "config-keys.json is the shared in-house rule-counts shape: {tool:'config-keys', summary:{findings, byRule, filesScanned, filesScannedByKind, filesExamined, unparseable, unparseableFiles, unreadable, unreadableFiles, skipped, skippedFiles, linksNotFollowed, nestedCheckouts, undeterminedDirs, partial, partialReasons?, void, voidReason?}, findings:[{rule, path, sev, cwe, key, pointer, list, suggestion?, detail}]}. Findings sort by (path, rule, pointer); identity is (rule, path, pointer), never a line. A file that does not parse (or is over CW_CONFIG_KEYS_MAX_BYTES, unreadable, or a link, which is not followed) is named in the summary and sets partial:true, so parseRuleCounts grades zero findings beside it noscan rather than clean; filesScanned===0 is a declared void. package.json and tsconfig/jsconfig are found by a walk of the whole tree outside manifests/scan-exclude-dirs.txt and nested checkouts; workflows are read from the top of .github/workflows only, where GitHub reads them. Exit 0 ran, 2 could not run. Extra known keys per kind: CW_CONFIG_KEYS_WORKFLOW_EXTRA, CW_CONFIG_KEYS_DEPENDABOT_EXTRA, CW_CONFIG_KEYS_PACKAGE_EXTRA, CW_CONFIG_KEYS_TSCONFIG_EXTRA, read at call time."
     },
     {
       "id": "webshell-detect",

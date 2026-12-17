@@ -191,6 +191,19 @@
    "draftedBy": "hand-written seed with replayed history, 2026-10-04",
    "accepted": "2026-10-04"
   },
+  "configKeys": {
+   "source": "real",
+   "check": "config-keys",
+   "tools": [
+    "node"
+   ],
+   "files": [
+    "config-keys.json",
+    "config-keys.json.exit"
+   ],
+   "draftedBy": "hand-written seed, 2026-12-17",
+   "accepted": "2026-12-17"
+  },
   "cspm": {
    "source": "synthetic",
    "check": "cspm-github",

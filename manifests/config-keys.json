@@ -1,0 +1,509 @@
+{
+  "note": "Known configuration keys for bin/config-keys.mjs, one list per nesting level the walker checks. A key outside its list is reported as unknown: the consuming tool ignores it or rejects the file, and either way the setting the author meant is not in force. Every list carries checkedAt (the day it was compared with its source), source (the upstream reference page) and how (what that comparison was). The workflow.* lists are derived from the workflow schema vendored in lib/actions-schema.mjs, and bin/test/config-keys.test.mjs fails if they drift from it; the rest were transcribed by hand. Membership errs towards inclusion: a key wrongly listed costs a missed typo, a key wrongly left out costs a false finding. extraEnv names the CW_* variable (comma-separated names, read at call time) that adds keys to every list of that kind.",
+  "version": 1,
+  "lists": {
+    "workflow.top": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["concurrency", "defaults", "description", "env", "jobs", "name", "on", "permissions", "run-name"]
+    },
+    "workflow.on": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["branch_protection_rule", "check_run", "check_suite", "create", "delete", "deployment", "deployment_status", "discussion", "discussion_comment", "fork", "gollum", "image_version", "issue_comment", "issues", "label", "merge_group", "milestone", "page_build", "project", "project_card", "project_column", "public", "pull_request", "pull_request_comment", "pull_request_review", "pull_request_review_comment", "pull_request_target", "push", "registry_package", "release", "repository_dispatch", "schedule", "status", "watch", "workflow_call", "workflow_dispatch", "workflow_run"]
+    },
+    "workflow.on.branch_protection_rule": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.check_run": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.check_suite": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.create": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.delete": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.deployment": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.deployment_status": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.discussion": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.discussion_comment": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.fork": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.gollum": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.image_version": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["names", "types", "versions"]
+    },
+    "workflow.on.issue_comment": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.issues": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.label": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.merge_group": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["branches", "branches-ignore", "types"]
+    },
+    "workflow.on.milestone": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.page_build": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.project": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.project_card": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.project_column": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.public": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.pull_request": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["branches", "branches-ignore", "paths", "paths-ignore", "types"]
+    },
+    "workflow.on.pull_request_comment": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.pull_request_review": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.pull_request_review_comment": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.pull_request_target": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["branches", "branches-ignore", "paths", "paths-ignore", "types"]
+    },
+    "workflow.on.push": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["branches", "branches-ignore", "paths", "paths-ignore", "tags", "tags-ignore"]
+    },
+    "workflow.on.registry_package": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.release": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.repository_dispatch": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.schedule": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.status": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": []
+    },
+    "workflow.on.watch": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["types"]
+    },
+    "workflow.on.workflow_call": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["inputs", "outputs", "secrets"]
+    },
+    "workflow.on.workflow_dispatch": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["inputs"]
+    },
+    "workflow.on.workflow_run": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["branches", "branches-ignore", "types", "workflows"]
+    },
+    "workflow.schedule": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["cron", "timezone"]
+    },
+    "workflow.dispatch-input": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["default", "description", "options", "required", "type"]
+    },
+    "workflow.call-input": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["default", "description", "required", "type"]
+    },
+    "workflow.call-output": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["description", "value"]
+    },
+    "workflow.call-secret": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["description", "required"]
+    },
+    "workflow.permissions": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["actions", "artifact-metadata", "attestations", "checks", "code-quality", "contents", "copilot-requests", "deployments", "discussions", "drives", "id-token", "issues", "models", "packages", "pages", "pull-requests", "repository-projects", "security-events", "statuses", "vulnerability-alerts"]
+    },
+    "workflow.defaults": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["run"]
+    },
+    "workflow.defaults-run": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["shell", "working-directory"]
+    },
+    "workflow.concurrency": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["cancel-in-progress", "group", "queue"]
+    },
+    "workflow.job": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["cancel-timeout-minutes", "concurrency", "container", "continue-on-error", "defaults", "env", "environment", "if", "name", "needs", "outputs", "permissions", "runs-on", "services", "snapshot", "steps", "strategy", "timeout-minutes"]
+    },
+    "workflow.reusable-job": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["concurrency", "if", "name", "needs", "permissions", "secrets", "strategy", "uses", "with"]
+    },
+    "workflow.strategy": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["fail-fast", "matrix", "max-parallel"]
+    },
+    "workflow.runs-on": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["group", "labels"]
+    },
+    "workflow.environment": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["deployment", "name", "url"]
+    },
+    "workflow.container": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["credentials", "env", "image", "options", "ports", "volumes"]
+    },
+    "workflow.service": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["command", "credentials", "entrypoint", "env", "image", "options", "ports", "volumes"]
+    },
+    "workflow.credentials": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["password", "username"]
+    },
+    "workflow.step": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+      "how": "derived from @actions/workflow-parser 0.3.61 (lib/actions-schema.mjs); bin/test/config-keys.test.mjs fails if the two disagree",
+      "extraEnv": "CW_CONFIG_KEYS_WORKFLOW_EXTRA",
+      "keys": ["background", "cancel", "continue-on-error", "env", "id", "if", "name", "parallel", "run", "shell", "timeout-minutes", "uses", "wait", "wait-all", "with", "working-directory"]
+    },
+    "package.top": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.npmjs.com/cli/v11/configuring-npm/package-json",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_PACKAGE_EXTRA",
+      "allowPrefixes": ["_","//"],
+      "note": "package.json is an open namespace: tools read their own top-level keys from it, so an unknown key is low severity and CW_CONFIG_KEYS_PACKAGE_EXTRA adds names. Keys starting _ (npm-internal fields written into installed manifests) and // (comment keys npm documents) are accepted.",
+      "keys": ["$schema", "activationEvents", "allowScripts", "api", "author", "ava", "babel", "badges", "bin", "binary", "browser", "browserify", "browserslist", "bugs", "build", "bundleDependencies", "bundledDependencies", "bundlesize", "bundlewatch", "c8", "cacheDirectories", "capabilities", "catalog", "catalogs", "categories", "changeset", "cmake-js", "commitlint", "config", "contributes", "contributors", "cpu", "dependencies", "dependenciesMeta", "deprecated", "description", "devDependencies", "devEngines", "directories", "displayName", "electronDownload", "enabledApiProposals", "engineStrict", "engines", "engines-strict", "env", "eslintConfig", "eslintIgnore", "esnext", "exports", "extensionDependencies", "extensionKind", "extensionPack", "files", "flow", "funding", "galleryBanner", "gitHead", "gypfile", "homepage", "husky", "icon", "imports", "installConfig", "jest", "jscpd", "jsdelivr", "jsnext:main", "keywords", "knip", "l10n", "lavamoat", "lerna", "libc", "license", "licenses", "lint-staged", "main", "maintainers", "man", "markdown", "markdownlint-cli2", "mocha", "module", "name", "napi", "nodemon", "nodemonConfig", "np", "nx", "nyc", "optionalDependencies", "os", "overrides", "packageExtensions", "packageManager", "patchedDependencies", "peerDependencies", "peerDependenciesMeta", "pkg", "pnpm", "postcss", "preferGlobal", "prettier", "preview", "pricing", "prisma", "private", "productName", "publishConfig", "publisher", "qna", "react-native", "readme", "readmeFilename", "release", "remarkConfig", "renovate", "repository", "resolutions", "scripts", "semistandard", "sharp", "sideEffects", "simple-git-hooks", "size-limit", "snyk", "source", "sponsor", "standard", "style", "stylelint", "svelte", "svgo", "tap", "trustedDependencies", "tsd", "type", "typedoc", "types", "typesVersions", "typings", "umd:main", "unpkg", "untrustedWorkspaces", "version", "virtualWorkspaces", "volta", "vue", "workspaces", "xo"]
+    },
+    "tsconfig.top": {
+      "checkedAt": "2026-12-17",
+      "source": "https://www.typescriptlang.org/tsconfig/",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_TSCONFIG_EXTRA",
+      "nearMissOnly": true,
+      "note": "other tools keep their own top-level keys in tsconfig.json (ts-node, angularCompilerOptions, vueCompilerOptions, tsc-alias), so at this level only a key within edit distance 2 of a TypeScript key is reported: a misspelt compilerOptions leaves every option unread.",
+      "keys": ["$schema", "buildOptions", "compileOnSave", "compilerOptions", "exclude", "extends", "files", "include", "references", "typeAcquisition", "watchOptions"]
+    },
+    "tsconfig.compilerOptions": {
+      "checkedAt": "2026-12-17",
+      "source": "https://www.typescriptlang.org/tsconfig/",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_TSCONFIG_EXTRA",
+      "caseInsensitive": true,
+      "note": "TypeScript matches option names case-insensitively, so this list does too.",
+      "keys": ["allowArbitraryExtensions", "allowImportingTsExtensions", "allowJs", "allowSyntheticDefaultImports", "allowUmdGlobalAccess", "allowUnreachableCode", "allowUnusedLabels", "alwaysStrict", "assumeChangesOnlyAffectDirectDependencies", "baseUrl", "charset", "checkJs", "composite", "customConditions", "declaration", "declarationDir", "declarationMap", "diagnostics", "disableReferencedProjectLoad", "disableSizeLimit", "disableSolutionSearching", "disableSourceOfProjectReferenceRedirect", "downlevelIteration", "emitBOM", "emitDeclarationOnly", "emitDecoratorMetadata", "erasableSyntaxOnly", "esModuleInterop", "exactOptionalPropertyTypes", "experimentalDecorators", "explainFiles", "extendedDiagnostics", "forceConsistentCasingInFileNames", "generateCpuProfile", "generateTrace", "ignoreDeprecations", "importHelpers", "importsNotUsedAsValues", "incremental", "inlineSourceMap", "inlineSources", "isolatedDeclarations", "isolatedModules", "jsx", "jsxFactory", "jsxFragmentFactory", "jsxImportSource", "keyofStringsOnly", "lib", "libReplacement", "listEmittedFiles", "listFiles", "locale", "mapRoot", "maxNodeModuleJsDepth", "module", "moduleDetection", "moduleResolution", "moduleSuffixes", "newLine", "noCheck", "noEmit", "noEmitHelpers", "noEmitOnError", "noErrorTruncation", "noFallthroughCasesInSwitch", "noImplicitAny", "noImplicitOverride", "noImplicitReturns", "noImplicitThis", "noImplicitUseStrict", "noLib", "noPropertyAccessFromIndexSignature", "noResolve", "noStrictGenericChecks", "noUncheckedIndexedAccess", "noUncheckedSideEffectImports", "noUnusedLocals", "noUnusedParameters", "out", "outDir", "outFile", "paths", "plugins", "preserveConstEnums", "preserveSymlinks", "preserveValueImports", "preserveWatchOutput", "pretty", "reactNamespace", "removeComments", "resolveJsonModule", "resolvePackageJsonExports", "resolvePackageJsonImports", "rewriteRelativeImportExtensions", "rootDir", "rootDirs", "skipDefaultLibCheck", "skipLibCheck", "sourceMap", "sourceRoot", "stableTypeOrdering", "strict", "strictBindCallApply", "strictBuiltinIteratorReturn", "strictFunctionTypes", "strictNullChecks", "strictPropertyInitialization", "stripInternal", "suppressExcessPropertyErrors", "suppressImplicitAnyIndexErrors", "target", "traceResolution", "tsBuildInfoFile", "typeRoots", "types", "useDefineForClassFields", "useUnknownInCatchVariables", "verbatimModuleSyntax"]
+    },
+    "dependabot.top": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["enable-beta-ecosystems", "multi-ecosystem-groups", "registries", "updates", "version"]
+    },
+    "dependabot.update": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["allow", "assignees", "commit-message", "cooldown", "directories", "directory", "exclude-paths", "groups", "ignore", "insecure-external-code-execution", "labels", "milestone", "multi-ecosystem-group", "open-pull-requests-limit", "package-ecosystem", "patterns", "pull-request-branch-name", "rebase-strategy", "registries", "reviewers", "schedule", "target-branch", "vendor", "versioning-strategy"]
+    },
+    "dependabot.schedule": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["cronjob", "day", "interval", "time", "timezone"]
+    },
+    "dependabot.commit-message": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["include", "prefix", "prefix-development"]
+    },
+    "dependabot.pull-request-branch-name": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["separator"]
+    },
+    "dependabot.allow": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["dependency-name", "dependency-type"]
+    },
+    "dependabot.ignore": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["dependency-name", "update-types", "versions"]
+    },
+    "dependabot.group": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["applies-to", "dependency-type", "exclude-patterns", "group-by", "patterns", "update-types"]
+    },
+    "dependabot.cooldown": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["default-days", "exclude", "include", "semver-major-days", "semver-minor-days", "semver-patch-days"]
+    },
+    "dependabot.registry": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["account-id", "audience", "auth-key", "aws-region", "client-id", "domain", "domain-owner", "identity-mapping-name", "jfrog-oidc-provider-name", "key", "organization", "password", "public-key-fingerprint", "replaces-base", "repo", "role-name", "tenant-id", "token", "type", "url", "username"]
+    },
+    "dependabot.multi-ecosystem-group": {
+      "checkedAt": "2026-12-17",
+      "source": "https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference",
+      "how": "transcribed from the source page by hand on checkedAt; no probe re-reads the page, so a key the tool added later is missing until this list is edited",
+      "extraEnv": "CW_CONFIG_KEYS_DEPENDABOT_EXTRA",
+      "keys": ["assignees", "commit-message", "labels", "milestone", "pull-request-branch-name", "reviewers", "schedule", "target-branch"]
+    }
+  }
+}

@@ -7921,6 +7921,109 @@
         }
       }
     },
+    "configKeys": {
+      "type": "array",
+      "description": "One row per configuration key the consuming tool does not recognise, from bin/config-keys.mjs: config-unknown-key-workflow (med) for GitHub Actions workflows at every level the walk reads (top level, on: events and filters, jobs, steps, permissions and the mappings under them), config-unknown-key-dependabot (med) for .github/dependabot.yml, config-unknown-key-tsconfig (med) for tsconfig/jsconfig compilerOptions and near-miss top-level keys, and config-unknown-key-package (low) for package.json top-level keys. All CWE-1188: the setting falls back to the tool's default. `key` is the key name as written and `pointer` its JSON pointer; `suggestion` is the nearest known key within two edits, when there is one. Never a configured value. A file that did not parse makes the read partial, so a zero beside it is a floor, not a clean result.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "file",
+          "key",
+          "pointer",
+          "suggestion",
+          "sev",
+          "cwe",
+          "message"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "prepended by the rollup fleet flatten"
+          },
+          "annotation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "at",
+              "reason",
+              "who",
+              "whoKind"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "accept",
+                  "false-positive",
+                  "wont-fix"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "who": {
+                "type": "string"
+              },
+              "whoKind": {
+                "type": "string"
+              }
+            }
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Rule"
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "File"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Key"
+          },
+          "pointer": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Pointer"
+          },
+          "suggestion": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Did you mean"
+          },
+          "sev": {
+            "type": "string",
+            "enum": [
+              "",
+              "crit",
+              "high",
+              "med",
+              "low"
+            ],
+            "title": "Severity"
+          },
+          "cwe": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Weakness"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4080,
+            "title": "Detail"
+          }
+        }
+      }
+    },
     "testHermetic": {
       "type": "array",
       "description": "One row per failing test from bin/hermetic-test.mjs, which runs cargo test with an empty HOME, debug info off and the operator's declared prepare steps: test-failed (file is the test binary's source), build-failed, prepare-failed (the detail carries its last output) and disk-headroom (the build against a hosted runner's free disk).",

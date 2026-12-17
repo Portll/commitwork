@@ -760,6 +760,14 @@ export const ROW_SCHEMAS = Object.freeze({
     identity: ['rule', 'file'],
     note: 'One row per rule×workflow from bin/actions-health.mjs, read through gh api: a workflow whose last runs on the default branch all failed (ci-red-streak) and, once per repository, jobs Actions refused to start (ci-never-started, file .github/workflows). A void report (no github.com origin, no gh, no access, no runs) is a lane that did not measure, never a clean zero.',
   },
+  configKeys: {
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['key', 'str', 'Key'], ['pointer', 'str', 'Pointer'],
+      ['suggestion', 'str', 'Did you mean'], ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['file', 'rule', 'pointer'],
+    // (rule, file, pointer) is the place: a key keeps its finding when lines above it move.
+    identity: ['rule', 'file', 'pointer'],
+    note: 'One row per configuration key the consuming tool does not recognise, from bin/config-keys.mjs: config-unknown-key-workflow (med) for GitHub Actions workflows at every level the walk reads (top level, on: events and filters, jobs, steps, permissions and the mappings under them), config-unknown-key-dependabot (med) for .github/dependabot.yml, config-unknown-key-tsconfig (med) for tsconfig/jsconfig compilerOptions and near-miss top-level keys, and config-unknown-key-package (low) for package.json top-level keys. All CWE-1188: the setting falls back to the tool\'s default. `key` is the key name as written and `pointer` its JSON pointer; `suggestion` is the nearest known key within two edits, when there is one. Never a configured value. A file that did not parse makes the read partial, so a zero beside it is a floor, not a clean result.',
+  },
   testHermetic: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Test binary'], ['test', 'str', 'Test'], ['sev', 'sev', 'Severity'], ['message', 'text', 'Detail']],
     sort: ['file', 'test', 'rule'],

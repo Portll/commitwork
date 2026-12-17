@@ -164,6 +164,9 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   // reason actionsPosture is 'S'.
   actionsGaps: 'S',
   actionsHealth: 'F',
+  // A setting that is not in force because its key was misspelt is a control that is off: 'S',
+  // as actionsGaps is for the same workflow files.
+  configKeys: 'S',
   testHermetic: 'F',
   // a toggle that makes a known CVE reachable is attack surface
   jacksonCaseInsensitive: 'S',

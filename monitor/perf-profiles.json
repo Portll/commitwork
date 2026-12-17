@@ -718,6 +718,12 @@
       "minDepth": 1,
       "note": "Reads .github/workflows/*.yml at the root only (no recursion — GitHub reads none either), one block-YAML pass per file, no network, no container, no tree walk. As of 2026-09-16: 0.12-0.13 s wall over three runs on a 3-workflow repository and 0.15 s on a 22-workflow repository (41 jobs); node start-up dominates. Files over 1 MiB are declared skipped rather than read."
     },
+    "config-keys": {
+      "cost": "light",
+      "container": false,
+      "minDepth": 1,
+      "note": "One walk of the tree outside manifests/scan-exclude-dirs.txt for package.json and tsconfig/jsconfig, plus .github/workflows/*.yml and .github/dependabot.yml at the root; one parse per file, no network, no container. As of 2026-12-17, on this repository (6 workflows, 1 dependabot.yml, 3 package.json): about 0.15 s wall, dominated by node start-up and the directory walk. Files over CW_CONFIG_KEYS_MAX_BYTES are declared skipped rather than read."
+    },
     "actions-health": {
       "cost": "light",
       "container": false,

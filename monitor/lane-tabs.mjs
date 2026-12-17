@@ -45,6 +45,8 @@ export const LANE_SECTION = Object.freeze({
   actionsGaps: 'static',
   // reads platform state via API
   actionsHealth: 'other',
+  // reads configuration files without running anything
+  configKeys: 'static',
   // runs the test suite
   testHermetic: 'dynamic',
   // reads Java and Spring config without running anything

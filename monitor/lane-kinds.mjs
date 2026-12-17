@@ -105,6 +105,7 @@ export const SCANNER_LABELS = Object.freeze({
   treeIntegrity: 'Tree integrity · git drift on a web root, installed-package RECORD hashes',
   actionsGaps: 'CI gaps · self-hosted runners, triggering-head checkouts, absent permissions',
   actionsHealth: 'CI health · red streaks, jobs never started, billed minutes',
+  configKeys: 'Config keys · workflow, dependabot, package.json and tsconfig keys the tool does not read',
   testHermetic: 'Hermetic tests · cargo test on an empty home, disk headroom',
   jacksonCaseInsensitive: 'Config guard · Jackson case-insensitive properties (CVE-2026-54515)',
 });
@@ -284,6 +285,10 @@ export const LANE_KINDS = Object.freeze({
   actionsGaps: lane(P),
   // hygiene, not a vulnerability: platform state (red streaks, never-started jobs, billed minutes).
   actionsHealth: lane(H, 'not-a-vulnerability'),
+  // posture, additive: a key the tool does not read is a control that is not in force. actionlint
+  // and zizmor may reject the same workflow, but neither reads dependabot.yml, package.json or
+  // tsconfig, and neither names the key with its nearest known spelling.
+  configKeys: lane(P),
   // hygiene, not a vulnerability: runs repo code (cargo test) to find real defects.
   testHermetic: lane(H, 'not-a-vulnerability'),
   // posture, additive: the state of the one control keeping CVE-2026-54515 unreachable. depsJvm
