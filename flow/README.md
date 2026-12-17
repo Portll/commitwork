@@ -216,7 +216,7 @@ wrapper under `vm.Script` (constructed, never run); V8 names no specifiers there
 vacuous for it and `require('./x')` literals are taken as the imports.
 
 TypeScript goes through `node:module` `stripTypeScriptTypes` in strip mode (added in Node 22.13.0,
-so present on the 22.18 floor; experimental, Stability 1.1 on 22.x, warns once; needs no flag —
+so present on the 22.20 floor; experimental, Stability 1.1 on 22.x, warns once; needs no flag —
 checked on 22.23.4 with and without `--no-experimental-strip-types`). Strip mode writes whitespace
 of the same length, so offsets and lines are the source's. It refuses enum, namespace, parameter
 properties and JSX: such a file is `unsupported-language` with the error as its reason. A `.jsx` or

@@ -84,7 +84,7 @@
     "test:raw": "node --test --test-concurrency=1 \"admin/**/*.test.mjs\" \"bin/**/*.test.mjs\" \"lib/**/*.test.mjs\" \"monitor/**/*.test.mjs\" \"sitemap/**/*.test.mjs\" \"cra/**/*.test.mjs\" \"map/**/*.test.mjs\" \"chunk-diff/**/*.test.mjs\" \"flow/**/*.test.mjs\" \"mcp/**/*.test.mjs\" \"codegraph/**/*.test.mjs\" \"runner/**/*.test.mjs\""
   },
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=22.20.0"
   },
   "license": "AGPL-3.0-or-later OR LicenseRef-PolyForm-Internal-Use-1.0.0",
   "licenseNote": "AGPL-3.0-or-later, or PolyForm Internal Use 1.0.0 by written agreement, with Apache-2.0 over the files manifests/wire-layer.json lists. See LICENSING.md and docs/AGPL-SCOPE.md. The grants apply to commitwork as published at https://github.com/Portll/commitwork. No warranty implied or given.",

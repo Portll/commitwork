@@ -1,4 +1,4 @@
-# commitwork on Debian 12 with Node 22: the CLI, the Linux scanners the image can pin, and bwrap +
+# commitwork on Debian 12 with Node 26: the CLI, the Linux scanners the image can pin, and bwrap +
 # pasta for the lane sandbox. container/README.md covers the run flags, what is pinned and how.
 #
 # Build from a commit, so only tracked files are read (from a working-tree context bin/install.sh
@@ -8,7 +8,7 @@
 #   docker run --rm --init --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
 #     --device /dev/net/tun -v "$PWD:/repo:ro" -v "$PWD/../scans:/out" commitwork:local scan --root /repo --out /out
 
-FROM node:22.23.3-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 
 # Comma list for `setup --only`, or `none`. install.sh --release-only refuses any tool setup would
 # not take from a release asset pinned by SHA-256 in manifests/install-catalog.json.
@@ -21,7 +21,7 @@ ENV CW_SETUP_BIN_DIR=/usr/local/bin \
 COPY container/debian.sources /etc/apt/sources.list.d/debian.sources
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      ca-certificates=20250419~deb12u1 \
+      ca-certificates=20250419~deb12u2 \
       git=1:2.39.5-0+deb12u3 \
       bubblewrap=0.8.0-2+deb12u1 \
       passt=0.0~git20230309.7c7625d-1 \

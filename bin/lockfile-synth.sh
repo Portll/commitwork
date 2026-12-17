@@ -23,7 +23,7 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 . "$(dirname "${BASH_SOURCE[0]}")/lib/docker-config.sh"
 
 SRC="${1:-${CW_LOCKSYNTH_SRC:-$PWD}}"
-IMAGE="${CW_LOCKSYNTH_NODE_IMAGE:-node:22-alpine}"
+IMAGE="${CW_LOCKSYNTH_NODE_IMAGE:-node:26-alpine}"
 TIMEOUT="${CW_LOCKSYNTH_TIMEOUT:-600}"
 
 OUT="${CW_REPORT_DIR:-$(cd "$(dirname "$0")/.." && pwd)/reports/runtime-latest}"; mkdir -p "$OUT"

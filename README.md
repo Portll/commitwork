@@ -14,7 +14,7 @@ Actions minutes. That runner is still its core. The other parts are layers over 
 scheduled fleet monitor, a web panel, an MCP server and a set of viewers.
 
 commitwork has no runtime dependencies. It runs on macOS, Linux and Windows. `package.json`
-declares Node ≥ 22.18, and the CLI refuses an older runtime. (Node 22 is the oldest Node.js line
+declares Node ≥ 22.20, and the CLI refuses an older runtime. (Node 22 is the oldest Node.js line
 still maintained.) CI runs Node 22 and 26. It runs the full suite on Linux and macOS, and the
 platform-contract subset on Windows ([docs/SCOPE.md](docs/SCOPE.md)).
 
@@ -65,7 +65,7 @@ invariants. [docs/INVARIANTS.md](docs/INVARIANTS.md) names the test that enforce
   need `--trust-repo-manifest`.
   On `scan` and `brief`, the three lanes that build the scanned repository need `--allow-build`
   (or `--trust-repo-manifest`). `brief --pc` never runs them.
-- **Platforms:** Node >= 22.18. macOS has the `sandbox-exec` sandbox and launchd scheduling. Linux
+- **Platforms:** Node >= 22.20. macOS has the `sandbox-exec` sandbox and launchd scheduling. Linux
   has a weaker `bwrap` sandbox, uses cron or systemd timers, and installs with `bin/install.sh` or
   the `container/Dockerfile` image. Windows has no host sandbox, and
   its CI does not run the full suite.

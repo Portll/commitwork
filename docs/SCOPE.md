@@ -154,7 +154,7 @@ what the canary column measures.
 
 ## Platforms
 
-`package.json` `engines.node` is `>=22.18.0`. The CLI refuses an older runtime with exit 2 and
+`package.json` `engines.node` is `>=22.20.0`. The CLI refuses an older runtime with exit 2 and
 names the floor (`lib/node-floor.mjs`, held by `bin/test/node-floor.test.mjs`). There are no
 runtime dependencies.
 

@@ -120,7 +120,7 @@ state root into `<dest>` by hand after such a downgrade.
 
 ## The container, `container/Dockerfile`
 
-Debian 12 with Node 22.23.3, git, bubblewrap 0.8, passt (pasta), seven scanners, and commitwork in
+Debian 12 with Node 26.15.0, git, bubblewrap 0.8, passt (pasta), seven scanners, and commitwork in
 `/opt/commitwork`, installed by `bin/install.sh` from a bind mount so the build context never becomes
 an image layer. It runs as uid 1000 (the base image's `node` user), and the entrypoint is the CLI.
 The image measured 1.27 GB on arm64.
@@ -129,8 +129,8 @@ The image measured 1.27 GB on arm64.
 
 | What | Pinned by |
 |---|---|
-| Base image `node:22.23.3-bookworm-slim` | Index digest `sha256:c3de60bf…`. On 2026-10-08 `docker buildx imagetools inspect` of the tag returned that digest |
-| Debian packages: ca-certificates, git, bubblewrap, passt, python3, python3-venv, and what they pull in | `container/debian.sources`: Debian's dated snapshot, the one the base image was built from (it names 20261005T000000Z, which snapshot.debian.org serves as `debian/20261004T203145Z` and `debian-security/20261004T220601Z`). The archive key still verifies every index; `Check-Valid-Until: no` applies to these two sources only. Each package named also carries an exact `=version` |
+| Base image `node:26.15.0-bookworm-slim` | Index digest `sha256:4a580776…`. On 2026-12-17 the registry returned that digest for the tag, and for `26-bookworm-slim` |
+| Debian packages: ca-certificates, git, bubblewrap, passt, python3, python3-venv, and what they pull in | `container/debian.sources`: Debian's dated snapshot, the one the base image was built from (it names 20261123T000000Z, which snapshot.debian.org serves as `debian/20261122T203011Z` and `debian-security/20261122T200302Z`). The archive key still verifies every index; `Check-Valid-Until: no` applies to these two sources only. Each package named also carries an exact `=version` |
 | semgrep 1.180.0, bandit 1.9.4, flawfinder 2.0.20, ruff 0.17.0, zizmor 1.30.1 and their dependencies | `container/requirements.txt`: 72 packages, each `==version` with the SHA-256 of every file PyPI has for it, installed into `/opt/scanners` with `pip --require-hashes --no-deps --only-binary=:all:`. pip is Debian's, from the snapshot. Nothing is built from source, so no build backend is fetched |
 | gitleaks 8.30.1, trufflehog 3.99.2 | Release assets pinned by tag and per-architecture SHA-256 in `manifests/install-catalog.json`. `setup` refuses a download whose hash differs, and `install.sh --release-only` refuses any `SCANNERS` name setup would install another way |
 | npm packages | None. commitwork has no dependencies and the build runs no npm install |
@@ -154,7 +154,7 @@ Python, edit `container/requirements.in` and regenerate the lock, which carries 
 header, under the pinned base image:
 
 ```sh
-docker run --rm -v "$PWD:/src" -w /src node:22.23.3-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 sh -c '
+docker run --rm -v "$PWD:/src" -w /src node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f sh -c '
   cp container/debian.sources /etc/apt/sources.list.d/debian.sources && apt-get update &&
   apt-get install -y --no-install-recommends ca-certificates python3-venv &&
   python3 -m venv /tmp/v && /tmp/v/bin/pip install uv &&

@@ -4,7 +4,7 @@
 commitwork runs a repository's GitHub Actions CI locally and scans it for security defects with a
 portable baseline of third-party and own-built checks. Around that core sit a scheduled fleet monitor
 (`monitor/`), a local web panel (`admin/`, port 7878), CRA/SOC 2 evidence tooling (`cra/`), an MCP
-server (`mcp/`) and viewers (`map/`, `sitemap/`). Zero runtime dependencies; Node 22.18 or later.
+server (`mcp/`) and viewers (`map/`, `sitemap/`). Zero runtime dependencies; Node 22.20 or later.
 
 ## Commands
 

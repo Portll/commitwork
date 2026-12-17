@@ -57,7 +57,7 @@ Contact: **john@portll.net**.
 
 ## Running the checks
 
-Zero runtime dependencies, Node >= 22.18 (`engines.node` in package.json), no install step.
+Zero runtime dependencies, Node >= 22.20 (`engines.node` in package.json), no install step.
 
 ```sh
 npm test                        # the full suite, through bin/test-run.mjs

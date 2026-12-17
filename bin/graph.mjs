@@ -241,7 +241,7 @@ CREATE INDEX nodes_kind ON nodes(kind);
 const generatedAt = () => (process.env.CW_NOW ? new Date(process.env.CW_NOW).toISOString() : new Date().toISOString());
 
 /**
- * Build in memory, copy out with VACUUM INTO (node:sqlite on the 22.18 floor has no serialize),
+ * Build in memory, copy out with VACUUM INTO (node:sqlite on the 22.20 floor has no serialize),
  * and land the bytes through writeAtomic so a reader sees the whole old store or the whole new one.
  */
 export function build({ file = dbPath(), inputs = readInputs() } = {}) {

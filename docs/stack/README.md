@@ -81,7 +81,7 @@ npm test
 npm test
 ```
 
-Node ≥ 22.5 for spine (it uses the built-in `node:sqlite`); commitwork needs Node ≥ 22.18, the floor
+Node ≥ 22.5 for spine (it uses the built-in `node:sqlite`); commitwork needs Node ≥ 22.20, the floor
 its `package.json` declares. No Docker
 is required for the default check set. Everything binds to loopback; the only thing that leaves
 the machine is what you route through the tunnel yourself.
