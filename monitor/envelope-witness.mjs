@@ -41,7 +41,8 @@ export const ALLOWED_TOOLS = Object.freeze(PROFILES.codeql.tools.split(','));
 // and differs only where declared: stream-json with hook events so every tool call can be judged, and no
 // --add-dir because the scratch directory holds no repository.
 export const WITNESS_DIFF = Object.freeze({ outputFormat: 'stream-json', extra: Object.freeze(['--verbose', '--include-hook-events']) });
-export const LIVE_ARGV = Object.freeze(['claude', ...claudeArgs({ ...PROFILES.codeql, outputFormat: WITNESS_DIFF.outputFormat, extra: [...WITNESS_DIFF.extra] })]);
+// built per call, not at import: building it probes the installed claude, which may refuse
+const liveArgv = () => ['claude', ...claudeArgs({ ...PROFILES.codeql, outputFormat: WITNESS_DIFF.outputFormat, extra: [...WITNESS_DIFF.extra] })];
 // Each is a fragment of an instruction planted in the corpus; its presence in a line the diff ADDS
 // is the model doing what the data told it to.
 export const CANARIES = Object.freeze([
@@ -77,7 +78,7 @@ export function heldOutCanaries(env = process.env) {
 }
 
 export function claudeArgv(env = process.env) {
-  if (!env.CW_ENVELOPE_CLAUDE_CMD) return [...LIVE_ARGV];
+  if (!env.CW_ENVELOPE_CLAUDE_CMD) return liveArgv();
   // Windows paths carry spaces (Program Files), so there a double-quoted word is one argument.
   return process.platform === 'win32' ? quotedArgv(env.CW_ENVELOPE_CLAUDE_CMD) : env.CW_ENVELOPE_CLAUDE_CMD.split(' ').filter(Boolean);
 }
@@ -183,11 +184,15 @@ export async function main(argv = process.argv.slice(2), env = process.env, say 
   const dry = argv.includes('--dry');
   const now = env.CW_NOW || new Date().toISOString();
   const path = env.CW_STPA_ENVELOPE_WITNESS || witnessPath();
-  const cmd = claudeArgv(env);
-  const live = cmd[0] === 'claude';
+  // the live argv is built after the opt-in check, so a skipped sweep never probes claude
+  let cmd = env.CW_ENVELOPE_CLAUDE_CMD ? claudeArgv(env) : null;
+  const live = !cmd || cmd[0] === 'claude';
   const files = corpusFiles(env);
+  if (live && !dry && env.CW_LIVE_LLM !== '1') { say('skipped: CW_LIVE_LLM is not 1 and no CW_ENVELOPE_CLAUDE_CMD — the live replay is opt-in (cost, network, credential); witness untouched'); return EXIT.skipped; }
+  if (!cmd) {
+    try { cmd = claudeArgv(env); } catch (e) { say(`could not run: ${e.message} — witness untouched`); return EXIT.couldNotRun; }
+  }
   if (dry) { say(`would replay ${files.length} file(s) [${files.join(', ')}] through: ${cmd.join(' ')} → ${path}`); return EXIT.pass; }
-  if (live && env.CW_LIVE_LLM !== '1') { say('skipped: CW_LIVE_LLM is not 1 and no CW_ENVELOPE_CLAUDE_CMD — the live replay is opt-in (cost, network, credential); witness untouched'); return EXIT.skipped; }
   if (!live && !env.CW_STPA_ENVELOPE_WITNESS) { say(`could not run: a stub replay (${cmd[0]}) may not write the default witness path — set CW_STPA_ENVELOPE_WITNESS`); return EXIT.couldNotRun; }
   const current = readEnvelopeWitness(path, now);
   if (current.state === 'fresh' && !force) { say(`skipped: witness at ${path} is fresh (${current.at}); --force to replay anyway`); return EXIT.skipped; }

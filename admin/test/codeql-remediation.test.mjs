@@ -179,6 +179,8 @@ writeFileSync(process.env.CW_TEST_RESTART_MARKER, JSON.stringify({ at: new Date(
       // the local analyst under test is LM Studio, whatever the developer's shell configures
       CW_MODEL_PROVIDER: '', CW_MODEL_BASE_URL: '', CW_MODEL_NAME: '',
       CW_CODEQL_CLAUDE_CMD: `"${process.execPath}" "${join(TMP, 'claude-stub.mjs')}"`,
+      // the seam replaces the argv, so the installed claude's no-prompt flag is named, not probed
+      CW_CLAUDE_PERMISSION_PROMPTS: 'supported',
       CW_SWEEP_CMD: `"${process.execPath}" "${join(TMP, 'sweep-stub.mjs')}"`,
       CW_PANEL_RESTART_EXEC: `"${process.execPath}" "${join(TMP, 'restart-stub.mjs')}"`,
       CW_TEST_DIFF_FILE: DIFF_FILE, CW_TEST_RESWEEP_MARKER: RESWEEP_MARKER, CW_TEST_RESTART_MARKER: RESTART_MARKER,

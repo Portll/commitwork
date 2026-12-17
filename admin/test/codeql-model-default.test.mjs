@@ -101,7 +101,7 @@ process.stdin.on('end', () => {
       CW_LMSTUDIO_URL: 'http://127.0.0.1:9', CW_NONDET_STORE: STORE,
       CW_MODEL_PROVIDER: 'anthropic', CW_MODEL_BASE_URL: `http://127.0.0.1:${hosted.address().port}`,
       CW_MODEL_API_KEY: ['fixture', 'key', process.pid].join('-'), CW_MODEL_NAME: 'claude-opus-5-5',
-      CW_CODEQL_CLAUDE_CMD: `"${process.execPath}" "${claudeStub}"` },
+      CW_CODEQL_CLAUDE_CMD: `"${process.execPath}" "${claudeStub}"`, CW_CLAUDE_PERMISSION_PROMPTS: 'supported' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let up = false;

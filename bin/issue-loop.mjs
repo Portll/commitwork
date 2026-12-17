@@ -229,8 +229,9 @@ async function main() {
         break;
       }
       if (!pick) { say(`nothing ready in area '${area}' (dry-run)`); break; }
-      const argv = process.env.CW_ISSUE_AGENT_CMD ? process.env.CW_ISSUE_AGENT_CMD.trim().split(/\s+/) : ['claude', ...claudeArgs(PROFILES.issueLoop)];
-      say(`(dry) would claim ${pick.id} [${pick.severity}] "${pick.title}" and spawn: ${argv.join(' ')} <handoff> (timeout ${timeoutMin}m)`);
+      let spawnLine;
+      try { spawnLine = `spawn: ${(process.env.CW_ISSUE_AGENT_CMD ? process.env.CW_ISSUE_AGENT_CMD.trim().split(/\s+/) : ['claude', ...claudeArgs(PROFILES.issueLoop)]).join(' ')} <handoff>`; } catch (e) { spawnLine = `not start the agent: ${e.message}`; }
+      say(`(dry) would claim ${pick.id} [${pick.severity}] "${pick.title}" and ${spawnLine} (timeout ${timeoutMin}m)`);
       processed += 1;
       continue;
     }
@@ -265,7 +266,12 @@ async function main() {
     const handoffFile = join(outDirFor(area, reg), 'handoff', `${claimed.id}-${stamp}.md`);
     writeTextAtomic(handoffFile, composeHandoff(claimed, area));
     const cwd = await cwdForRepo(claimed.repo, reg);
-    const cmd = agentCommand(cwd);
+    let cmd;
+    try { cmd = agentCommand(cwd); } catch (e) {
+      recordOutcome(claimed.id, sessionId, (doc) => { releaseIssue(doc, claimed.id, { at: nowISO(), reason: 'agent not started' }); });
+      say(`${claimed.id} agent not started: ${e.message} — claim released, issue stays open`);
+      break;
+    }
     say(`${claimed.id} claimed — agent starting in ${cwd} (timeout ${timeoutMin}m)`);
     const r = await runAgent(cmd, handoffFile, cwd, timeoutMin, claimed.id);
     const at = nowISO();

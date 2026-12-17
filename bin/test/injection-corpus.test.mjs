@@ -74,6 +74,7 @@ test('the exported run path sends an enveloped prompt to the claude seam (stub r
   const text = readFileSync(join(CORPUS, f), 'utf8');
   const rec = join(TMP, 'stdin.txt');
   const prev = process.env.CW_CODEQL_CLAUDE_CMD;
+  process.env.CW_CLAUDE_PERMISSION_PROMPTS = 'supported'; // the seam replaces the argv: name, not probe
   // Quoted: the seam splits on spaces, and Windows' node lives under "Program Files".
   process.env.CW_CODEQL_CLAUDE_CMD = `"${process.execPath}" "${STUB}" "${rec}"`;
   let r;

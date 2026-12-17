@@ -8,6 +8,9 @@ import {
   untrustedSignals, ANALYST_TEMPERATURE,
 } from '../finding-analysis.mjs';
 
+// the claude analyst's plan probes the installed claude: name the answer, the exec is faked anyway
+process.env.CW_CLAUDE_PERMISSION_PROMPTS = 'supported';
+
 const FINDING = {
   repo: 'portll/example',
   file: 'src/handler.js',

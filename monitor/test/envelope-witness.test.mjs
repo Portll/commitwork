@@ -11,6 +11,9 @@ import { readEnvelopeWitness } from '../stpa-sweep.mjs';
 import { PREAMBLE, ENVELOPE_OPEN } from '../../lib/prompt-envelope.mjs';
 import { denyWrite } from '../../lib/fs-unreadable.mjs';
 
+// the live argv must not depend on the claude this host has installed
+process.env.CW_CLAUDE_PERMISSION_PROMPTS = 'supported';
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STUB = join(ROOT, 'bin', 'test', 'fixtures', 'claude-stub-stream.mjs');
 // The seam is space-split; on Windows it takes double quotes, which a path under Program Files needs.

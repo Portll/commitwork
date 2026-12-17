@@ -136,7 +136,7 @@ process.stdin.on('end', () => {
       CW_ADMIN_PORT: String(await freePort()), CW_ADMIN_LOCAL_PORT: String(localPort),
       CW_LMSTUDIO_URL: `http://127.0.0.1:${lmPort}`, CW_NONDET_STORE: STORE,
       CW_MODEL_PROVIDER: '', CW_MODEL_BASE_URL: '', CW_MODEL_NAME: '',
-      CW_CODEQL_CLAUDE_CMD: `"${process.execPath}" "${claudeStub}"` },
+      CW_CODEQL_CLAUDE_CMD: `"${process.execPath}" "${claudeStub}"`, CW_CLAUDE_PERMISSION_PROMPTS: 'supported' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let up = false;

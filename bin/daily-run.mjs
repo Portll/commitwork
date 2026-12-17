@@ -141,7 +141,7 @@ function claudeCommand(bin) {
 }
 
 export function runModel(digest, { refused = null, model = null, skill, claudeBin, budgetUsd = DEFAULT_BUDGET_USD, spawn = spawnSync } = {}) {
-  const args = claudeArgs({ ...PROFILES.daily, model, outputFormat: 'json', extra: ['--no-session-persistence',
+  const args = claudeArgs({ ...PROFILES.daily, model, outputFormat: 'json', bin: claudeBin, extra: ['--no-session-persistence',
     '--json-schema', readFileSync(schemaPath('daily-suggestions'), 'utf8'),
     '--append-system-prompt-file', skill, '--max-budget-usd', String(budgetUsd)] });
   const started = Date.now();

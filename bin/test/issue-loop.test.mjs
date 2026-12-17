@@ -63,6 +63,8 @@ function runLoop(fx, { args = [], agent = null, extraEnv = {} } = {}) {
       CW_AGENT_TAGS: join(fx.dir, 'agent-tags.jsonl'),
       // and this, the guard settings file a guarded claude argv writes, to ~/.commitwork
       CW_CLAUDE_GUARD_DIR: join(fx.dir, 'claude-guard'),
+      // the plan probes the installed claude for its no-prompt flag: name the answer instead
+      CW_CLAUDE_PERMISSION_PROMPTS: 'supported',
       ...(agent ? { CW_ISSUE_AGENT_CMD: `node ${agent}` } : {}),
       ...extraEnv,
     },

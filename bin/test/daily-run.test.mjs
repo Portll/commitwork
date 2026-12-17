@@ -15,6 +15,9 @@ import { clearFailure, envelopeFor, main, noticeFailure, resolveSkill, syncTodos
 import { validateReport } from '../../monitor/daily-validate.mjs';
 import { acquireLock, inspectLock } from '../../monitor/lockfile.mjs';
 
+// the fake claude answers no --help: name the no-prompt flag instead (lib/claude-spawn.mjs probes it)
+process.env.CW_CLAUDE_PERMISSION_PROMPTS = 'supported';
+
 const FAKE_CLAUDE = `#!/usr/bin/env node
 const fs = require('fs');
 if (process.argv.includes('--version')) { console.log('9.9.9 (Claude Code)'); process.exit(0); }

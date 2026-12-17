@@ -314,9 +314,12 @@ export function claudeCodeAnalyst({ execImpl = execFile, cwd = null, timeoutMs =
     const t0 = Date.now();
     const ms = timeoutMs ?? llmTimeoutMs();
     // guard: no settings from any project, an empty MCP config and llmEnv
-    const plan = claudeSpawnPlan(PROFILES.findingAnalysis, { scratchDir: cwd || env('CW_CLAUDE_CWD', null) });
-    const scratch = plan.cwd;
     const done = (r) => ({ ...r, durationMs: Date.now() - t0 });
+    let plan;
+    try { plan = claudeSpawnPlan(PROFILES.findingAnalysis, { scratchDir: cwd || env('CW_CLAUDE_CWD', null) }); } catch (e) {
+      return done(analystResult({ analyst: 'claude-code', modelId: 'claude -p', cwd: null, prompt, startedAt, state: NOT_ANALYSED, reason: `analyst not started: ${e.message.slice(0, 200)}` }));
+    }
+    const scratch = plan.cwd;
 
     // A Windows claude may be a .cmd, which node runs only through cmd.exe, with every argument checked.
     const run = shimAwarePlan(plan.file, [...plan.args, prompt]);
