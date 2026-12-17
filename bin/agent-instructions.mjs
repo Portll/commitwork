@@ -58,6 +58,8 @@ export function isInstructionFile(rel) {
   return INSTRUCTION_FILE.test(rel) || DOTDIR_MD.test(rel) || DOC_FILE.test(rel);
 }
 export const isCommandFile = (rel) => COMMAND_FILE.test(rel);
+/** A dedicated agent instruction file (CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules, .windsurfrules, .aider*, .cursor/rules/*, .github/copilot-instructions.md) at any depth. */
+export const isAgentInstructionFile = (rel) => INSTRUCTION_FILE.test(rel);
 const dedicated = (rel) => INSTRUCTION_FILE.test(rel) || DOTDIR_MD.test(rel);
 
 const SHELL_VERB = /\b(?:curl|wget|iwr|Invoke-WebRequest|bash|zsh|sh|npx|npm\s+(?:i|install)|pip3?\s+install|pipx\s+install|eval|chmod|sudo|powershell)\b/i;

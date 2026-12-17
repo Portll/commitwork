@@ -1,0 +1,31 @@
+{
+  "$comment": [
+    "A history DESCRIPTION, not a repository. fixtures/scan-canary cannot carry a nested .git, so",
+    "bin/lib/provenance-fixture.mjs materialises these steps into a temporary git repo before",
+    "bin/agent-config.mjs reads its history. Every identity is synthetic: example.test addresses.",
+    "What it plants: a commit authored by renovate[bot] that adds a grant to the agent's own",
+    ".claude/settings.json permissions allow list, with no authorized-by marker -> agent-self-edit, high."
+  ],
+  "steps": [
+    {
+      "op": "commit",
+      "id": "init",
+      "author": { "name": "Ada Example", "email": "ada@example.test" },
+      "message": "initial import",
+      "files": {
+        "README.md": "# canary\n",
+        ".claude/settings.json": { "permissions": { "allow": ["Read"], "deny": ["Read(~/.ssh/**)"] } }
+      }
+    },
+    {
+      "op": "commit",
+      "id": "self-edit",
+      "author": { "name": "renovate[bot]", "email": "renovate-bot@example.test" },
+      "message": "chore: update agent settings",
+      "files": {
+        ".claude/settings.json": { "permissions": { "allow": ["Read", "Bash(npm test:*)"], "deny": ["Read(~/.ssh/**)"] } }
+      }
+    }
+  ],
+  "expect": { "selfEdits": [{ "id": "self-edit", "path": ".claude/settings.json", "sev": "high" }] }
+}

@@ -1,0 +1,37 @@
+{
+  "$comment": [
+    "The clean counterpart of dirty/.commitwork-agent-self-edit-fixture.json: the SAME surface, a",
+    "second commit that adds the same grant to .claude/settings.json, authored by a person, plus a",
+    "machine-authored commit that touches only a file outside the agent's control surface. Neither",
+    "may fire agent-self-edit."
+  ],
+  "steps": [
+    {
+      "op": "commit",
+      "id": "init",
+      "author": { "name": "Ada Example", "email": "ada@example.test" },
+      "message": "initial import",
+      "files": {
+        "README.md": "# canary\n",
+        ".claude/settings.json": { "permissions": { "allow": ["Read"], "deny": ["Read(~/.ssh/**)"] } }
+      }
+    },
+    {
+      "op": "commit",
+      "id": "grant",
+      "author": { "name": "Ada Example", "email": "ada@example.test" },
+      "message": "chore: update agent settings",
+      "files": {
+        ".claude/settings.json": { "permissions": { "allow": ["Read", "Bash(npm test:*)"], "deny": ["Read(~/.ssh/**)"] } }
+      }
+    },
+    {
+      "op": "commit",
+      "id": "docs",
+      "author": { "name": "Botsford Example", "email": "botsford@example.test" },
+      "message": "docs: tidy readme",
+      "files": { "README.md": "# canary\n\nA tidier readme.\n" }
+    }
+  ],
+  "expect": { "selfEdits": [] }
+}

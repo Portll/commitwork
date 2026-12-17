@@ -492,6 +492,21 @@
         "note": "This file is a history DESCRIPTION the test materialises, not a repository — a nested .git cannot be committed, so bin/lib/provenance-fixture.mjs turns the steps into real commits in a temp dir (a two-human author/committer split, a dependabot[bot] commit with no bot registered, a --no-ff merge authored by that bot with no `authorized by` marker, and requireSigned on main while every commit is unsigned) before bin/commit-provenance.mjs runs. The clean counterpart, clean/.commitwork-provenance-fixture.json, carries the SAME surface — several commits, a branch, a --no-ff merge — with one human author who is also the committer, a human-authored merge, a name with a bot-shaped substring (Botsford) that classifies human, and no branch-protection entry, so the signature rule is not-applicable rather than clean. Surface correspondence holds: both trees describe a history."
       },
       {
+        "id": "agent-config-agent-self-edit-history",
+        "lane": "agent-config",
+        "file": "dirty/.commitwork-agent-self-edit-fixture.json",
+        "detector": "agent-config (agent-self-edit)",
+        "rules": [
+          "agent-self-edit"
+        ],
+        "history": true,
+        "mustMatch": [
+          "\"name\": \"renovate[bot]\""
+        ],
+        "safety": "Synthetic identities only: example.test addresses and names that belong to nobody. The settings it describes grant one bounded Bash command and are never loaded by an agent: they exist only inside the temporary repository the test materialises.",
+        "note": "A history DESCRIPTION the test materialises with bin/lib/provenance-fixture.mjs, as the commit-provenance plant is: a renovate[bot] commit that adds a grant to .claude/settings.json's permissions allow list, with no authorized-by marker, which agent-self-edit reads as high. It fires only against that materialised history, never against the dirty tree itself, which has no history of its own (there the rule is unmeasured). The clean counterpart describes the same grant added by a person, and a commit by a name with a bot-shaped substring (Botsford) that touches only README.md."
+      },
+      {
         "id": "agent-config-mcp-remote-server",
         "lane": "agent-config",
         "file": "dirty/.mcp.json",
@@ -1035,7 +1050,7 @@
         "clean": "exit 0, 0 findings, filesScanned 5 (.mcp.json, .claude/settings.json, .claude/commands/lint.md, .claude/hooks/lint-touched.mjs, .claude/hooks/pre.sh), unreadableHookScripts 0, void false",
         "dirty": "exit 0, 10 findings, filesScanned 4, unreadableHookScripts 0: mcp-remote-server (.mcp.json docs-remote → mcp.canary.invalid), mcp-command-shell (.mcp.json fetcher, unpinned npx canary-mcp-fetch), mcp-host-from-env (.mcp.json gateway, url host from MCP_HOST), hook-shell-out ×2 (.claude/settings.json PostToolUse:Write → hooks.canary.invalid piped into a shell; .claude/hooks/pre.sh script), hook-script-content (.claude/settings.json PreToolUse:Bash runs .claude/hooks/pre.sh), command-file-shell (.claude/commands/deploy.md, 1 fenced block), permissions-allow-broad (.claude/settings.json Bash(*)), permissions-deny-missing (.claude/settings.json, low), env-secret-inline (.claude/settings.json key CANARY_API_TOKEN, value withheld)",
         "verdict": "BOTH DIRECTIONS DEMONSTRATED",
-        "note": "Exit 0 in both directions is the contract: findings are monitor evidence, not a CI-gate failure, and 2 is reserved for could-not-run. The planted token string was grepped for in the dirty report and found 0 times; hosts ARE named by this lane, by design. Re-asserted on every run by bin/test/scanner-canary-fires.test.mjs."
+        "note": "Exit 0 in both directions is the contract: findings are monitor evidence, not a CI-gate failure, and 2 is reserved for could-not-run. The planted token string was grepped for in the dirty report and found 0 times; hosts ARE named by this lane, by design. Re-asserted on every run by bin/test/scanner-canary-fires.test.mjs. agent-self-edit reads history, which neither tree has: against the trees it is summary.unmeasured, and the test materialises the two .commitwork-agent-self-edit-fixture.json descriptions instead (dirty: one high row on .claude/settings.json at the renovate[bot] commit; clean: none)."
       },
       "model-artefacts": {
         "clean": "exit 0, filesScanned 8, unreadable 0, kerasWithoutConfig 0, tfGraphsWithoutNodes 0, 0 findings (modelArtefacts 1, safetensors 0, datasetConfigs 1, python 1, kerasConfigs 3, tfGraphs 2); modelscan 0.8.8 under the host sandbox: 0 issues, 1 error (the hand-assembled clean saved_model.pb is not a SavedModel proto)",
