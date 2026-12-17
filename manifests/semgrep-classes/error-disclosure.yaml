@@ -1,0 +1,359 @@
+# Class rules: what a failure tells the caller (class ids cw.web.*, manifests/class-registry.json).
+#
+# Every rule here is a locator (adjudication: llm): the hit names a response that may tell an attacker
+# something, and whether it does (is the caller already entitled to it, is the text ours) is decided by
+# the class prompt. A repository adds its own helper names as project rules in .commitwork/semgrep.
+
+x-shared:
+  test-paths: &test-paths
+    - '*_test.ts'
+    - '*_test.tsx'
+    - '*.test.*'
+    - '*.spec.*'
+    - '**/test/**'
+    - '**/tests/**'
+    - '**/__tests__/**'
+    - '**/e2e/**'
+    - '**/fixtures/**'
+    - '**/node_modules/**'
+
+rules:
+  - id: cw-web-url-text-to-cookie-or-page
+    mode: taint
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      Text from the URL (error, error_description, message, reason) reaches a cookie, a response body
+      or rendered text. Escaping stops script, not words: anyone can send a link that makes the site
+      show their text to a signed-in user. Map the value to a code and show your own sentence for it.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-451: User Interface (UI) Misrepresentation of Critical Information"]
+      confidence: MEDIUM
+      class: cw.web.reflected-text-injection
+      adjudication: llm
+    options:
+      taint_assume_safe_comparisons: true
+      taint_assume_safe_booleans: true
+      taint_assume_safe_numbers: true
+    paths:
+      exclude: *test-paths
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $U.searchParams.get($K)
+              - pattern: $SP.get($K)
+              - pattern: $REQ.query[$K]
+          - metavariable-regex:
+              metavariable: $K
+              regex: '^[''"`](?i:error|error_description|error_message|message|msg|reason|notice|description)[''"`]$'
+      - patterns:
+          - pattern-either:
+              - pattern: $REQ.query.$P
+              - pattern: $PROPS.searchParams.$P
+          - metavariable-regex:
+              metavariable: $P
+              regex: '^(?i:error|error_description|error_message|message|msg|reason|notice|description)$'
+    pattern-sanitizers:
+      # a lookup that turns a code into the site's own words
+      - patterns:
+          - pattern: $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?:.*\.)?(?:\w*(?:To|For|Error)Code|code(?:For|To)\w*|classify\w*|human\w*|lookup\w*|known\w*|\w*ErrorText|\w*ErrorReason|\w*MessageFor|messageFor\w*)$'
+      - patterns:
+          - pattern-either:
+              - pattern: $T[$X]
+              - pattern: $T.get($X)
+          - metavariable-regex:
+              metavariable: $T
+              regex: '^[A-Z][A-Z0-9_]*$'
+    pattern-sinks:
+      - patterns:
+          - pattern: $F(..., $X, ...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?:.*\.)?(?:set[Cc]ookie|\w*[Rr]eason[Cc]ookie|\w*[Ff]lash\w*|\w+Fail|\w*[Tt]oast\w*)$'
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - pattern: $C.cookies.set($N, $X, ...)
+              - pattern: cookies().set($N, $X, ...)
+              - pattern: $RES.cookie($N, $X, ...)
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - pattern: $H.append($N, $X)
+              - pattern: $H.set($N, $X)
+              - pattern: $H.setHeader($N, $X)
+          - metavariable-regex:
+              metavariable: $N
+              regex: '^[''"`](?i:set-cookie)[''"`]$'
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - pattern: new Response($X, ...)
+              - pattern: Response.json($X, ...)
+              - pattern: NextResponse.json($X, ...)
+              - pattern: $CTX.render($X, ...)
+              - pattern: $RES.send($X)
+              - pattern: $RES.json($X)
+              - pattern: $C.html($X, ...)
+              - pattern: $C.text($X, ...)
+          - focus-metavariable: $X
+      - patterns:
+          - pattern: $F($X, ...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?:\w*[Jj]son[Rr]esponse|\w*[Ee]rror[Rr]esponse|respond\w*)$'
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - pattern: $EL.textContent = $X
+              - pattern: $EL.innerText = $X
+          - focus-metavariable: $X
+      - patterns:
+          - pattern: $SET($X)
+          - metavariable-regex:
+              metavariable: $SET
+              regex: '^set(?:Error|Message|StatusMessage|Notice|Reason|Alert)\w*$'
+          - focus-metavariable: $X
+      - patterns:
+          - pattern: <$EL ...>...{$X}...</$EL>
+          - metavariable-regex:
+              metavariable: $X
+              regex: '^[\w$.?]+$'
+          - focus-metavariable: $X
+
+  - id: cw-web-upstream-error-relayed
+    mode: taint
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      An upstream response body reaches the client without a check that the upstream call succeeded.
+      A database API, auth service or internal service error body names tables, policies, functions,
+      hosts and error codes. Check ok (or the status) first and answer a failure with your own message.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-209: Generation of Error Message Containing Sensitive Information"]
+      confidence: MEDIUM
+      class: cw.web.upstream-error-relay
+      adjudication: llm
+    paths:
+      exclude:
+        - '*_test.ts'
+        - '*_test.tsx'
+        - '*.test.*'
+        - '*.spec.*'
+        - '**/test/**'
+        - '**/tests/**'
+        - '**/__tests__/**'
+        - '**/e2e/**'
+        - '**/fixtures/**'
+        - '**/node_modules/**'
+        - '**/islands/**'
+        - '**/components/**'
+    pattern-sources:
+      - patterns:
+          - pattern: await $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?:.*\.)?(?:fetch|\w*[Ff]etch\w*|axios|got|ky|undici|\w*[Pp]roxy\w*|\w*[Ff]orward\w*|\w*[Uu]pstream\w*)(?:\.(?:get|post|put|patch|delete|request))?$'
+      - pattern: $E.response.data
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: new Response($B, ...)
+              - pattern: Response.json($B, ...)
+              - pattern: NextResponse.json($B, ...)
+              - pattern: $RES.status(...).send($B)
+              - pattern: $RES.status(...).json($B)
+              - pattern: $C.body($B, ...)
+              - pattern: $C.json($B, ...)
+              - patterns:
+                  - pattern: $F($B, ...)
+                  - metavariable-regex:
+                      metavariable: $F
+                      regex: '^(?:\w*[Jj]son[Rr]esponse|respond\w*)$'
+          - pattern-either:
+              - pattern: $RESP($R.body, ...)
+              - pattern: $RESP(await $R.$READ(), ...)
+              - pattern: '$RESP($B, {..., status: $R.status, ...})'
+              - pattern: new Response($R.body, ...)
+              - pattern: new Response(await $R.$READ(), ...)
+              - pattern: 'new Response($B, {..., status: $R.status, ...})'
+              - pattern: $C.json($B, $R.status)
+              - pattern: $RES.status($R.status).$SEND($B)
+              - pattern: $RES.status($E.response.status).$SEND($E.response.data)
+          # read locally (new Response(stream).arrayBuffer()), never sent
+          - pattern-not-inside: new Response(...).$M(...)
+          - pattern-not-inside: |
+              if ($R.ok) { ... }
+          - pattern-not-inside: |
+              if (<... $R.ok ...>) { ... }
+              ...
+          - pattern-not-inside: |
+              if (<... $R.status ...>) { ... }
+              ...
+          - pattern-not-inside: |
+              if (<... $R.ok ...>) return ...;
+              ...
+          - pattern-not-inside: |
+              if (<... $R.status ...>) return ...;
+              ...
+          - focus-metavariable: $B
+
+  - id: cw-web-error-detail-in-response
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      An error's message, code, details, hint or stack is put into a response. Database, auth and SDK
+      errors carry table, policy, function and host names and vendor error codes. Log the detail and
+      answer with a fixed message.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-209: Generation of Error Message Containing Sensitive Information"]
+      confidence: MEDIUM
+      class: cw.web.upstream-error-relay
+      adjudication: llm
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          - pattern-inside: new Response(...)
+          - pattern-inside: Response.json(...)
+          - pattern-inside: NextResponse.json(...)
+          - pattern-inside: $RES.json($A, ...)
+          - pattern-inside: $RES.send($A, ...)
+          - pattern-inside: $CTX.body = $A
+          - patterns:
+              - pattern-inside: $F(...)
+              - metavariable-regex:
+                  metavariable: $F
+                  regex: '^(?:\w*[Jj]son[Rr]esponse|\w*[Ee]rror[Rr]esponse|respond\w*)$'
+      - pattern: $E.$FIELD
+      - metavariable-regex:
+          metavariable: $E
+          regex: '^(?:e|err|error|ex|exc|exception|cause|\w+Error|\w+Err)$'
+      - metavariable-regex:
+          metavariable: $FIELD
+          regex: '^(?:message|details|hint|code|stack|sqlMessage|sqlState|detail)$'
+      - pattern-not-inside: $E.$FIELD === $V
+      - pattern-not-inside: $E.$FIELD !== $V
+      - pattern-not-inside: $E.$FIELD == $V
+      - pattern-not-inside: $E.$FIELD != $V
+      - pattern-not-inside: $T[$E.$FIELD]
+      - pattern-not-inside: console.$M(...)
+      - pattern-not-inside: log.$M(...)
+      - pattern-not-inside: logger.$M(...)
+
+  - id: cw-web-internal-word-in-response
+    languages: [typescript, javascript]
+    severity: INFO
+    message: >-
+      Text in a response names internals: a secret store (Vault), a service role, pg_net, PostgREST, a
+      SQLSTATE or PostgREST error code, a system-user token or an environment variable. Name what the
+      user can do; keep the internals in the log.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-209: Generation of Error Message Containing Sensitive Information"]
+      confidence: LOW
+      class: cw.web.upstream-error-relay
+      adjudication: llm
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          - pattern-inside: new Response(...)
+          - pattern-inside: Response.json(...)
+          - pattern-inside: NextResponse.json(...)
+          - pattern-inside: $RES.json($A, ...)
+          - pattern-inside: $RES.send($A, ...)
+          - pattern-inside: |
+              return {..., error: $V, ...};
+          - patterns:
+              - pattern-inside: $F(...)
+              - metavariable-regex:
+                  metavariable: $F
+                  regex: '^(?:\w*[Jj]son[Rr]esponse|\w*[Ee]rror[Rr]esponse|respond\w*|\w+Fail)$'
+      - pattern-regex: '[''"`](?=[^''"`\r\n]*\s)[^''"`\r\n]*(?:(?i:\bvault\b|\bsystem[ -]user token|\bservice[_ ]role\b|\bpg_net\b|\bpostgrest\b|\bsqlstate\b|\bpgrst\d{3}\b)|\b(?:42501|42P01|42883|23505|23503|23514|P0001|57014)\b|\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(?:KEY|SECRET|TOKEN|URL|CONFIG_ID|PASSWORD)\b)[^''"`\r\n]*[''"`]'
+      - pattern-not-inside: console.$M(...)
+      - pattern-not-inside: log.$M(...)
+      - pattern-not-inside: logger.$M(...)
+
+  - id: cw-web-enumeration-wording
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      A response says whether an account, email address, code or name exists ("already exists",
+      "already registered", "no account", "too many emails", a coupon that "has expired"). Answer the
+      same words for an existing and a missing one; keep the cause in the log.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-204: Observable Response Discrepancy"]
+      confidence: MEDIUM
+      class: cw.web.enumeration-oracle
+      adjudication: llm
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          - pattern-inside: new Response(...)
+          - pattern-inside: Response.json(...)
+          - pattern-inside: NextResponse.json(...)
+          - pattern-inside: $RES.json($A, ...)
+          - pattern-inside: $RES.send($A, ...)
+          - pattern-inside: |
+              return {..., error: $V, ...};
+          - pattern-inside: |
+              throw new $ERR(...);
+          - pattern-inside: |
+              const $MAP: Record<string, string> = {...};
+          - patterns:
+              - pattern-inside: $F(...)
+              - metavariable-regex:
+                  metavariable: $F
+                  regex: '^(?:\w*[Jj]son[Rr]esponse|\w*[Ee]rror[Rr]esponse|respond\w*)$'
+      - pattern-regex: '[''"`][^''"`\r\n]*(?i:\b(?:email|e-mail|address|account|user|username|domain|slug)\b[^''"`\r\n]*\b(?:already (?:exists|registered|in use|taken)|is (?:already )?registered)\b|\balready (?:exists|registered)\b[^''"`\r\n]*\b(?:email|account|user)\b|\bno (?:account|user) (?:for|with|found)\b|\b(?:could not|couldn''t|can''t|cannot) find (?:an |that |your )?(?:account|user)\b|\bemail(?: address)? (?:was )?not found\b|\btoo many emails\b|\bcoupon (?:has expired|is not yet valid|not yet valid|usage limit)|\b(?:has expired|not yet valid|usage limit reached)\b[^''"`\r\n]*\bcoupon\b)[^''"`\r\n]*[''"`]'
+      - pattern-not-inside: console.$M(...)
+      - pattern-not-inside: log.$M(...)
+      - pattern-not-inside: logger.$M(...)
+
+  - id: cw-web-refusal-split-from-not-found
+    languages: [typescript, javascript]
+    severity: INFO
+    message: >-
+      A handler answers 404 when a record is missing and 403 when it exists but belongs to someone
+      else. The difference tells a caller which ids exist. Answer both with the same status, body and
+      headers, unless the 403 is decided before any lookup.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-204: Observable Response Discrepancy"]
+      confidence: LOW
+      class: cw.web.refusal-parity
+      adjudication: llm
+    paths:
+      exclude: *test-paths
+    pattern-either:
+      - pattern: |
+          if ($C1) { ... return <... 404 ...>; }
+          ...
+          if ($C2) { ... return <... 403 ...>; }
+      - pattern: |
+          if ($C1) return <... 404 ...>;
+          ...
+          if ($C2) return <... 403 ...>;
+      - pattern: |
+          if ($C1) { ... return <... 404 ...>; }
+          ...
+          if ($C2) return <... 403 ...>;
+      - pattern: |
+          if ($C1) return <... 404 ...>;
+          ...
+          if ($C2) { ... return <... 403 ...>; }

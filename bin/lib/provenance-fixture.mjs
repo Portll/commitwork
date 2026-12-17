@@ -2,8 +2,8 @@
 // fixtures/scan-canary cannot carry a nested .git, so the provenance canary is a description the
 // tests turn into real commits with real author/committer identities and a real --no-ff merge.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const who = (p) => ({ name: String((p && p.name) || 'Nobody Example'), email: String((p && p.email) || 'nobody@example.test') });
@@ -43,7 +43,14 @@ export function materialiseHistory(spec, dir) {
     if (step.op === 'branch') { run(out, ['branch', step.name, step.from || branch], env); continue; }
     if (step.op === 'commit') {
       checkout(step.branch || branch);
-      writeFileSync(join(out, `f${n}.txt`), `${step.id || n}\n`);
+      // step.files maps a path to its new content, or to null to delete it; without it each commit adds f<n>.txt
+      if (step.files) {
+        for (const [p, body] of Object.entries(step.files)) {
+          const abs = join(out, p);
+          if (body === null) rmSync(abs, { force: true });
+          else { mkdirSync(dirname(abs), { recursive: true }); writeFileSync(abs, typeof body === 'string' ? body : `${JSON.stringify(body, null, 2)}\n`); }
+        }
+      } else writeFileSync(join(out, `f${n}.txt`), `${step.id || n}\n`);
       run(out, ['add', '-A'], env);
       run(out, ['commit', '-q', '-m', step.message || `step ${n}`, ...(step.body ? ['-m', step.body] : [])], env, ident);
     } else if (step.op === 'merge') {

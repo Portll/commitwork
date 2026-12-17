@@ -1476,6 +1476,19 @@
       "note": "Exact name and version against a list the operator supplies (by default ~/.commitwork/malware-lists/); commitwork ships and fetches none, and the list's terms are between the operator and its publisher. The answer is only as current as that file: the summary records each list's entry count and SHA-256 so a result names the snapshot it was measured against. A tree whose ecosystem has no list is unmeasured, never clean. Not added to headline totals: deps-osv's MAL- records answer the same question."
     },
     {
+      "check": "deps-exist",
+      "name": "Dependency existence — names and versions the public registry actually holds",
+      "type": "supply-chain",
+      "sourceKind": "dependencies",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [
+        "malicious-package"
+      ],
+      "escalates": "Escalate dep-not-in-registry first: the name is unclaimed, and the next person to register it is what this manifest installs. Find where the name came from (a typo, a snippet or a code generator that invented it, a takedown, an internal package missing its private-registry route) before anyone installs from the manifest again, and check whether the name has since been registered by someone else. dep-version-unpublished is second: an npm version replaced by a security holding package was taken down as malicious. dep-version-very-new is a hold, not an incident: the release is inside the window in which a compromised version is still live.",
+      "note": "Asks registry.npmjs.org, pypi.org and crates.io whether each declared or locked name, and each locked or exact version, exists. A package resolved from somewhere else (a private registry, another index, git, a path, a workspace member) is not a registry question and is listed as notApplicable, never asked. A lookup with no answer (offline, a timeout, a 429, a registry the lane stopped asking) is unmeasured and makes the read partial, never clean; the advisory lanes cannot stand in for it, because each of them answers 'nothing known' for a name nobody published."
+    },
+    {
       "check": "agent-instructions",
       "name": "Agent instruction files — hidden characters and injected directives",
       "type": "sast",
@@ -1507,6 +1520,17 @@
       "weaknessClasses": [],
       "escalates": "Reads `git log` metadata (author, timestamp, changed-path classes; never content) and raises a finding when one author's commits, .github/workflows edits or credential/config-file touches cross a per-hour threshold inside a rolling window. Escalate workflow-edit-burst first: a burst of CI edits is a known way to move on stolen tokens. machine-speed-commits from a human-classified identity is the case a signature-based lane cannot see; from a registered bot it is still reported, and a human confirms it was authorised. sensitive-file-burst is medium because config churn has benign causes; it is context for the other two.",
       "note": "weaknessClasses is empty deliberately: CWE-799 has no slug in weaknessClassVocab. Both directions are exercised by bin/test/commit-velocity.test.mjs against a git repo it builds with controlled GIT_AUTHOR_DATE timestamps, which is the only honest canary for a metadata lane. Thresholds are env-overridable and read at call time; a bad value is could-not-run."
+    },
+    {
+      "check": "gate-weakening",
+      "name": "Gate weakening \u2014 commits that deleted, skipped or softened the checks guarding the code",
+      "type": "supply-chain",
+      "sourceKind": "history",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [],
+      "escalates": "Reads the last N commits' diffs through scannedGit and judges only what each change removed from the checks: a test file deleted or emptied, a skip or focus marker added, assertions dropped while the code under test changed, a workflow step allowed to fail, a job gated off or its matrix narrowed, a coverage threshold or required review count lowered. Escalate ci-job-disabled and ci-continue-on-error first when they sit in the same commit as a change to code the disabled job tested: that is a defect shipped past its own gate. test-file-deleted and threshold-lowered next. test-skip-added is usually a parked flaky test and needs an owner and a reason, not an alarm; a focus marker left in is almost always a mistake. assertion-count-drop is low because a refactor consolidates assertions legitimately; it is context for the others.",
+      "note": "weaknessClasses is empty deliberately: CWE-693/561/390 have no slug in weaknessClassVocab, and inventing one here would put a class in the void computation no other lane is measured against. Both directions and a mutation for every rule are exercised by bin/test/gate-weakening.test.mjs against real commits it builds in a temp repository, plus a shallow clone whose boundary falls inside the window, which is could-not-run rather than clean. The report never carries subjects, bodies, names or emails: sha, rule, severity, CWE, path and counts only."
     },
     {
       "check": "agent-config",
@@ -1714,15 +1738,42 @@
       "note": "Zero-dependency block-YAML reader over .github/workflows/*.yml at the root only, which is the only place GitHub reads workflows from. As of 2026-09-16 (zizmor 1.30.1), excessive-permissions and dangerous-triggers fire at the regular persona the zizmor lane runs; self-hosted-runner fires only at --persona auditor, which also emits anonymous-definition and concurrency-limits on every job. This lane is therefore the only witness for self-hosted-runner at the zizmor lane's persona, the only witness anywhere for the trigger-plus-checkout compound, and the witness for all three on a hosted runner where zizmor is absent. weaknessClasses carries ci-workflow-injection (CWE-829 and CWE-1104 are in its cwes); CWE-250 and CWE-284 ride on the rows through ruleId-cwe.json. runsOnDynamic and runnerGroups are stated counts of what the walk could not settle, never findings."
     },
     {
+      "check": "config-keys",
+      "name": "Unrecognised configuration keys — workflow, dependabot, package.json and tsconfig keys the tool does not read",
+      "type": "posture",
+      "sourceKind": "config",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [],
+      "escalates": "Escalate a config-unknown-key-workflow row on a permissions block or under on: first: a misspelt permissions key leaves GITHUB_TOKEN at the repository default (write-all on an older repository), and an unknown event name is accepted by GitHub's parser, so the workflow silently never runs on that trigger. config-unknown-key-tsconfig on a strict* or noImplicit* option is next, because the compiler check the author believed was on has never run. Dependabot rows mean an update policy (schedule, grouping, a registry credential) is not in force. config-unknown-key-package is low: package.json is an open namespace that tools read their own keys from.",
+      "note": "Zero-dependency walk against curated allowlists in manifests/config-keys.json, one list per nesting level, each with checkedAt and its upstream source URL; the workflow lists are held equal to the workflow schema vendored in lib/actions-schema.mjs by bin/test/config-keys.test.mjs. Tier 2: the target is asserted against a list, and a key newer than the list reads as unknown until the list is edited, which is why membership errs towards inclusion. weaknessClasses is deliberately empty: CWE-1188 rides on the rows, and no class in the vocabulary is a fair claim for 'a setting is not in force' without over-declaring coverage. A file that does not parse makes the report partial, never clean."
+    },
+    {
       "check": "actions-health",
-      "name": "Actions health — red streaks, jobs Actions refused to start, billed minutes",
+      "name": "Actions health — red streaks, jobs Actions refused to start, billed minutes, required checks nothing produces",
       "type": "build-health",
       "sourceKind": "platform",
       "oracleTier": 1,
       "findsSourceVulns": false,
       "weaknessClasses": [],
-      "escalates": "Escalate ci-never-started first: when Actions refuses to start jobs, every workflow in the repository reports nothing, and that can hold across a whole account unseen; the cause is budget, billing or policy, and it is fixed in the account settings, not in any workflow. ci-red-streak is second: a workflow that has failed on every default-branch run since a date tells nobody anything and is billed for it; fix or disable it rather than let it run red.",
-      "note": "Read-only through gh api from the repository origin: repos, actions/runs and actions/runs/{id}/jobs. The API is the ground truth for what ran and what it cost, hence tier 1. Weighted minutes follow GitHub billing (each job rounded up to a minute; Linux 1x, Windows 2x, macOS 10x; public repositories and self-hosted runners free) and are a sample of the newest runs, never a monthly total. No github.com origin, no gh, or no access is a void row."
+      "escalates": "Escalate ci-never-started first: when Actions refuses to start jobs, every workflow in the repository reports nothing, and that can hold across a whole account unseen; the cause is budget, billing or policy, and it is fixed in the account settings, not in any workflow. ci-red-streak is second: a workflow that has failed on every default-branch run since a date tells nobody anything and is billed for it; fix or disable it rather than let it run red. required-check-orphan is a gate that claims to exist and does not: a required check no workflow produces blocks every merge until someone drops the requirement, and then the branch has one gate fewer than its settings history says; restore the producing job's name rather than remove the requirement.",
+      "note": "Read-only through gh api from the repository origin: repos, actions/runs and actions/runs/{id}/jobs. The API is the ground truth for what ran and what it cost, hence tier 1. Weighted minutes follow GitHub billing (each job rounded up to a minute; Linux 1x, Windows 2x, macOS 10x; public repositories and self-hosted runners free) and are a sample of the newest runs, never a monthly total. No github.com origin, no gh, or no access is a void row. required-check-orphan compares the required status checks (rulesets, then classic protection) with names derived statically from .github/workflows; a job name that cannot be settled statically covers its literal prefix, and checks pinned to or reported by another app are recorded as not applicable. Neither protection endpoint readable puts that rule in summary.unmeasured while the others stand."
+    },
+    {
+      "check": "actions-transitive",
+      "name": "Actions transitive — the actions a repository's actions use",
+      "type": "posture",
+      "sourceKind": "config",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [
+        "ci-workflow-injection"
+      ],
+      "ruleIds": [
+        "transitive-unpinned-uses", "transitive-docker-unpinned", "transitive-node-eol", "transitive-depth-exceeded"
+      ],
+      "escalates": "Escalate transitive-unpinned-uses and transitive-docker-unpinned first where chain[0] runs in a job that holds secrets, id-token: write or a write token: the repository's SHA pin on the top-level action is immutable, but the tag or image tag inside it is not, so whoever controls the nested action decides what runs there. A finding under a tag-pinned top level is the same risk one hop further out. transitive-node-eol is upkeep, and transitive-depth-exceeded is a statement of where the walk stopped, never a defect.",
+      "note": "Fetches each referenced action's action.yml through gh api at the referenced ref (tags resolved to SHAs through the commits API only to key the cache) and walks composite actions to CW_ACTIONS_TRANSITIVE_DEPTH. It judges only what an action.yml states: an image built from the action's own Dockerfile is counted, not opened. A uses: ./path inside a composite action resolves against the calling workflow's workspace, so it is counted and not walked. weaknessClasses carries ci-workflow-injection (CWE-829 and CWE-1104 are in its cwes). A branch that could not be fetched is a declared partial read; nothing fetched is a void."
     },
     {
       "check": "cobol-inventory",

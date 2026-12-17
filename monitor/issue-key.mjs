@@ -128,6 +128,8 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   // installed tree that disagrees with its lockfile: the dependency content is the attack surface.
   depsContent: 'S',
   depsMalwareList: 'S',
+  // A dependency nobody published is a name anyone can claim: supply-chain attack surface.
+  depsExist: 'S',
 
   // A directive hidden in the file an agent obeys is the agentic attack surface itself.
   agentInstructions: 'S',
@@ -138,6 +140,9 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   // block: the surface an agent acts through, so 'S'.
   agentConfig: 'S',
   commitVelocity: 'S',  // machine-speed commit/CI/secret activity is an intrusion signal
+  // A deleted test, a CI step allowed to fail or a lowered bar removes the check that would have
+  // caught the next defect: a question about the controls, not about whether the code works.
+  gateWeakening: 'S',
   // A pickle that names os.system, a loader config carrying a template the loader renders, a hub
   // call that trusts remote code: each is an execution path into the machine that loads it.
   modelArtefacts: 'S',
@@ -159,6 +164,11 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   // reason actionsPosture is 'S'.
   actionsGaps: 'S',
   actionsHealth: 'F',
+  // A setting that is not in force because its key was misspelt is a control that is off: 'S',
+  // as actionsGaps is for the same workflow files.
+  configKeys: 'S',
+  // a mutable pin inside a third-party action is the same CI surface, one hop further out
+  actionsTransitive: 'S',
   testHermetic: 'F',
   // a toggle that makes a known CVE reachable is attack surface
   jacksonCaseInsensitive: 'S',

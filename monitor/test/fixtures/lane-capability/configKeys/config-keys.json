@@ -1,0 +1,120 @@
+{
+  "tool": "config-keys",
+  "summary": {
+    "findings": 8,
+    "byRule": {
+      "config-unknown-key-dependabot": 1,
+      "config-unknown-key-workflow": 4,
+      "config-unknown-key-package": 1,
+      "config-unknown-key-tsconfig": 2
+    },
+    "filesScanned": 4,
+    "filesScannedByKind": {
+      "workflow": 1,
+      "dependabot": 1,
+      "package": 1,
+      "tsconfig": 1
+    },
+    "filesExamined": 4,
+    "unparseable": 0,
+    "unparseableFiles": [],
+    "unreadable": 0,
+    "unreadableFiles": [],
+    "skipped": 0,
+    "skippedFiles": [],
+    "linksNotFollowed": [],
+    "nestedCheckouts": [],
+    "undeterminedDirs": [],
+    "partial": false,
+    "void": false
+  },
+  "findings": [
+    {
+      "rule": "config-unknown-key-dependabot",
+      "path": ".github/dependabot.yml",
+      "sev": "med",
+      "cwe": "CWE-1188",
+      "key": "open-pull-request-limit",
+      "pointer": "/updates/0/open-pull-request-limit",
+      "list": "dependabot.update",
+      "suggestion": "open-pull-requests-limit",
+      "detail": "Dependabot does not recognise \"open-pull-request-limit\" in an updates entry; did you mean \"open-pull-requests-limit\"?"
+    },
+    {
+      "rule": "config-unknown-key-workflow",
+      "path": ".github/workflows/ci.yml",
+      "sev": "med",
+      "cwe": "CWE-1188",
+      "key": "working-dir",
+      "pointer": "/jobs/build/steps/1/working-dir",
+      "list": "workflow.step",
+      "detail": "GitHub Actions does not recognise \"working-dir\" in a step"
+    },
+    {
+      "rule": "config-unknown-key-workflow",
+      "path": ".github/workflows/ci.yml",
+      "sev": "med",
+      "cwe": "CWE-1188",
+      "key": "timeout-minute",
+      "pointer": "/jobs/build/timeout-minute",
+      "list": "workflow.job",
+      "suggestion": "timeout-minutes",
+      "detail": "GitHub Actions does not recognise \"timeout-minute\" in a job; did you mean \"timeout-minutes\"?"
+    },
+    {
+      "rule": "config-unknown-key-workflow",
+      "path": ".github/workflows/ci.yml",
+      "sev": "med",
+      "cwe": "CWE-1188",
+      "key": "pull_reqest",
+      "pointer": "/on/pull_reqest",
+      "list": "workflow.on",
+      "suggestion": "pull_request",
+      "detail": "GitHub Actions does not recognise \"pull_reqest\" in the on: events; did you mean \"pull_request\"?"
+    },
+    {
+      "rule": "config-unknown-key-workflow",
+      "path": ".github/workflows/ci.yml",
+      "sev": "med",
+      "cwe": "CWE-1188",
+      "key": "permisions",
+      "pointer": "/permisions",
+      "list": "workflow.top",
+      "suggestion": "permissions",
+      "detail": "GitHub Actions does not recognise \"permisions\" in the top level of a workflow; did you mean \"permissions\"?"
+    },
+    {
+      "rule": "config-unknown-key-package",
+      "path": "package.json",
+      "sev": "low",
+      "cwe": "CWE-1188",
+      "key": "engine",
+      "pointer": "/engine",
+      "list": "package.top",
+      "suggestion": "engines",
+      "detail": "npm does not recognise \"engine\" in the top level of package.json; did you mean \"engines\"?"
+    },
+    {
+      "rule": "config-unknown-key-tsconfig",
+      "path": "tsconfig.json",
+      "sev": "med",
+      "cwe": "CWE-1188",
+      "key": "noUnusedLocal",
+      "pointer": "/compilerOptions/noUnusedLocal",
+      "list": "tsconfig.compilerOptions",
+      "suggestion": "noUnusedLocals",
+      "detail": "TypeScript does not recognise \"noUnusedLocal\" in compilerOptions; did you mean \"noUnusedLocals\"?"
+    },
+    {
+      "rule": "config-unknown-key-tsconfig",
+      "path": "tsconfig.json",
+      "sev": "med",
+      "cwe": "CWE-1188",
+      "key": "strictNullCheck",
+      "pointer": "/compilerOptions/strictNullCheck",
+      "list": "tsconfig.compilerOptions",
+      "suggestion": "strictNullChecks",
+      "detail": "TypeScript does not recognise \"strictNullCheck\" in compilerOptions; did you mean \"strictNullChecks\"?"
+    }
+  ]
+}

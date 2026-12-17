@@ -1,4 +1,4 @@
-// These seven lanes set nested-worktree rows aside exactly as _minifyCounts does: out of the
+// These eight lanes set nested-worktree rows aside exactly as _minifyCounts does: out of the
 // totals, severity intact, enumerable under `worktrees`. Otherwise a copy under .claude/worktrees/
 // is lodged as an issue on the repository itself.
 import { test, describe } from 'node:test';
@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   _agentInstructionsCounts, _agentConfigCounts, _modelArtefactsCounts, _depsContentCounts,
-  _commitProvenanceCounts, _actionsGapsCounts, _commitVelocityCounts,
+  _commitProvenanceCounts, _actionsGapsCounts, _commitVelocityCounts, _gateWeakeningCounts,
 } from '../extractors.mjs';
 
 const WT = '.claude/worktrees/agent-x/CLAUDE.md';
@@ -22,6 +22,7 @@ const LANES = [
   ['commit-provenance', _commitProvenanceCounts, { commitsScanned: 2 }, { sha: 'abc' }],
   ['actions-gaps', _actionsGapsCounts, { filesScanned: 2 }, { job: 'j', step: '' }],
   ['commit-velocity', _commitVelocityCounts, { filesScanned: 2 }, {}],
+  ['gate-weakening', _gateWeakeningCounts, { commitsScanned: 2 }, { sha: 'abc' }],
 ];
 
 function artifact(tool, summary, extra) {

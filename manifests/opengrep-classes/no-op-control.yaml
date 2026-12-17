@@ -1,0 +1,365 @@
+# Class rules: a security control that does nothing (taxonomy cell CONFABULATED·B1).
+#
+# The function's name says it sanitises, escapes, validates, verifies, authorises, authenticates or
+# checks a permission or a CSRF token, and its body hands back its argument unchanged, says yes
+# unconditionally, or is empty. Every caller reads the name and believes the check ran. The second
+# shape is a real check whose failure is caught and dropped, so execution continues as if it passed.
+#
+# These rules match on a name and a shape, not on behaviour, so they are review prompts: severity
+# WARNING, confidence LOW or MEDIUM. A default implementation meant to be overridden (an abstract or
+# protocol method) is excluded where the language marks it. Loaded only by the sast-opengrep lane.
+#
+# Name test, used by every rule below (case-insensitive prefix):
+#   sanitiz|sanitis|escape|validat|verif|authori[sz]|authenticat|is_?authori[sz]ed|check_?permission|csrf
+
+rules:
+  - id: cw-no-op-control-js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      `$F` is named as a security control, but its body returns its argument unchanged, returns
+      true, or is empty. Every caller trusts the name. Implement the check, or rename the function
+      so nobody relies on it.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-693: Protection Mechanism Failure"]
+      confidence: LOW
+      impact: MEDIUM
+      class: no-op-control
+      taxonomy: "CONFABULATED·B1"
+    paths:
+      exclude: &test-paths
+        - '*.test.*'
+        - '*.spec.*'
+        - '*_test.*'
+        - 'test_*.py'
+        - 'conftest.py'
+        - '*.d.ts'
+        - '*.mock.*'
+        - '*.stories.*'
+        - '**/test/**'
+        - '**/tests/**'
+        - '**/__tests__/**'
+        - '**/__mocks__/**'
+        - '**/mocks/**'
+        - '**/e2e/**'
+        - '**/fixtures/**'
+        - '**/testdata/**'
+        - '**/node_modules/**'
+        - '**/vendor/**'
+    patterns:
+      - pattern-either:
+          - pattern: |
+              function $F($X, ...) {
+                return $X;
+              }
+          - pattern: |
+              function $F(...) {
+                return true;
+              }
+          - pattern: |
+              function $F(...) {
+              }
+          - pattern: const $F = ($X, ...) => $X;
+          - pattern: |
+              const $F = ($X, ...) => {
+                return $X;
+              };
+          - pattern: const $F = (...) => true;
+          - pattern: |
+              const $F = (...) => {
+                return true;
+              };
+      - metavariable-regex:
+          metavariable: $F
+          regex: '^(?i:sanitiz|sanitis|escape|validat|verif|authori[sz]|authenticat|is_?authori[sz]ed|check_?permission|csrf)'
+
+  - id: cw-no-op-control-py
+    languages: [python]
+    severity: WARNING
+    message: >-
+      `$F` is named as a security control, but its body returns its argument unchanged, returns
+      True, or is only `pass`. Every caller trusts the name. Implement the check, or rename the
+      function so nobody relies on it.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-693: Protection Mechanism Failure"]
+      confidence: LOW
+      impact: MEDIUM
+      class: no-op-control
+      taxonomy: "CONFABULATED·B1"
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          - pattern: |
+              def $F($X, ...):
+                  return $X
+          - pattern: |
+              def $F(self, $X, ...):
+                  return $X
+          - pattern: |
+              def $F(...):
+                  return True
+          - pattern: |
+              def $F(...):
+                  pass
+          - pattern: |
+              def $F($X, ...):
+                  "..."
+                  return $X
+          - pattern: |
+              def $F(self, $X, ...):
+                  "..."
+                  return $X
+          - pattern: |
+              def $F(...):
+                  "..."
+                  return True
+          - pattern: |
+              def $F(...):
+                  "..."
+                  pass
+      - metavariable-regex:
+          metavariable: $F
+          regex: '^(?i:sanitiz|sanitis|escape|validat|verif|authori[sz]|authenticat|is_?authori[sz]ed|check_?permission|csrf)'
+      # a default body meant to be overridden
+      - pattern-not-inside: |
+          @abstractmethod
+          def $F(...):
+              ...
+      - pattern-not-inside: |
+          @abc.abstractmethod
+          def $F(...):
+              ...
+      - pattern-not-inside: |
+          class $C(..., Protocol, ...):
+              ...
+      - pattern-not-inside: |
+          class $C(..., typing.Protocol, ...):
+              ...
+
+  - id: cw-no-op-control-go
+    languages: [go]
+    severity: WARNING
+    message: >-
+      `$F` is named as a security control, but its body returns its argument unchanged, returns
+      true, returns a nil error, or is empty. Every caller trusts the name. Implement the check, or
+      rename the function so nobody relies on it.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-693: Protection Mechanism Failure"]
+      confidence: LOW
+      impact: MEDIUM
+      class: no-op-control
+      taxonomy: "CONFABULATED·B1"
+    paths:
+      exclude:
+        - '*_test.go'
+        - '*.pb.go'
+        - '*_gen.go'
+        - 'zz_generated*'
+        - '**/generated/**'
+        - '**/testdata/**'
+        - '**/vendor/**'
+    patterns:
+      - pattern-either:
+          - pattern: |
+              func $F($X $T, ...) $R {
+                return $X
+              }
+          - pattern: |
+              func $F(...) bool {
+                return true
+              }
+          - pattern: |
+              func $F(...) error {
+                return nil
+              }
+          - pattern: |
+              func $F(...) {
+              }
+          - pattern: |
+              func ($RCV $RT) $F($X $T, ...) $R {
+                return $X
+              }
+          - pattern: |
+              func ($RCV $RT) $F(...) bool {
+                return true
+              }
+          - pattern: |
+              func ($RCV $RT) $F(...) error {
+                return nil
+              }
+      - metavariable-regex:
+          metavariable: $F
+          regex: '^(?i:sanitiz|sanitis|escape|validat|verif|authori[sz]|authenticat|is_?authori[sz]ed|check_?permission|csrf)'
+
+  - id: cw-no-op-control-java
+    languages: [java]
+    severity: WARNING
+    message: >-
+      `$F` is named as a security control, but its body returns its argument unchanged, returns
+      true, or is empty. Every caller trusts the name. Implement the check, or rename the method so
+      nobody relies on it.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-693: Protection Mechanism Failure"]
+      confidence: LOW
+      impact: MEDIUM
+      class: no-op-control
+      taxonomy: "CONFABULATED·B1"
+    paths:
+      exclude:
+        - '**/src/test/**'
+        - '*Test.java'
+        - '*Tests.java'
+        - '**/generated/**'
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $RET $F($T $X, ...) {
+                return $X;
+              }
+          - pattern: |
+              boolean $F(...) {
+                return true;
+              }
+          - pattern: |
+              void $F(...) {
+              }
+      - metavariable-regex:
+          metavariable: $F
+          regex: '^(?i:sanitiz|sanitis|escape|validat|verif|authori[sz]|authenticat|is_?authori[sz]ed|check_?permission|csrf)'
+
+  # ---- a check whose failure is swallowed ----
+
+  - id: cw-swallowed-verify-js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      `$V` runs inside a try whose catch drops the error (an empty catch, or one that returns true),
+      so a failed check lets execution continue as if it passed. Let the failure propagate, or
+      return the refusal from the catch.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-287: Improper Authentication", "CWE-636: Not Failing Securely ('Failing Open')"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: no-op-control
+      taxonomy: "CONFABULATED·B1"
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              try { ... } catch ($E) {}
+          - pattern-inside: |
+              try { ... } catch {}
+          - pattern-inside: |
+              try { ... } catch ($E) { ... return true; }
+          - pattern-inside: |
+              try { ... } catch { ... return true; }
+      - pattern-either:
+          - pattern: $V(...)
+          - pattern: $O.$V(...)
+      - metavariable-regex:
+          metavariable: $V
+          regex: '^(?i:verif|validat|authenticat|authori[sz]|is_?authori[sz]ed|check_?permission|csrf)'
+
+  - id: cw-swallowed-verify-py
+    languages: [python]
+    severity: WARNING
+    message: >-
+      `$V` runs inside a try whose except clause drops the error (`pass`, or `return True`), so a
+      failed check lets execution continue as if it passed. Let the exception propagate, or return
+      the refusal from the except clause.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-287: Improper Authentication", "CWE-636: Not Failing Securely ('Failing Open')"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: no-op-control
+      taxonomy: "CONFABULATED·B1"
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              try:
+                  ...
+              except $EXC:
+                  pass
+          - pattern-inside: |
+              try:
+                  ...
+              except $EXC as $E:
+                  pass
+          - pattern-inside: |
+              try:
+                  ...
+              except:
+                  pass
+          - pattern-inside: |
+              try:
+                  ...
+              except $EXC:
+                  ...
+                  return True
+          - pattern-inside: |
+              try:
+                  ...
+              except $EXC as $E:
+                  ...
+                  return True
+          - pattern-inside: |
+              try:
+                  ...
+              except:
+                  ...
+                  return True
+      - pattern-either:
+          - pattern: $V(...)
+          - pattern: $O.$V(...)
+      - metavariable-regex:
+          metavariable: $V
+          regex: '^(?i:verif|validat|authenticat|authori[sz]|is_?authori[sz]ed|check_?permission|csrf)'
+
+  - id: cw-swallowed-verify-java
+    languages: [java]
+    severity: WARNING
+    message: >-
+      `$V` runs inside a try whose catch drops the exception (an empty catch, or one that returns
+      true), so a failed check lets execution continue as if it passed. Let the exception propagate,
+      or return the refusal from the catch.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-287: Improper Authentication", "CWE-636: Not Failing Securely ('Failing Open')"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: no-op-control
+      taxonomy: "CONFABULATED·B1"
+    paths:
+      exclude:
+        - '**/src/test/**'
+        - '*Test.java'
+        - '*Tests.java'
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              try { ... } catch ($T $E) {}
+          - pattern-inside: |
+              try { ... } catch ($T $E) { ... return true; }
+      - pattern-either:
+          - pattern: $V(...)
+          - pattern: $O.$V(...)
+      - metavariable-regex:
+          metavariable: $V
+          regex: '^(?i:verif|validat|authenticat|authori[sz]|is_?authori[sz]ed|check_?permission|csrf)'

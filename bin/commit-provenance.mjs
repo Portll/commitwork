@@ -32,7 +32,7 @@ export const RULES = Object.freeze(Object.keys(RULE_CWE));
 // fact: fields are split on US and records on RS / a body carries newlines and any printable byte (expiry: never, prev: not built)
 const FIELD = '\x1f';
 const RECORD = '\x1e';
-const FORMAT = `%H${FIELD}%an${FIELD}%ae${FIELD}%cn${FIELD}%ce${FIELD}%P${FIELD}%s${FIELD}%b${RECORD}`;
+export const LOG_FORMAT = `%H${FIELD}%an${FIELD}%ae${FIELD}%cn${FIELD}%ce${FIELD}%P${FIELD}%s${FIELD}%b${RECORD}`;
 // fact: %G? runs the signature verifier once per signed commit, ~50ms each / read only where the rule applies (expiry: on re-measure, prev: slow)
 const SIGNATURE_FORMAT = `%H${FIELD}%G?`;
 const AUTHORISED_BY = /authori[sz]ed[\s-]+by[:\s]+([^\r\n]+)/i;
@@ -132,7 +132,13 @@ function protectionFor(repo, env, depth) {
   return { state: 'checked', branch, applicable: true, signatures: parseSignatures(rl.stdout) };
 }
 
-const isMachine = (name, email) => classifyWho(name) === 'machine' || classifyWho(email) === 'machine';
+/** One reading of "a machine wrote this": the name or the email classifies as machine (monitor/attribution.mjs). */
+export const isMachine = (name, email) => classifyWho(name) === 'machine' || classifyWho(email) === 'machine';
+/** Does the commit's message carry an `authorized by <human>` marker? Read for the marker only; the text is never reported. */
+export function authorisedByHuman(commit) {
+  const m = `${commit.subject || ''}\n${commit.body || ''}`.match(AUTHORISED_BY);
+  return !!m && classifyWho(m[1]) !== 'machine';
+}
 const registered = (names, name, email) => names.has(String(name || '').toLowerCase()) || names.has(String(email || '').toLowerCase());
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 
@@ -145,9 +151,7 @@ export function judge(commit, ctx) {
     push('unsigned-on-protected-branch', `signature=N on protected branch ${ctx.protection.branch}`);
   }
   if (commit.parents.length >= 2 && a === 'machine') {
-    const m = `${commit.subject}\n${commit.body}`.match(AUTHORISED_BY);
-    const human = m && classifyWho(m[1]) !== 'machine';
-    if (!human) push('bot-authored-merge', `merge of ${commit.parents.length} parents, author=machine, no authorized-by marker`);
+    if (!authorisedByHuman(commit)) push('bot-authored-merge', `merge of ${commit.parents.length} parents, author=machine, no authorized-by marker`);
   }
   if (a === 'human' && c === 'human'
     && !(same(commit.authorName, commit.committerName) && same(commit.authorEmail, commit.committerEmail))) {
@@ -166,7 +170,7 @@ export function scan(repoDir, env = process.env) {
   if (inside.status !== 0 || inside.stdout.trim() !== 'true') throw new CouldNotRun(`not a git repository: ${firstLine(inside.stderr) || repo}`);
   const sym = git(repo, ['symbolic-ref', '--short', '-q', 'HEAD']);
   const branch = sym.status === 0 && sym.stdout.trim() ? sym.stdout.trim() : 'HEAD';
-  const log = git(repo, ['log', '-n', String(depth), `--format=${FORMAT}`]);
+  const log = git(repo, ['log', '-n', String(depth), `--format=${LOG_FORMAT}`]);
   let commits = [];
   if (log.status === 0) commits = parseLog(log.stdout);
   else if (!/does not have any commits yet|bad default revision/i.test(log.stderr)) throw new CouldNotRun(`git log failed: ${firstLine(log.stderr)}`);

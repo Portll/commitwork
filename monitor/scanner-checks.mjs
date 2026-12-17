@@ -81,11 +81,13 @@ export const SCANNER_CHECKS = Object.freeze({
   shellLint: 'shell-lint',
   depsContent: 'deps-content',
   depsMalwareList: 'deps-malware-list',
+  depsExist: 'deps-exist',
   agentInstructions: 'agent-instructions',
   // Reads the object graph for WHO made each commit, not the tree for what it contains.
   commitProvenance: 'commit-provenance',
   agentConfig: 'agent-config',
   commitVelocity: 'commit-velocity',
+  gateWeakening: 'gate-weakening',
   modelArtefacts: 'model-artefacts',
   webshell: 'webshell-detect',
   logEvidence: 'log-evidence',
@@ -96,6 +98,8 @@ export const SCANNER_CHECKS = Object.freeze({
   wpAuthz: 'wp-authz',
   actionsGaps: 'actions-gaps',
   actionsHealth: 'actions-health',
+  configKeys: 'config-keys',
+  actionsTransitive: 'actions-transitive',
   testHermetic: 'test-hermetic',
   jacksonCaseInsensitive: 'jackson-caseinsensitive-guard',
 });

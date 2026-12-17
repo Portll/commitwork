@@ -316,7 +316,9 @@ describe('the agent-config instrument fires on planted agent configuration', () 
     const r = JSON.parse(runOn(join(CANARY, 'dirty')));
     assert.ok(r.summary.filesScanned > 0, 'the dirty tree was not examined');
     assert.equal(r.summary.unreadableHookScripts, 0, `a planted hook script the scanner could not read is not a plant: ${JSON.stringify(r.summary.unreadableHookScriptFiles)}`);
-    for (const p of plants) {
+    // a history plant describes commits, not tree content: the dirty tree has no history of its own, so there the rule is unmeasured
+    for (const p of plants.filter((x) => x.history)) for (const rule of p.rules) assert.ok(r.summary.unmeasured.includes(rule), `${rule} is neither fired nor stated unmeasured on the dirty tree`);
+    for (const p of plants.filter((x) => !x.history)) {
       const file = p.file.replace(/^dirty\//, '');
       for (const rule of p.rules) {
         assert.ok(r.findings.some((f) => f.rule === rule && f.path === file),
@@ -348,6 +350,30 @@ describe('the agent-config instrument fires on planted agent configuration', () 
     const settings = JSON.parse(readFileSync(join(CANARY, 'clean', '.claude', 'settings.json'), 'utf8'));
     assert.ok(settings.permissions.allow.some((e) => /^Bash\(/.test(e)) && Array.isArray(settings.permissions.deny), 'the clean twin grants Bash beside a deny list — the shape the low rule must accept');
     assert.match(readFileSync(join(CANARY, 'clean', '.mcp.json'), 'utf8'), /\$\{HOME\}\/docs/, 'a local-path variable the env rule must ignore');
+  });
+
+  // the history plant is a DESCRIPTION materialised into a temp repository, as the provenance plant is
+  test('the agent-self-edit history plant fires when materialised, and its clean counterpart stays quiet', async () => {
+    const { materialiseHistory } = await import('../lib/provenance-fixture.mjs');
+    const plant = plants.find((p) => p.history && p.rules.includes('agent-self-edit'));
+    assert.ok(plant, 'no agent-self-edit history plant — the assertions below would be vacuous');
+    const on = (kind) => {
+      const { dir, shas, spec } = materialiseHistory(join(CANARY, kind, '.commitwork-agent-self-edit-fixture.json'));
+      const env = { ...process.env };
+      delete env.CW_AGENT_SELF_EDIT_DEPTH;
+      const raw = execFileSync(process.execPath, [scanner, dir], { encoding: 'utf8', env });
+      rmSync(dir, { recursive: true, force: true });
+      return { r: JSON.parse(raw), raw, shas, spec };
+    };
+    const dirty = on('dirty');
+    assert.equal(dirty.r.summary.history.state, 'measured');
+    assert.deepEqual(dirty.r.findings.filter((f) => f.rule === 'agent-self-edit').map((f) => [f.sha, f.path, f.sev]),
+      dirty.spec.expect.selfEdits.map((e) => [dirty.shas[e.id], e.path, e.sev]));
+    for (const id of ['renovate', 'example.test', 'update agent settings']) assert.ok(!dirty.raw.includes(id), `the report leaked ${id}`);
+    const clean = on('clean');
+    assert.equal(clean.r.summary.history.state, 'measured', 'the negative control was read, not skipped');
+    assert.equal(clean.r.summary.history.machineCommits, 0, 'Botsford classifies human');
+    assert.deepEqual(clean.r.findings.filter((f) => f.rule === 'agent-self-edit'), []);
   });
 
   test('surface correspondence: every file planted dirty has a clean counterpart to stay quiet on', () => {

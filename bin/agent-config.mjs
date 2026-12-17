@@ -10,12 +10,19 @@
 //
 //   node bin/agent-config.mjs [rootDir]        exit 0 ran · 2 could not run
 //   env, read at call time: CW_AGENT_CONFIG_ROOT (overrides rootDir), CW_AGENT_CONFIG_MAX_BYTES (per-file cap, default 1 MiB),
-//   CW_AGENT_PERMISSION_PROBE=1 (an operator switch that runs the host-sandbox probes; laneEnv never passes it to a lane)
+//   CW_AGENT_PERMISSION_PROBE=1 (an operator switch that runs the host-sandbox probes; laneEnv never passes it to a lane),
+//   CW_AGENT_SELF_EDIT_DEPTH (commits of history read for agent-self-edit, default 200)
+// agent-self-edit reads the target's recent git history (scannedGit) for machine-authored commits that change the
+// agent's own config, hooks, commands or instruction files; no history, a shallow window or a git failure lands in
+// summary.unmeasured with summary.unmeasuredReasons, never as clean.
 import { readFileSync, readdirSync, statSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, basename, isAbsolute, sep } from 'node:path';
 import { isMainModule } from '../lib/is-main.mjs';
 import { resolveAgentConfig, redactRule, REDACTED } from '../lib/security-agent-effective-config.mjs';
 import { agentDeclarations, measureAgentPermissionEffects, permissionEffects } from '../monitor/agent-permission-effects.mjs';
+import { scannedGit } from './lib/git-env.mjs';
+import { LOG_FORMAT, parseLog, isMachine, authorisedByHuman } from './commit-provenance.mjs';
+import { isAgentInstructionFile } from './agent-instructions.mjs';
 
 // [rule, cwe, sev] rows rather than two keyed objects: a rule id containing "secret" beside a string
 // literal reads as a hardcoded credential to bearer (javascript_lang_hardcoded_secret)
@@ -29,6 +36,10 @@ const RULES = [
   ['hook-script-content', 'CWE-829', 'high'],
   ['command-file-shell', 'CWE-829', 'high'],
   ['permissions-deny-missing', 'CWE-250', 'low'],
+  // CWE-269: the agent changing its own permission, tool or instruction configuration is a privilege
+  // assignment made by the party it bounds. The row's sev is per finding (high widens, med otherwise,
+  // low under an authorized-by marker); high is the ceiling declared here.
+  ['agent-self-edit', 'CWE-269', 'high'],
 ];
 export const RULE_CWE = Object.freeze(Object.fromEntries(RULES.map(([rule, cwe]) => [rule, cwe])));
 export const RULE_SEV = Object.freeze(Object.fromEntries(RULES.map(([rule, , sev]) => [rule, sev])));
@@ -741,6 +752,216 @@ function partialReasons(agents, unreadableCount, unreadableHookCount) {
   return [...why].sort();
 }
 
+// ── agent-self-edit: a machine-authored commit that changes the agent's own control surface ──────
+// History is read through scannedGit (hooks, drivers and fsmonitor inert). The author is classified
+// exactly as commit-provenance does; the commit message is read for the `authorized by <human>` marker
+// only and never reported. A report row carries the sha, path and fixed classification words: no
+// subject, body, name or email. Absent, shallow or unreadable history is unmeasured, never clean.
+export const SELF_EDIT_RULE = 'agent-self-edit';
+/** Rules judged from the target's git history rather than its tree. */
+export const HISTORY_RULES = Object.freeze([SELF_EDIT_RULE]);
+const SELF_EDIT_HIGH = Object.freeze(new Set([
+  'allow-list-edit', 'deny-narrowed', 'ask-narrowed', 'default-mode-widened', 'directories-widened',
+  'mcp-server-added', 'mcp-server-changed', 'mcp-server-enabled', 'hook-added', 'hook-script-shell-out',
+  'allowed-tools-edit', 'diff-unread',
+]));
+const NESTED_WORKTREE = /^\.claude\/worktrees\//;
+
+/** Is this root-relative path part of an agent's control surface: its config, hooks, commands or dedicated instruction files? */
+export function isControlSurface(rel) {
+  const p = String(rel || '');
+  if (!p || NESTED_WORKTREE.test(p)) return false;
+  // agent-instructions reads one level of .cursor/rules; Cursor also loads nested rule folders, so the whole tree counts here
+  return CONFIG_FILES.includes(p) || CONFIG_DIRS.some((d) => p.startsWith(`${d}/`)) || isAgentInstructionFile(p) || p.startsWith('.cursor/rules/');
+}
+
+const selfEditDepth = () => {
+  const raw = process.env.CW_AGENT_SELF_EDIT_DEPTH;
+  if (raw === undefined || raw === '') return { depth: 200 };
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? { depth: n } : { error: `CW_AGENT_SELF_EDIT_DEPTH must be a positive integer, got '${String(raw).slice(0, 32)}'` };
+};
+
+const firstGitLine = (r) => String((r && (r.stderr || (r.error && r.error.message))) || `exit ${r && r.status}`).trim().split('\n')[0].slice(0, 200);
+
+/** `{sha -> [paths]}` from `git log --format=%x1e%H --name-only --no-renames -z`. */
+export function parseNameLog(text) {
+  const out = new Map();
+  for (const rec of String(text).split('\x1e')) {
+    if (!rec) continue;
+    const parts = rec.split('\0').map((s) => s.replace(/^\n/, ''));
+    const sha = parts.shift().trim();
+    if (sha) out.set(sha, parts.filter(Boolean));
+  }
+  return out;
+}
+
+const asObj = (text) => {
+  if (text === null) return {};
+  const p = parseJsonc(text);
+  return p.error === undefined && isObj(p.value) ? p.value : null;
+};
+const listOf = (v) => (Array.isArray(v) ? v.map((x) => JSON.stringify(x)) : []);
+const added = (before, after) => after.filter((x) => !before.includes(x));
+const NARROW_MODES = new Set(['default', 'plan']);
+
+/** Classification words for a change to one agent JSON config, from its parsed before and after. */
+export function configDelta(beforeText, afterText) {
+  const b = asObj(beforeText);
+  const a = asObj(afterText);
+  if (b === null || a === null) return ['diff-unread'];
+  const why = new Set();
+  const pb = isObj(b.permissions) ? b.permissions : {};
+  const pa = isObj(a.permissions) ? a.permissions : {};
+  if (JSON.stringify(listOf(pb.allow).sort()) !== JSON.stringify(listOf(pa.allow).sort())) why.add('allow-list-edit');
+  if (added(listOf(pa.deny), listOf(pb.deny)).length) why.add('deny-narrowed');
+  if (added(listOf(pa.ask), listOf(pb.ask)).length) why.add('ask-narrowed');
+  if (pa.defaultMode !== pb.defaultMode && pa.defaultMode !== undefined && !NARROW_MODES.has(pa.defaultMode)) why.add('default-mode-widened');
+  if (added(listOf(pb.additionalDirectories), listOf(pa.additionalDirectories)).length) why.add('directories-widened');
+  const sb = new Map(serversOf(b).map(([n, s]) => [n, JSON.stringify(s)]));
+  for (const [n, s] of serversOf(a)) {
+    if (!sb.has(n)) why.add('mcp-server-added');
+    else if (sb.get(n) !== JSON.stringify(s)) why.add('mcp-server-changed');
+  }
+  if (a.enableAllProjectMcpServers === true && b.enableAllProjectMcpServers !== true) why.add('mcp-server-enabled');
+  if (added(listOf(b.enabledMcpjsonServers), listOf(a.enabledMcpjsonServers)).length) why.add('mcp-server-enabled');
+  if (added(listOf(a.disabledMcpjsonServers), listOf(b.disabledMcpjsonServers)).length) why.add('mcp-server-enabled');
+  const hb = new Set(hookCommandsOf(b).map(([k, c]) => `${k}\0${c}`));
+  if (hookCommandsOf(a).some(([k, c]) => !hb.has(`${k}\0${c}`))) why.add('hook-added');
+  if (!why.size) why.add(beforeText === null ? 'config-added' : afterText === null ? 'config-removed' : 'config-edit');
+  return [...why].sort();
+}
+
+// lines present after and not before, counted as a multiset: the text half of a bounded diff
+function addedLines(beforeText, afterText) {
+  const pool = new Map();
+  for (const l of String(beforeText ?? '').split('\n')) pool.set(l, (pool.get(l) || 0) + 1);
+  const out = [];
+  for (const l of String(afterText ?? '').split('\n')) {
+    const n = pool.get(l) || 0;
+    if (n) pool.set(l, n - 1); else out.push(l);
+  }
+  return out;
+}
+
+/** Classification words for a change to one control-surface file, judged from its before and after blobs (null = absent). */
+export function surfaceDelta(rel, beforeText, afterText) {
+  if (CONFIG_FILES.includes(rel)) return configDelta(beforeText, afterText);
+  if (rel.startsWith('.claude/hooks/')) {
+    if (afterText === null) return ['hook-script-removed'];
+    if (beforeText === null) return ['hook-added'];
+    return addedLines(beforeText, afterText).some((l) => !COMMENT_LINE.test(l) && shellReasons(l).length) ? ['hook-script-shell-out'] : ['hook-script-edit'];
+  }
+  if (rel.startsWith('.claude/commands/')) {
+    if (afterText === null) return ['command-removed'];
+    return addedLines(beforeText, afterText).some((l) => /^\s*allowed-tools\s*:/i.test(l)) ? ['allowed-tools-edit'] : [beforeText === null ? 'command-added' : 'command-edit'];
+  }
+  return [afterText === null ? 'instructions-removed' : beforeText === null ? 'instructions-added' : 'instructions-edit'];
+}
+
+const MISSING = Symbol('missing');
+// one batch-check for sizes, one batch for the blobs within the cap: {spec -> text | MISSING | {reason}}
+function readBlobs(root, specs, cap) {
+  const out = new Map();
+  const list = [...new Set(specs)];
+  const askable = list.filter((s) => !/[\n\r]/.test(s));
+  for (const s of list) if (!askable.includes(s)) out.set(s, { reason: 'unreadable-path' });
+  if (!askable.length) return out;
+  const check = scannedGit(root, ['cat-file', '--batch-check'], { input: `${askable.join('\n')}\n`, maxBuffer: 16 * 1024 * 1024 });
+  if (check.error || check.status !== 0) { for (const s of askable) out.set(s, { reason: 'git-failed' }); return out; }
+  const lines = String(check.stdout).split('\n');
+  const want = [];
+  askable.forEach((s, i) => {
+    const line = lines[i] || '';
+    if (/ missing$/.test(line)) { out.set(s, MISSING); return; }
+    const m = /^[0-9a-f]+ (\w+) (\d+)$/.exec(line);
+    if (!m) { out.set(s, { reason: 'unreadable' }); return; }
+    if (m[1] !== 'blob') { out.set(s, { reason: 'not-a-file' }); return; }
+    if (Number(m[2]) > cap) { out.set(s, { reason: 'oversize' }); return; }
+    want.push(s);
+  });
+  if (!want.length) return out;
+  const r = scannedGit(root, ['cat-file', '--batch'], { input: Buffer.from(`${want.join('\n')}\n`, 'utf8'), encoding: 'buffer', maxBuffer: want.length * (cap + 256) + 1024 });
+  if (r.error || r.status !== 0) { for (const s of want) out.set(s, { reason: 'git-failed' }); return out; }
+  const buf = r.stdout;
+  let at = 0;
+  for (const s of want) {
+    const nl = buf.indexOf(10, at);
+    const head = nl < 0 ? '' : buf.subarray(at, nl).toString('utf8');
+    const m = /^[0-9a-f]+ blob (\d+)$/.exec(head);
+    if (!m) { out.set(s, { reason: 'unreadable' }); at = nl < 0 ? buf.length : nl + 1; continue; }
+    const size = Number(m[1]);
+    const body = buf.subarray(nl + 1, nl + 1 + size);
+    at = nl + 1 + size + 1;
+    out.set(s, body.includes(0) ? { reason: 'binary' } : body.toString('utf8'));
+  }
+  return out;
+}
+
+const unmeasuredHistory = (reason, extra = {}) => ({ state: 'unmeasured', reason, findings: [], ...extra });
+
+/**
+ * The agent-self-edit read of the target's recent history. {state:'measured'|'unmeasured', reason?, findings,
+ * depth?, commitsScanned?, machineCommits?, surfaceChanges?}. Never throws on git trouble: that is unmeasured.
+ */
+export function selfEditHistory(root) {
+  const d = selfEditDepth();
+  if (d.error) return unmeasuredHistory(d.error);
+  const { depth } = d;
+  const cap = maxBytes();
+  const top = scannedGit(root, ['rev-parse', '--show-toplevel']);
+  if (top.error || top.status !== 0) return unmeasuredHistory(`not a git work tree: ${firstGitLine(top)}`, { depth });
+  let topReal, rootReal;
+  try { topReal = realpathSync(top.stdout.trim()); rootReal = realpathSync(root); } catch (e) { return unmeasuredHistory(`work tree unresolvable: ${e.code || 'EUNKNOWN'}`, { depth }); }
+  if (topReal !== rootReal) return unmeasuredHistory('the target is not the top of its git work tree, so the history read would be another tree\'s', { depth });
+  const log = scannedGit(root, ['log', '-n', String(depth), `--format=${LOG_FORMAT}`], { maxBuffer: 64 * 1024 * 1024 });
+  if (log.error || log.status !== 0) {
+    const why = firstGitLine(log);
+    return unmeasuredHistory(/does not have any commits yet|bad default revision/i.test(why) ? 'no commits reachable from HEAD' : `git log failed: ${why}`, { depth });
+  }
+  const commits = parseLog(log.stdout);
+  if (!commits.length) return unmeasuredHistory('no commits reachable from HEAD', { depth });
+  const shallow = scannedGit(root, ['rev-parse', '--is-shallow-repository']);
+  if (shallow.error || shallow.status !== 0) return unmeasuredHistory(`could not tell whether the clone is shallow: ${firstGitLine(shallow)}`, { depth });
+  // a shallow boundary shows no parents, so inside the window it would read as adding every file it holds
+  if (shallow.stdout.trim() === 'true' && commits.some((c) => !c.parents.length)) {
+    return unmeasuredHistory(`shallow clone: the window of ${depth} commits reaches the shallow boundary after ${commits.length}, whose parent is absent`, { depth, commitsScanned: commits.length });
+  }
+  const names = scannedGit(root, ['log', '-n', String(depth), '--format=%x1e%H', '--name-only', '--no-renames', '-z'], { maxBuffer: 64 * 1024 * 1024 });
+  if (names.error || names.status !== 0) return unmeasuredHistory(`git log of changed paths failed: ${firstGitLine(names)}`, { depth });
+  const touched = parseNameLog(names.stdout);
+  const candidates = [];
+  let machineCommits = 0;
+  for (const c of commits) {
+    if (!isMachine(c.authorName, c.authorEmail)) continue;
+    machineCommits += 1;
+    for (const p of (touched.get(c.sha) || []).filter(isControlSurface).sort()) candidates.push({ c, p });
+  }
+  const specs = [];
+  for (const { c, p } of candidates) { specs.push(`${c.sha}:${p}`); if (c.parents[0]) specs.push(`${c.parents[0]}:${p}`); }
+  const blobs = readBlobs(root, specs, cap);
+  const findings = [];
+  for (const { c, p } of candidates) {
+    const side = (spec) => {
+      if (spec === null) return null;
+      const v = blobs.get(spec);
+      return v === MISSING ? null : v;
+    };
+    const after = side(`${c.sha}:${p}`);
+    const before = side(c.parents[0] ? `${c.parents[0]}:${p}` : null);
+    const unread = [after, before].find((v) => v && typeof v === 'object');
+    const words = unread ? ['diff-unread'] : surfaceDelta(p, before, after);
+    const authorised = authorisedByHuman(c);
+    const sev = authorised ? 'low' : words.some((w) => SELF_EDIT_HIGH.has(w)) ? 'high' : 'med';
+    const shown = shownPath(p);
+    findings.push({
+      rule: SELF_EDIT_RULE, path: shown, sev, cwe: RULE_CWE[SELF_EDIT_RULE], key: c.sha, sha: c.sha,
+      detail: `author=machine; ${words.join(', ')}${unread ? ` (${unread.reason})` : ''}${authorised ? '; authorized-by marker names a human' : ''}`,
+    });
+  }
+  return { state: 'measured', findings, depth, commitsScanned: commits.length, machineCommits, surfaceChanges: candidates.length };
+}
+
 const ENFORCEMENT = Object.freeze({ state: 'unmeasured', reason: 'grants and denies are declarations; no enforcement adapter has measured their effect' });
 
 // a probe run that throws is evidence of nothing, and says so
@@ -753,7 +974,7 @@ function probeEvidence(measurePermissions) {
  * Scan one target root. Without measurePermissions the output is a pure function of the tree and
  * byte-stable; measurePermissions() returns host-sandbox evidence from a live probe run, which is not.
  */
-export function scanAgentConfig(root, { measurePermissions = null } = {}) {
+export function scanAgentConfig(root, { measurePermissions = null, history = true } = {}) {
   if (typeof root !== 'string' || root === '') throw new TypeError('scanAgentConfig: root must be a directory path');
   let rootStat;
   try { rootStat = statSync(root); } catch (e) { throw new Error(`cannot read ${root}: ${e.code || e.message}`); }
@@ -859,6 +1080,10 @@ export function scanAgentConfig(root, { measurePermissions = null } = {}) {
     }
   }
 
+  // the history read stands apart: without history the rule is unmeasured and every other rule still reports
+  const hist = history ? selfEditHistory(root) : unmeasuredHistory('the caller did not ask for the history read');
+  findings.push(...hist.findings);
+
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   findings.sort((a, b) => cmp(a.path, b.path) || cmp(a.rule, b.rule) || cmp(a.key, b.key) || cmp(a.detail, b.detail));
   const byRule = {};
@@ -891,6 +1116,14 @@ export function scanAgentConfig(root, { measurePermissions = null } = {}) {
     enforcementGaps: effects.gaps.length,
     enforcementBreaches: effects.breaches.length,
     void: filesScanned === 0,
+    unmeasured: hist.state === 'unmeasured' ? [SELF_EDIT_RULE] : [],
+    unmeasuredReasons: hist.state === 'unmeasured' ? { [SELF_EDIT_RULE]: hist.reason } : {},
+    history: {
+      state: hist.state, ...(hist.reason ? { reason: hist.reason } : {}),
+      ...(hist.depth !== undefined ? { depth: hist.depth } : {}),
+      ...(hist.commitsScanned !== undefined ? { commitsScanned: hist.commitsScanned } : {}),
+      ...(hist.state === 'measured' ? { machineCommits: hist.machineCommits, surfaceChanges: hist.surfaceChanges } : {}),
+    },
   };
   if (filesScanned === 0) {
     summary.voidReason = filesPresent.length

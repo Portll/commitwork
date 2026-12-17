@@ -4,7 +4,7 @@
 **Repository security scanner, local CI runner and scheduled monitor, with remediation and
 compliance-evidence tooling.**
 
-commitwork runs 92 checks over a repository: secrets, SAST, dependencies, supply chain, IaC and
+commitwork runs 98 checks over a repository: secrets, SAST, dependencies, supply chain, IaC and
 CI, runtime probes, posture and code quality. It runs the same checks on a schedule across a fleet
 of repositories. From the results it makes rollups, an issue tracker, remediation plans and EU CRA /
 SOC 2 evidence.
@@ -61,7 +61,7 @@ invariants. [docs/INVARIANTS.md](docs/INVARIANTS.md) names the test that enforce
 
 ## Scope
 
-- **Lanes:** 92 checks, 85 in `all`. Four need a live URL. `authz-test` and `wp-dynamic-witness`
+- **Lanes:** 98 checks, 91 in `all`. Four need a live URL. `authz-test` and `wp-dynamic-witness`
   need `--trust-repo-manifest`.
   On `scan` and `brief`, the three lanes that build the scanned repository need `--allow-build`
   (or `--trust-repo-manifest`). `brief --pc` never runs them.
@@ -629,7 +629,7 @@ Neither workflow needs `checks: write`: annotations come from workflow commands,
 created. A pull request from a branch of the same repository can use the one-job setup above
 instead; `pr-review: 'true'` hands off on its own when it sees a fork.
 
-## 2. The security baseline — 92 checks
+## 2. The security baseline — 98 checks
 
 [`manifests/security-baseline.json`](manifests/security-baseline.json) is the portable check set,
 organised into twelve groups (`all`, `fast`, `supply-chain`, `deep`, `runtime`, `compare`, `langs`,

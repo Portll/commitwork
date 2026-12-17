@@ -74,12 +74,14 @@ const HELPER = {
   'lint-python-ruff': ['bin/python-lane-scan.mjs', [/SCAN_EXCLUDE_ROOTS\.flatMap\(\(d\) => \['--extend-exclude', d\]\)/]],
   'deps-ruby-bundler-audit': ['bin/bundler-audit-scan.mjs', CLASSIFIER],
   'deps-malware-list': ['bin/malware-list.mjs', DOTDIRS],
+  'deps-exist': ['bin/deps-exist.mjs', DOTDIRS],
   'jackson-caseinsensitive-guard': ['bin/guard-jackson-caseinsensitive.mjs', CLASSIFIER],
   'eol-runtime': ['bin/eol-scan.mjs', CLASSIFIER],
   'container-base-images': ['bin/base-images.mjs', CLASSIFIER],
   'weak-random': ['bin/weak-random-detect.mjs', SHARED_LIST],
   'minify-detect': ['bin/minify-detect.mjs', SHARED_LIST],
   'node-hazards': ['bin/node-hazards.mjs', SHARED_LIST],
+  'config-keys': ['bin/config-keys.mjs', SHARED_LIST],
   'agent-instructions': ['bin/agent-instructions.mjs', SHARED_LIST],
   'model-artefacts': ['bin/model-artefacts.mjs', SHARED_LIST],
   'webshell-detect': ['bin/webshell-detect.mjs', LITERAL],
@@ -88,6 +90,7 @@ const HELPER = {
   'tree-integrity': ['bin/tree-integrity.mjs', LITERAL],
   'wp-integrity': ['bin/wp-integrity.mjs', LITERAL],
   'wp-authz': ['bin/wp-authz.mjs', DOTDIRS],
+  'actions-transitive': ['bin/actions-transitive.mjs', SHARED_LIST],
   'wp-advisories': ['bin/wp-advisories.mjs', [/import \{ skipDirs[^}]*\} from '\.\/wp-integrity\.mjs'/]],
   'stub-detect': ['bin/stub-detect.mjs', [/name === 'worktrees' && /, /'\.git'/]],
   'vendor-scan': ['bin/vendor-scan.mjs', [/e\.name === '\.claude'/, /'\.git'/]],
@@ -111,7 +114,7 @@ const NATIVE = { 'sast-c-flawfinder': 'flawfinder 2.0.20 skips dot-directories w
 const NOT_TREE = [
   'npm-audit', 'yarn-audit', 'sbom', 'supply-chain-guarddog', 'deps-content', 'gradle-wrapper', 'deps-rust-audit',
   'deps-renovate', 'actions-actionlint', 'actions-zizmor', 'actions-gaps', 'actions-health', 'agent-config',
-  'commit-provenance', 'commit-velocity', 'cspm-github', 'posture-scorecard', 'dast-nuclei', 'dast-authz-bola',
+  'commit-provenance', 'commit-velocity', 'gate-weakening', 'cspm-github', 'posture-scorecard', 'dast-nuclei', 'dast-authz-bola',
   'tls-headers', 'api-fuzz', 'authz-test', 'sast-ruby-brakeman', 'sast-elixir-sobelow', 'lint-rust-clippy',
 ];
 

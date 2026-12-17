@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "commitwork/config-keys.v1",
+  "title": "Known configuration keys",
+  "description": "manifests/config-keys.json: the keys each consuming tool reads, one list per file section, for bin/config-keys.mjs. listProblems() in that file checks the same shape by hand.",
+  "type": "object",
+  "required": ["note", "version", "lists"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "note": { "type": "string", "minLength": 20 },
+    "version": { "const": 1 },
+    "lists": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["checkedAt", "source", "keys"],
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "source": { "type": "string", "pattern": "^https://[^\\s/]+/\\S*$" },
+          "how": { "type": "string" },
+          "note": { "type": "string" },
+          "extraEnv": { "type": "string", "pattern": "^CW_[A-Z0-9_]+$" },
+          "keys": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "caseInsensitive": { "type": "boolean" },
+          "nearMissOnly": { "type": "boolean" },
+          "allowPrefixes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

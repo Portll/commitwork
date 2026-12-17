@@ -359,6 +359,51 @@ export function _actionsGapsCounts(dir, file) {
   return { ...c, ..._detailFor('actionsGaps', rows) };
 }
 
+// bin/config-keys.mjs — configuration keys the consuming tool does not recognise. Severity is per rule
+// and read from the row; the row names the key and its JSON pointer, never a value. A void report is
+// nosrc with its reason; a file that did not parse, could not be read, was over the cap or was a link
+// rides as a declared partial read, so these counts are a floor and zero beside it is not clean.
+export function _configKeysCounts(dir, file) {
+  const p = join(dir, file); if (!existsSync(p)) return null;
+  let raw; try { raw = readFileSync(p, 'utf8'); } catch { return null; }
+  if (!raw.trim()) return { ..._zero(), ran: true, nosrc: true };
+  let j; try { j = JSON.parse(raw); } catch { return { ..._zero(), ran: true, unparseable: true }; }
+  if (!j || typeof j !== 'object' || j.tool !== 'config-keys' || !j.summary || !Array.isArray(j.findings)) {
+    return { ..._zero(), ran: true, unparseable: true };
+  }
+  const scanned = Number(j.summary.filesScanned);
+  if (j.summary.void || !Number.isFinite(scanned) || scanned <= 0) {
+    return { ..._zero(), ran: true, nosrc: true, ...(j.summary.voidReason ? { nosrcReason: String(j.summary.voidReason) } : {}) };
+  }
+  const c = { ..._zero(), ran: true, filesScanned: scanned };
+  const byRule = {};
+  const rows = [];
+  let undetermined = 0;
+  const wt = _wtBucket();
+  for (const f of j.findings) {
+    if (!f || typeof f !== 'object') continue;
+    const rule = String(f.rule || '');
+    const sev = _sevOf(f.sev);
+    const row = { rule, file: String(f.path || ''), key: String(f.key || ''), pointer: String(f.pointer || ''),
+      suggestion: String(f.suggestion || ''), sev, cwe: String(f.cwe || ''), message: capMessage(String(f.detail || '')) };
+    if (_setAsideWorktree(wt, row)) continue;
+    if (sev) { c[sev]++; c.total++; } else undetermined++;
+    byRule[rule] = byRule[rule] || { count: 0, sev };
+    byRule[rule].count++;
+    rows.push(row);
+  }
+  if (undetermined) c.undetermined = undetermined;
+  if (wt.total) c.worktrees = _worktreesOf(wt, c.total + undetermined + wt.total, file);
+  c.byRule = byRule;
+  if (j.summary.partial === true) {
+    const n = (v) => Number(v) || 0;
+    const links = Array.isArray(j.summary.linksNotFollowed) ? j.summary.linksNotFollowed.length : 0;
+    c.partial = { unparseable: n(j.summary.unparseable), unreadable: n(j.summary.unreadable), skipped: n(j.summary.skipped), links,
+      note: `${n(j.summary.unparseable)} file(s) did not parse, ${n(j.summary.unreadable)} could not be read, ${n(j.summary.skipped)} were over the size cap and ${links} were links not followed; none of them was judged, so these counts are a floor.` };
+  }
+  return { ...c, ..._detailFor('configKeys', rows) };
+}
+
 // ── in-house rule-counts lanes that say whether a result can be believed ─────────────────────────
 // bin/actions-health.mjs (actionsHealth) and bin/hermetic-test.mjs (testHermetic). A void report is
 // a lane that did not measure, carried as nosrc with its reason, never a clean zero.
@@ -388,8 +433,62 @@ function _ownRuleCounts(dir, file, tool, key, rowOf) {
 const _sevOf = (s) => (['crit', 'high', 'med', 'low'].includes(s) ? s : '');
 
 export function _actionsHealthCounts(dir, file) {
-  return _ownRuleCounts(dir, file, 'actions-health', 'actionsHealth', (f) => ({
+  const c = _ownRuleCounts(dir, file, 'actions-health', 'actionsHealth', (f) => ({
     rule: String(f.rule || ''), file: String(f.path || ''), sev: _sevOf(f.sev), message: capMessage(String(f.detail || '')) }));
+  // A rule that could not measure while the others did (required-check-orphan without access to
+  // branch protection) makes these counts a floor, never a clean zero for that rule.
+  if (!c || c.nosrc || c.unparseable) return c;
+  let un = [];
+  try { un = safeParseFile(join(dir, file)).summary.unmeasured || []; } catch { un = []; }
+  if (Array.isArray(un) && un.length) {
+    const rules = un.map((u) => String(u && u.rule || '')).filter(Boolean);
+    c.partial = { unmeasuredRules: rules, note: `${rules.join(', ')} could not measure; the report says why. These counts are a floor.` };
+  }
+  return c;
+}
+
+// bin/actions-transitive.mjs — the actions a repository's actions use: nested tag pins, nested docker
+// images by tag, end-of-life Node runtimes and the depth cap. `applicable:false` (no owner/repo@ref
+// anywhere) is nothing-to-walk, nosrc with the lane's reason; filesScanned 0 otherwise is a void
+// (nothing could be fetched); an unmeasured branch is carried through as a declared partial read.
+export function _actionsTransitiveCounts(dir, file) {
+  const p = join(dir, file); if (!existsSync(p)) return null;
+  let raw; try { raw = readFileSync(p, 'utf8'); } catch { return null; }
+  if (!raw.trim()) return { ..._zero(), ran: true, nosrc: true };
+  let j; try { j = JSON.parse(raw); } catch { return { ..._zero(), ran: true, unparseable: true }; }
+  if (!j || typeof j !== 'object' || j.tool !== 'actions-transitive' || !j.summary || !Array.isArray(j.findings)) {
+    return { ..._zero(), ran: true, unparseable: true };
+  }
+  if (j.summary.applicable === false && !j.findings.length) {
+    return { ..._zero(), ran: true, nosrc: true, reason: String(j.summary.notApplicableReason || 'no third-party action reference to walk') };
+  }
+  const scanned = Number(j.summary.filesScanned);
+  if (!Number.isFinite(scanned) || scanned <= 0) return { ..._zero(), ran: true, nosrc: true, ...(j.summary.voidReason ? { reason: String(j.summary.voidReason) } : {}) };
+  const c = { ..._zero(), ran: true, filesScanned: scanned };
+  const byRule = {};
+  const rows = [];
+  let undetermined = 0;
+  const wt = _wtBucket();
+  for (const f of j.findings) {
+    if (!f || typeof f !== 'object') continue;
+    const rule = String(f.rule || '');
+    const sev = _sevOf(f.sev);
+    const chain = Array.isArray(f.chain) ? f.chain.map(String).join(' > ') : '';
+    const row = { rule, file: String(f.path || ''), chain, sev, cwe: String(f.cwe || ''), message: capMessage(String(f.detail || '')) };
+    if (_setAsideWorktree(wt, row)) continue;
+    if (sev) { c[sev]++; c.total++; } else undetermined++;
+    byRule[rule] = byRule[rule] || { count: 0, sev };
+    byRule[rule].count++;
+    rows.push(row);
+  }
+  if (undetermined) c.undetermined = undetermined;
+  if (wt.total) c.worktrees = _worktreesOf(wt, c.total + undetermined + wt.total, file);
+  c.byRule = byRule;
+  if (j.summary.partial === true) {
+    const reasons = Array.isArray(j.summary.partialReasons) ? j.summary.partialReasons.map(String) : [];
+    c.partial = { reasons, note: `part of the walk was not measured (${reasons.join('; ').slice(0, 300) || 'reason unstated'}), so these counts are a floor.` };
+  }
+  return { ...c, ..._detailFor('actionsTransitive', rows) };
 }
 
 export function _testHermeticCounts(dir, file) {

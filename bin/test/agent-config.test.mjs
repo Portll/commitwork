@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import {
   scanAgentConfig, parseJsonc, hostOf, isLoopback, npxPackage, isPinned, commandShell, hookShellOut,
   broadPermission, secretShaped, RULE_CWE, RULE_SEV, envIndirection, hookScriptPath, credentialRead,
-  fencedShellLines, denyCoversCredentials, isBashGrant, CREDENTIAL_DENY, scriptReasons,
+  fencedShellLines, denyCoversCredentials, isBashGrant, CREDENTIAL_DENY, scriptReasons, HISTORY_RULES,
 } from '../agent-config.mjs';
 
 const BIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'agent-config.mjs');
@@ -106,7 +106,11 @@ describe('the dirty tree fires every rule, exactly where planted', () => {
   });
 
   test('every rule in RULE_CWE fires at least once — no rule is left unexercised', () => {
-    for (const rule of Object.keys(RULE_CWE)) assert.ok(r.json.summary.byRule[rule] > 0, `${rule} never fired on the dirty tree`);
+    // a history rule cannot fire on a tree with no git history: it must be stated unmeasured there instead (bin/test/agent-self-edit.test.mjs fires it)
+    for (const rule of Object.keys(RULE_CWE)) {
+      if (HISTORY_RULES.includes(rule)) assert.ok(r.json.summary.unmeasured.includes(rule), `${rule} is neither fired nor stated unmeasured`);
+      else assert.ok(r.json.summary.byRule[rule] > 0, `${rule} never fired on the dirty tree`);
+    }
   });
 
   test('mcp-remote-server: a url host and a URL passed as an argument, never a loopback one', () => {

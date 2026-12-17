@@ -89,10 +89,12 @@ export const SCANNER_LABELS = Object.freeze({
   mainframeSecrets: 'Mainframe credentials · RACF, JCL, TSO, CICS signon',
   depsContent: 'Dependency content · lockfile integrity + install hooks',
   depsMalwareList: 'Malware list · resolved packages in an operator-supplied list',
+  depsExist: 'Dependency existence · names and versions the registry holds',
   agentInstructions: 'Agent instructions · hidden characters + injected directives',
   commitProvenance: 'Commit provenance · signatures, bots, identity',
   agentConfig: 'Agent config · MCP servers, hooks, permission grants',
   commitVelocity: 'Commit velocity · machine-speed activity',
+  gateWeakening: 'Gate weakening · tests deleted or skipped, CI softened, thresholds lowered',
   modelArtefacts: 'Model artefacts · pickle, safetensors, dataset configs, hub loads',
   webshell: 'Webshells · encoded droppers, request-to-exec sinks, upload-dir code, php locks',
   yaraWitness: 'YARA witness · php-malware-finder and signature-base web-shell rules',
@@ -102,7 +104,9 @@ export const SCANNER_LABELS = Object.freeze({
   logEvidence: 'Log evidence · injection, traversal and shell probes recorded in the tree\'s logs',
   treeIntegrity: 'Tree integrity · git drift on a web root, installed-package RECORD hashes',
   actionsGaps: 'CI gaps · self-hosted runners, triggering-head checkouts, absent permissions',
-  actionsHealth: 'CI health · red streaks, jobs never started, billed minutes',
+  actionsHealth: 'CI health · red streaks, jobs never started, billed minutes, orphaned required checks',
+  configKeys: 'Config keys · workflow, dependabot, package.json and tsconfig keys the tool does not read',
+  actionsTransitive: 'CI transitive · nested tag pins, docker images by tag, EOL Node inside third-party actions',
   testHermetic: 'Hermetic tests · cargo test on an empty home, disk headroom',
   jacksonCaseInsensitive: 'Config guard · Jackson case-insensitive properties (CVE-2026-54515)',
 });
@@ -229,6 +233,10 @@ export const LANE_KINDS = Object.freeze({
   // same question about the same lockfiles, so a package on both lists would count twice. The rows
   // stay actionable one by one; only the headline sum leaves them out.
   depsMalwareList: lane(I, 'duplicate'),
+  // integrity, additive: does each named dependency exist in its registry at the version used. The
+  // advisory lanes answer 'nothing known' for a name nobody published, and no other lane asks the
+  // registry whether the name is there, so nothing here duplicates their counts.
+  depsExist: lane(I),
   // vulnerability, additive: a directive an agent will obey is exploitable on its own, and no
   // other lane reads an instruction file (minify-detect's bidi rule over prose counts a hidden
   // character, not the directive it hides — a different claim about the same line).
@@ -240,6 +248,9 @@ export const LANE_KINDS = Object.freeze({
   // declaration, a hook or a permission grant, so there is nothing to double-count against.
   agentConfig: lane(P),
   commitVelocity: lane(I),
+  // posture, additive: what the history removed from the controls guarding the code. No other lane
+  // reads a diff for a deleted test, a skip marker or a lowered threshold, so nothing to double-count.
+  gateWeakening: lane(P),
   // vulnerability, additive: a pickle naming os.system executes on load and a loader template
   // executes on read. No other lane opens a model artefact or a dataset config, so nothing here
   // duplicates another lane's counts.
@@ -275,6 +286,13 @@ export const LANE_KINDS = Object.freeze({
   actionsGaps: lane(P),
   // hygiene, not a vulnerability: platform state (red streaks, never-started jobs, billed minutes).
   actionsHealth: lane(H, 'not-a-vulnerability'),
+  // posture, additive: a key the tool does not read is a control that is not in force. actionlint
+  // and zizmor may reject the same workflow, but neither reads dependabot.yml, package.json or
+  // tsconfig, and neither names the key with its nearest known spelling.
+  configKeys: lane(P),
+  // posture, additive: a mutable pin inside a third-party action is a state of the CI supply chain.
+  // actions-gaps and zizmor read only the repository's own files, so nothing here is counted twice.
+  actionsTransitive: lane(P),
   // hygiene, not a vulnerability: runs repo code (cargo test) to find real defects.
   testHermetic: lane(H, 'not-a-vulnerability'),
   // posture, additive: the state of the one control keeping CVE-2026-54515 unreachable. depsJvm

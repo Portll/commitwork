@@ -1,0 +1,54 @@
+{
+  "tool": "gate-weakening",
+  "summary": {
+    "findings": 3,
+    "byRule": {
+      "test-file-deleted": 0,
+      "test-skip-added": 1,
+      "assertion-count-drop": 0,
+      "ci-continue-on-error": 1,
+      "ci-job-disabled": 0,
+      "threshold-lowered": 1
+    },
+    "filesScanned": 2,
+    "commitsScanned": 2,
+    "depth": 200,
+    "branch": "master",
+    "notApplicable": 0,
+    "rulesNotApplicable": [],
+    "shallow": false,
+    "changesExamined": {
+      "test": 2,
+      "workflow": 1,
+      "threshold": 2
+    },
+    "unmeasured": [],
+    "unmeasuredDetail": []
+  },
+  "findings": [
+    {
+      "rule": "ci-continue-on-error",
+      "path": ".github/workflows/ci.yml",
+      "sha": "1536fc510bbe5f489efa8e81fa826fddf52ae1d0",
+      "sev": "med",
+      "cwe": "CWE-390",
+      "detail": "continue-on-error: true +1"
+    },
+    {
+      "rule": "threshold-lowered",
+      "path": "jest.config.js",
+      "sha": "1536fc510bbe5f489efa8e81fa826fddf52ae1d0",
+      "sev": "med",
+      "cwe": "CWE-693",
+      "detail": "coverage.lines 90 -> 60"
+    },
+    {
+      "rule": "test-skip-added",
+      "path": "test/a.test.js",
+      "sha": "1536fc510bbe5f489efa8e81fa826fddf52ae1d0",
+      "sev": "med",
+      "cwe": "CWE-561",
+      "detail": "skip markers .skip( +1"
+    }
+  ]
+}

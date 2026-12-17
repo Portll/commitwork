@@ -45,12 +45,16 @@ export const LANE_SECTION = Object.freeze({
   actionsGaps: 'static',
   // reads platform state via API
   actionsHealth: 'other',
+  // reads configuration files without running anything
+  configKeys: 'static',
+  // reads third-party action.yml files without running anything
+  actionsTransitive: 'static',
   // runs the test suite
   testHermetic: 'dynamic',
   // reads Java and Spring config without running anything
   jacksonCaseInsensitive: 'static',
   // these read a lockfile, not the code
-  depsBundlerAudit: 'deps', depsRustAudit: 'deps', depsContent: 'deps', depsMalwareList: 'deps',
+  depsBundlerAudit: 'deps', depsRustAudit: 'deps', depsContent: 'deps', depsMalwareList: 'deps', depsExist: 'deps',
   // model artefacts and hub-loading calls are what the tree pulls in from a model hub
   modelArtefacts: 'deps',
   // reads every file by content without running anything

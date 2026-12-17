@@ -24,6 +24,7 @@ import { classifyPath } from '../fixture-paths.mjs'; // a test corpus is a diffe
 import { classify as classifyReach, NOTE as REACH_NOTE } from '../advisory-reach.mjs'; // a name collision is not an installed package
 import { _zero, _emptyArtifact, _detailFor, _titled, _ecosystemOf, capMessage, _wtBucket, _setAsideWorktree, _worktreesOf } from './core.mjs';
 import { _sarifCounts } from './sarif.mjs';
+import { rethrowIfBug, rethrowIfBugParsing } from '../../bin/rethrow.mjs';
 
 // cargo-audit's parser, written against REAL output (a 719-dependency Rust workspace). SEVERITY IS
 // NOT MINTED: RustSec publishes CVSS VECTORS, not scores, so
@@ -546,6 +547,56 @@ export function _malwareListCounts(dir, file) {
     c.partial = { reasons: reasons.slice(0, 20), note: `${reasons.length} lockfile(s) were not checked; these counts are a floor.` };
   }
   return { ...c, ..._detailFor('depsMalwareList', rows) };
+}
+
+// bin/deps-exist.mjs — does each dependency the tree names exist in its public registry, at the
+// version it uses. Severity is per row. What the lane could not ask (offline, a timeout, a 429, a
+// registry it stopped asking) is carried as a count beside the rows, because an empty row set
+// beside it is not a tree whose names all exist; filesScanned === 0 is a void with the lane's own
+// reason, and a partial read keeps its rows and says the counts are a floor.
+export function _depsExistCounts(dir, file) {
+  const p = join(dir, file); if (!existsSync(p)) return null;
+  let raw; try { raw = readFileSync(p, 'utf8'); } catch (e) { rethrowIfBug(e); return null; }
+  if (!raw.trim()) return _emptyArtifact(p);
+  let j; try { j = JSON.parse(raw); } catch (e) { rethrowIfBugParsing(e); return { ..._zero(), ran: true, unparseable: true }; }
+  if (!j || typeof j !== 'object' || j.tool !== 'deps-exist' || !j.summary || !Array.isArray(j.findings)) {
+    return { ..._zero(), ran: true, unparseable: true };
+  }
+  const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+  const unmeasured = count(j.summary.unmeasuredCount ?? (Array.isArray(j.summary.unmeasured) ? j.summary.unmeasured.length : 0));
+  const notApplicable = count(j.summary.notApplicableCount);
+  const scanned = Number(j.summary.filesScanned);
+  if (!Number.isFinite(scanned) || scanned <= 0) {
+    const v = { ..._zero(), ran: true, nosrc: true, unmeasured, notApplicable };
+    if (typeof j.summary.voidReason === 'string' && j.summary.voidReason) v.voidReason = j.summary.voidReason.slice(0, 240);
+    if (j.summary.noManifest) v.noManifest = true;
+    return v;
+  }
+  const c = { ..._zero(), ran: true, filesScanned: scanned, unmeasured, notApplicable };
+  const byRule = {};
+  const rows = [];
+  let undetermined = 0;
+  const wt = _wtBucket();
+  for (const f of j.findings) {
+    if (!f || typeof f !== 'object') continue;
+    const rule = String(f.rule || '');
+    const sev = ['crit', 'high', 'med', 'low'].includes(f.sev) ? f.sev : '';
+    const row = { rule, file: String(f.path || ''), ecosystem: String(f.ecosystem || ''), package: String(f.package || ''),
+      version: String(f.version || ''), sev, cwe: String(f.cwe || ''), message: capMessage(String(f.detail || '')) };
+    if (_setAsideWorktree(wt, row)) continue;
+    if (sev) { c[sev]++; c.total++; } else undetermined++;
+    byRule[rule] = byRule[rule] || { count: 0, sev };
+    byRule[rule].count++;
+    rows.push(row);
+  }
+  if (undetermined) c.undetermined = undetermined;
+  if (wt.total) c.worktrees = _worktreesOf(wt, c.total + undetermined + wt.total, file);
+  c.byRule = byRule;
+  if (j.summary.partial === true) {
+    const reasons = Array.isArray(j.summary.partialReasons) ? j.summary.partialReasons.map(String) : [];
+    c.partial = { reasons: reasons.slice(0, 20), note: `${unmeasured} package(s) were not looked up; these counts are a floor.` };
+  }
+  return { ...c, ..._detailFor('depsExist', rows) };
 }
 
 // bin/wp-integrity.mjs (wpIntegrity) and bin/wp-advisories.mjs (wpAdvisories) — the WordPress core,

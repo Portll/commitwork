@@ -69,6 +69,21 @@
    "draftedBy": "qwen/qwen3.8-27b (qwen-night batch 47, m4, round 1)",
    "accepted": "2026-09-30"
   },
+  "actionsTransitive": {
+   "source": "synthetic",
+   "why": "the lane reads a live target (egress github), not the repository",
+   "check": "actions-transitive",
+   "tools": [
+    "node",
+    "gh"
+   ],
+   "files": [
+    "actions-transitive.json",
+    "actions-transitive.json.exit"
+   ],
+   "draftedBy": "bin/actions-transitive.mjs over a seed workflow, gh answered by a local stub",
+   "accepted": "2026-12-17"
+  },
   "agentConfig": {
    "source": "real",
    "check": "agent-config",
@@ -191,6 +206,19 @@
    "draftedBy": "hand-written seed with replayed history, 2026-10-04",
    "accepted": "2026-10-04"
   },
+  "configKeys": {
+   "source": "real",
+   "check": "config-keys",
+   "tools": [
+    "node"
+   ],
+   "files": [
+    "config-keys.json",
+    "config-keys.json.exit"
+   ],
+   "draftedBy": "hand-written seed, 2026-12-17",
+   "accepted": "2026-12-17"
+  },
   "cspm": {
    "source": "synthetic",
    "check": "cspm-github",
@@ -259,6 +287,19 @@
    ],
    "draftedBy": "qwen/qwen3.8-27b (qwen-night batch 47, m4, round 2r)",
    "accepted": "2026-09-30"
+  },
+  "depsExist": {
+   "source": "real",
+   "check": "deps-exist",
+   "tools": [
+    "node"
+   ],
+   "files": [
+    "deps-exist.json",
+    "deps-exist.json.exit"
+   ],
+   "draftedBy": "synthetic seed: invented cw-fixture package names against a file:// registry mirror (CW_DEPS_EXIST_NPM_URL), CW_NOW pinned; no registry was contacted",
+   "accepted": "2026-12-17"
   },
   "depsGo": {
    "source": "real",
@@ -403,6 +444,20 @@
    ],
    "draftedBy": "qwen/qwen3.8-27b (qwen-night batch 47, local, round 2)",
    "accepted": "2026-09-30"
+  },
+  "gateWeakening": {
+   "source": "real",
+   "check": "gate-weakening",
+   "tools": [
+    "node",
+    "git"
+   ],
+   "files": [
+    "gate-weakening.json",
+    "gate-weakening.json.exit"
+   ],
+   "draftedBy": "hand-written seed with replayed history, 2026-12-17",
+   "accepted": "2026-12-17"
   },
   "gradleWrapper": {
    "source": "real",

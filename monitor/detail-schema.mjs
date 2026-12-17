@@ -622,6 +622,15 @@ export const ROW_SCHEMAS = Object.freeze({
     identity: ['rule', 'file', 'package'],
     note: 'One row per resolved package found in an operator-supplied malware list by bin/malware-list.mjs: listed-malware (crit), listed-protestware (high), listed-telemetry (low), and listed-other for a list reason the lane does not know, kept with no severity. `file` is the lockfile, never a source path. The list is the operator\'s own (by default ~/.commitwork/malware-lists/); commitwork ships and fetches none, and the lane records each list by entry count and SHA-256. Not added to headline totals: deps-osv\'s MAL- rows answer the same question. Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.',
   },
+  depsExist: {
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Manifest'], ['ecosystem', 'str', 'Ecosystem'], ['package', 'str', 'Package'],
+      ['version', 'str', 'Version'], ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['file', 'ecosystem', 'package', 'version', 'rule'],
+    // (rule, manifest, ecosystem, package, version) is the place: no line, because a manifest
+    // re-serialised by an install moves every entry and none of them changed.
+    identity: ['rule', 'file', 'ecosystem', 'package', 'version'],
+    note: 'One row per dependency that its public registry does not hold, by bin/deps-exist.mjs: dep-not-in-registry (high, the registry answered 404 for the name), dep-version-unpublished (high, the package exists and the locked or exact version does not), dep-version-very-new (low, published inside CW_DEPS_EXIST_MIN_AGE_HOURS, default 72). `file` is the manifest or lockfile that names the package. Packages resolved from another registry, index, git or path are not rows; lookups with no answer (offline, timeout, 429) are counted as unmeasured beside the rows and make the read partial, never clean. Rows whose path lies under a nested agent worktree (a WORKTREE_ROOTS entry in monitor/worktree-paths.mjs) are set aside under `worktrees`, severity intact, and are not in these counts.',
+  },
   depsContent: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Lockfile key'], ['package', 'str', 'Package'],
       ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
@@ -647,7 +656,7 @@ export const ROW_SCHEMAS = Object.freeze({
       ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
     sort: ['file', 'rule', 'key', 'message'],
     identity: ['rule', 'file', 'key'],
-    note: 'One row per agent-configuration finding in the scanned repository: an MCP server on a non-loopback host, one that shells out, or one whose host or binary is resolved from an environment variable at run time (mcp-host-from-env); a hook that fetches from the network or evaluates inline code; a hook whose command names a script in the tree and that script, read, fetches, pipes into a shell or reads a credential path (hook-script-content — a script outside the tree or unreadable is counted in summary.unreadableHookScripts, never judged clean; read for settings files and every file a settings include reaches); a fenced bash/sh block in a .claude/commands/ prompt that does the same (command-file-shell); a permission grant broad enough to be no bound at all; a Bash grant beside no permissions.deny entry covering credential reads (permissions-deny-missing, low); or an env value shaped like a credential. `key` names the server, hook event, permission entry or env KEY — the configured value is withheld by design. `cwe` is the rule\'s own declaration (RULE_CWE in bin/agent-config.mjs). A config file the scanned configuration includes (its `include` array, followed inside the tree only) is judged by the same rules and its rows carry its own path. Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.',
+    note: 'One row per agent-configuration finding in the scanned repository: an MCP server on a non-loopback host, one that shells out, or one whose host or binary is resolved from an environment variable at run time (mcp-host-from-env); a hook that fetches from the network or evaluates inline code; a hook whose command names a script in the tree and that script, read, fetches, pipes into a shell or reads a credential path (hook-script-content — a script outside the tree or unreadable is counted in summary.unreadableHookScripts, never judged clean; read for settings files and every file a settings include reaches); a fenced bash/sh block in a .claude/commands/ prompt that does the same (command-file-shell); a permission grant broad enough to be no bound at all; a Bash grant beside no permissions.deny entry covering credential reads (permissions-deny-missing, low); or an env value shaped like a credential. `key` names the server, hook event, permission entry or env KEY — the configured value is withheld by design. `cwe` is the rule\'s own declaration (RULE_CWE in bin/agent-config.mjs). A config file the scanned configuration includes (its `include` array, followed inside the tree only) is judged by the same rules and its rows carry its own path. Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts. agent-self-edit rows come from the repository\'s git history, not its tree: a machine-authored commit that changed an agent config, hook, command or instruction file; `key` is that commit\'s sha and `file` the path it changed, the severity is the row\'s own (high widening, med otherwise, low under an authorized-by marker), and no subject, body, name or email is carried.',
   },
   commitVelocity: {
     // `file` carries the author identity the burst belongs to; there is no line, and no file content
@@ -657,6 +666,15 @@ export const ROW_SCHEMAS = Object.freeze({
     sort: ['rule', 'file', 'message'],
     identity: ['rule', 'file'],
     note: 'One row per author whose commit, CI-file or credential-file edit rate crossed a per-hour threshold no human sustains — the machine-speed signal the July 2026 intrusion buried in routine noise. Metadata only: author, timestamp and changed-path classes, never file content. `cwe` is CWE-799 (improper control of interaction frequency). Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.',
+  },
+  gateWeakening: {
+    // `file` is the file the weakening change touched; `sha` the commit that made it. A sha never
+    // moves, so (rule, file, sha) is the place. No line, by the house rule.
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['sha', 'str', 'Commit'],
+      ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['sha', 'file', 'rule'],
+    identity: ['rule', 'file', 'sha'],
+    note: 'One row per file x rule x commit over the last N commits where a change weakened a check: a test file deleted, renamed out of the test paths or emptied to zero test cases (test-file-deleted), a skip or focus marker added (test-skip-added), assertions removed from a test file while non-test code changed in the same commit (assertion-count-drop, low), a workflow step allowed to fail by continue-on-error or a trailing || true (ci-continue-on-error), a workflow job gated off by if: false or its matrix narrowed (ci-job-disabled), or a coverage threshold or required review count lowered or removed (threshold-lowered). `message` carries counts and marker names only — never a subject, body, name or email — so the change is read with `git show <sha> -- <file>`. `cwe` is the lane\'s own table (CWE-693 for removed or lowered checks, CWE-561 for a skipped test that stays as dead code, CWE-390 for a failure detected and discarded). Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.',
   },
   modelArtefacts: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['line', 'int', 'Line'],
@@ -738,9 +756,26 @@ export const ROW_SCHEMAS = Object.freeze({
   actionsHealth: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Workflow'], ['sev', 'sev', 'Severity'], ['message', 'text', 'Detail']],
     sort: ['file', 'rule'],
-    // (rule, workflow) is the place: a red streak is one finding however long it grows.
+    // (rule, workflow) is the place: a red streak is one finding however long it grows; an orphaned
+    // required check's file is branch-protection/<branch>:<check>, which a git branch name cannot make ambiguous.
     identity: ['rule', 'file'],
-    note: 'One row per rule×workflow from bin/actions-health.mjs, read through gh api: a workflow whose last runs on the default branch all failed (ci-red-streak) and, once per repository, jobs Actions refused to start (ci-never-started, file .github/workflows). A void report (no github.com origin, no gh, no access, no runs) is a lane that did not measure, never a clean zero.',
+    note: 'One row per rule×workflow from bin/actions-health.mjs, read through gh api: a workflow whose last runs on the default branch all failed (ci-red-streak) and, once per repository, jobs Actions refused to start (ci-never-started, file .github/workflows), and a status check a protected branch requires that no workflow can produce (required-check-orphan, file branch-protection/<branch>:<check>, so a check keeps its finding however the workflows move). A void report (no github.com origin, no gh, no access, no runs) is a lane that did not measure, never a clean zero.',
+  },
+  configKeys: {
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['key', 'str', 'Key'], ['pointer', 'str', 'Pointer'],
+      ['suggestion', 'str', 'Did you mean'], ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['file', 'rule', 'pointer'],
+    // (rule, file, pointer) is the place: a key keeps its finding when lines above it move.
+    identity: ['rule', 'file', 'pointer'],
+    note: 'One row per configuration key the consuming tool does not recognise, from bin/config-keys.mjs: config-unknown-key-workflow (med) for GitHub Actions workflows at every level the walk reads (top level, on: events and filters, jobs, steps, permissions and the mappings under them), config-unknown-key-dependabot (med) for .github/dependabot.yml, config-unknown-key-tsconfig (med) for tsconfig/jsconfig compilerOptions and near-miss top-level keys, and config-unknown-key-package (low) for package.json top-level keys. All CWE-1188: the setting falls back to the tool\'s default. `key` is the key name as written and `pointer` its JSON pointer; `suggestion` is the nearest known key within two edits, when there is one. Never a configured value. A file that did not parse makes the read partial, so a zero beside it is a floor, not a clean result.',
+  },
+  actionsTransitive: {
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Workflow'], ['chain', 'text', 'Chain'], ['sev', 'sev', 'Severity'],
+      ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['file', 'rule', 'chain'],
+    // (rule, file, chain) is the place: the chain of uses: references from the repository's own file down.
+    identity: ['rule', 'file', 'chain'],
+    note: 'One row per rule×file×chain from bin/actions-transitive.mjs, which fetches the action.yml of every owner/repo@ref the repository\'s workflows and action files name, through gh api, and walks composite actions to a depth cap: a nested uses: pinned to a tag or branch rather than a full commit SHA (transitive-unpinned-uses), a docker image by tag rather than digest (transitive-docker-unpinned), runs.using node12 or node16 (transitive-node-eol), and the cap reached with more to follow (transitive-depth-exceeded). `chain` runs from the uses: line in `file` down to the reference the row is about, joined with >. An unmeasured branch (404, 403, rate limit, no gh) is declared as a partial read; nothing fetched is a void, never a clean zero.',
   },
   testHermetic: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Test binary'], ['test', 'str', 'Test'], ['sev', 'sev', 'Severity'], ['message', 'text', 'Detail']],

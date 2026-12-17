@@ -1,0 +1,310 @@
+# Class rules: a response that carries more than the caller should see (taxonomy cell REVERSE·B6).
+#
+# Data meant to stay on the server flows back out through a response: a password hash, a salt, a
+# reset token or an SSN read off a record, a whole user record returned as it came from the ORM,
+# or a stack trace. Each rule is intra-procedural taint (no interfile), so it sees a flow only within
+# one function. Explicit field selection (pick, omit, select:, a DTO or serializer, to_dict with
+# exclude) and reading one non-sensitive field off the record both end the flow.
+#
+# Overlap with manifests/semgrep-classes/error-disclosure.yaml: its cw-web-error-detail-in-response
+# rule already reports `err.stack` in a JavaScript response, but that pack is loaded only by the
+# Semgrep `sast` lane, which is off by default since 2026-12-15, not by sast-opengrep. The two
+# stack-trace rules below are therefore the minimal stack-only shape copied here, plus Python's
+# traceback.format_exc(), which no pack covers. Loaded only by the sast-opengrep lane.
+
+rules:
+  - id: cw-response-sensitive-field-js
+    mode: taint
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      A password hash, salt, secret, token or SSN, or a whole user record as the ORM returned it,
+      reaches a response. Send an explicit set of fields (pick them, select them in the query, or
+      map the record to a response type) and keep the rest on the server.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-200: Exposure of Sensitive Information to an Unauthorized Actor", "CWE-213: Exposure of Sensitive Information Due to Incompatible Policies"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: response-overexposure
+      taxonomy: "REVERSE·B6"
+    options:
+      taint_assume_safe_comparisons: true
+      taint_assume_safe_booleans: true
+      taint_assume_safe_numbers: true
+    paths:
+      exclude: &test-paths
+        - '*.test.*'
+        - '*.spec.*'
+        - '*_test.*'
+        - 'test_*.py'
+        - 'conftest.py'
+        - '*.mock.*'
+        - '**/test/**'
+        - '**/tests/**'
+        - '**/__tests__/**'
+        - '**/__mocks__/**'
+        - '**/mocks/**'
+        - '**/e2e/**'
+        - '**/fixtures/**'
+        - '**/node_modules/**'
+        - '**/vendor/**'
+    pattern-sources:
+      # a field that is sensitive on any object
+      - patterns:
+          - pattern: $X.$F
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?i:password|passwd|password_?hash|hashed_?password|pass_?hash|salt|password_?salt|ssn|social_?security(?:_?number)?|totp_?secret|otp_?secret|mfa_?secret|two_?factor_?secret|reset_?token|password_?reset_?token)$'
+      # a field that is sensitive on a user-like record
+      - patterns:
+          - pattern: $O.$F
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?i:hash|token|secret|api_?key|access_?token|refresh_?token|private_?key|client_?secret)$'
+          - metavariable-regex:
+              metavariable: $O
+              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person|owner|author)s?$'
+      # a whole user-like record from the ORM, unless the query itself names the fields
+      - patterns:
+          - pattern: $M.$FIND(...)
+          - metavariable-regex:
+              metavariable: $FIND
+              regex: '^(?:findOne|findById|findUnique|findUniqueOrThrow|findFirst|findFirstOrThrow|findByPk|findOneBy|findOneByOrFail|findOneOrFail)$'
+          - metavariable-regex:
+              metavariable: $M
+              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person)s?(?:repo|repository|model|service)?$'
+          - pattern-not: '$M.$FIND({..., select: $SEL, ...})'
+          - pattern-not: '$M.$FIND({..., attributes: $ATTR, ...})'
+          # a mongoose projection or a sequelize options object as the second argument
+          - pattern-not: $M.$FIND($Q, $PROJ, ...)
+    pattern-sanitizers:
+      # reading one non-sensitive field off the record
+      - patterns:
+          - pattern: $U.$F
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?!(?i:password|passwd|password_?hash|hashed_?password|pass_?hash|salt|password_?salt|ssn|social_?security(?:_?number)?|totp_?secret|otp_?secret|mfa_?secret|two_?factor_?secret|reset_?token|password_?reset_?token|hash|token|secret|api_?key|access_?token|refresh_?token|private_?key|client_?secret|toObject|get|lean|dataValues|_doc|values|getDataValue|populate|then)$)\w+$'
+      # explicit field picking
+      - patterns:
+          - pattern: $FN(...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: '^(?:_\.|lodash\.)?(?:pick|omit)$'
+      - pattern: $Q.select(...)
+      - pattern: $X.toJSON(...)
+      # a DTO, presenter or serializer
+      - patterns:
+          - pattern: $FN(...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: '(?:^|\.)(?i:to_?public\w*|to_?safe\w*|to_?dto|to_?response|sanitiz\w*user|serializ\w*|present\w*|redact\w*)$'
+      - patterns:
+          - pattern: new $C(...)
+          - metavariable-regex:
+              metavariable: $C
+              # a response type, not the Response constructor itself (that is a sink)
+              regex: '^(?!(?:Next)?Response$)\w*(?:Dto|DTO|View|Serializer|Presenter|Response|Public\w*)$'
+      - pattern: plainToInstance(...)
+      - pattern: plainToClass(...)
+      # comparing a secret is not sending it
+      - patterns:
+          - pattern: $FN(...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: '(?:^|\.)(?i:compare|compareSync|verify|timingSafeEqual|safeEqual|checkPassword|verifyPassword)$'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $RES.json($X, ...)
+              - pattern: $RES.send($X)
+          - metavariable-regex:
+              metavariable: $RES
+              regex: '^(?:(?i:res|resp|response|reply)\b|c$)'
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - pattern: Response.json($X, ...)
+              - pattern: NextResponse.json($X, ...)
+              - pattern: new Response($X, ...)
+              - pattern: ctx.body = $X
+          - focus-metavariable: $X
+
+  - id: cw-response-sensitive-field-py
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A password hash, salt, secret, token or SSN, or a whole user record as the ORM returned it,
+      reaches a response. Send an explicit set of fields (a serializer or schema, or to_dict /
+      model_to_dict with exclude or fields) and keep the rest on the server.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-200: Exposure of Sensitive Information to an Unauthorized Actor", "CWE-213: Exposure of Sensitive Information Due to Incompatible Policies"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: response-overexposure
+      taxonomy: "REVERSE·B6"
+    options:
+      taint_assume_safe_comparisons: true
+      taint_assume_safe_booleans: true
+      taint_assume_safe_numbers: true
+    paths:
+      exclude: *test-paths
+    pattern-sources:
+      - patterns:
+          - pattern: $X.$F
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?i:password|passwd|password_?hash|hashed_?password|pass_?hash|salt|password_?salt|ssn|social_?security(?:_?number)?|totp_?secret|otp_?secret|mfa_?secret|two_?factor_?secret|reset_?token|password_?reset_?token)$'
+      - patterns:
+          - pattern: $X[$K]
+          - metavariable-regex:
+              metavariable: $K
+              regex: '^[''"](?i:password|passwd|password_?hash|hashed_?password|pass_?hash|salt|password_?salt|ssn|social_?security(?:_?number)?|totp_?secret|otp_?secret|mfa_?secret|two_?factor_?secret|reset_?token|password_?reset_?token)[''"]$'
+      - patterns:
+          - pattern: $O.$F
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?i:hash|token|secret|api_?key|access_?token|refresh_?token|private_?key|client_?secret)$'
+          - metavariable-regex:
+              metavariable: $O
+              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person|owner|author)s?$'
+      - patterns:
+          - pattern-either:
+              - pattern: get_object_or_404($M, ...)
+              - pattern: $M.objects.get(...)
+              - pattern: $M.objects.filter(...).first()
+              - pattern: $M.query.get(...)
+              - pattern: $M.query.get_or_404(...)
+              - pattern: $M.query.filter_by(...).first()
+              - pattern: $M.query.filter(...).first()
+          - metavariable-regex:
+              metavariable: $M
+              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person)s?$'
+      - patterns:
+          - pattern: $S.get($M, ...)
+          - metavariable-regex:
+              metavariable: $S
+              regex: '(?i)session$'
+          - metavariable-regex:
+              metavariable: $M
+              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person)s?$'
+    pattern-sanitizers:
+      - patterns:
+          - pattern: $U.$F
+          - metavariable-regex:
+              metavariable: $F
+              regex: '^(?!(?i:password|passwd|password_?hash|hashed_?password|pass_?hash|salt|password_?salt|ssn|social_?security(?:_?number)?|totp_?secret|otp_?secret|mfa_?secret|two_?factor_?secret|reset_?token|password_?reset_?token|hash|token|secret|api_?key|access_?token|refresh_?token|private_?key|client_?secret|to_dict|as_dict|_asdict|__dict__|dict|model_dump|model_dump_json|json|values|items|get)$)\w+$'
+      - pattern: $X.to_dict(..., exclude=$E, ...)
+      - pattern: $X.to_dict(..., only=$E, ...)
+      - pattern: $X.to_dict(..., rules=$E, ...)
+      - pattern: model_to_dict($X, ..., exclude=$E, ...)
+      - pattern: model_to_dict($X, ..., fields=$E, ...)
+      - pattern: $X.model_dump(..., exclude=$E, ...)
+      - pattern: $X.model_dump(..., include=$E, ...)
+      - pattern: $X.dict(..., exclude=$E, ...)
+      - pattern: $X.dict(..., include=$E, ...)
+      - pattern: $S.dump(...)
+      - pattern: $C.from_orm(...)
+      - pattern: $C.model_validate(...)
+      - patterns:
+          - pattern: $C(...)
+          - metavariable-regex:
+              metavariable: $C
+              regex: '(?:^|\.)\w*(?:Serializer|Schema|Out|Public|Dto|DTO)$'
+      - patterns:
+          - pattern: $FN(...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: '(?:^|\.)(?i:check_password|check_password_hash|verify|verify_password|compare_digest)$'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: jsonify($X, ...)
+              - pattern: JsonResponse($X, ...)
+              - pattern: JSONResponse($X, ...)
+              - pattern: JSONResponse(content=$X, ...)
+              - pattern: Response($X, ...)
+              - pattern: make_response($X, ...)
+          - focus-metavariable: $X
+
+  - id: cw-response-stack-trace-js
+    mode: taint
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      An error's stack trace reaches a response. It names files, functions, line numbers and the
+      libraries in use. Log the stack and answer with a fixed message.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-209: Generation of Error Message Containing Sensitive Information"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: response-overexposure
+      taxonomy: "REVERSE·B6"
+    paths:
+      exclude: *test-paths
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: $E.stack
+              - pattern: util.inspect($E, ...)
+          - metavariable-regex:
+              metavariable: $E
+              regex: '^(?:e|err|error|ex|exc|exception|cause|\w+Error|\w+Err)$'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $RES.json($X, ...)
+              - pattern: $RES.send($X)
+          - metavariable-regex:
+              metavariable: $RES
+              regex: '^(?:(?i:res|resp|response|reply)\b|c$)'
+          - focus-metavariable: $X
+      - patterns:
+          - pattern-either:
+              - pattern: Response.json($X, ...)
+              - pattern: NextResponse.json($X, ...)
+              - pattern: new Response($X, ...)
+              - pattern: ctx.body = $X
+          - focus-metavariable: $X
+
+  - id: cw-response-stack-trace-py
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A formatted traceback reaches a response. It names files, functions, line numbers and the
+      libraries in use. Log the traceback and answer with a fixed message.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-209: Generation of Error Message Containing Sensitive Information"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: response-overexposure
+      taxonomy: "REVERSE·B6"
+    paths:
+      exclude: *test-paths
+    pattern-sources:
+      - pattern: traceback.format_exc(...)
+      - pattern: traceback.format_exception(...)
+      - pattern: traceback.format_tb(...)
+      - pattern: traceback.format_stack(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: jsonify($X, ...)
+              - pattern: JsonResponse($X, ...)
+              - pattern: JSONResponse($X, ...)
+              - pattern: JSONResponse(content=$X, ...)
+              - pattern: Response($X, ...)
+              - pattern: make_response($X, ...)
+              - pattern: HTTPException(..., detail=$X, ...)
+              - pattern: abort($C, $X, ...)
+              - pattern: abort($C, description=$X, ...)
+          - focus-metavariable: $X
