@@ -61,7 +61,7 @@ rules:
           - pattern: $F(...)
           - metavariable-regex:
               metavariable: $F
-              regex: '^(?:.*\.)?(?:\w*(?:To|For|Error)Code|code(?:For|To)\w*|classify\w*|human\w*|lookup\w*|known\w*|\w*ErrorText|\w*MessageFor|messageFor\w*)$'
+              regex: '^(?:.*\.)?(?:\w*(?:To|For|Error)Code|code(?:For|To)\w*|classify\w*|human\w*|lookup\w*|known\w*|\w*ErrorText|\w*ErrorReason|\w*MessageFor|messageFor\w*)$'
       - patterns:
           - pattern-either:
               - pattern: $T[$X]
