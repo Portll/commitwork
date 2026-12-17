@@ -99,6 +99,7 @@ export const SCANNER_CHECKS = Object.freeze({
   actionsGaps: 'actions-gaps',
   actionsHealth: 'actions-health',
   configKeys: 'config-keys',
+  actionsTransitive: 'actions-transitive',
   testHermetic: 'test-hermetic',
   jacksonCaseInsensitive: 'jackson-caseinsensitive-guard',
 });

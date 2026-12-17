@@ -90,6 +90,7 @@ const HELPER = {
   'tree-integrity': ['bin/tree-integrity.mjs', LITERAL],
   'wp-integrity': ['bin/wp-integrity.mjs', LITERAL],
   'wp-authz': ['bin/wp-authz.mjs', DOTDIRS],
+  'actions-transitive': ['bin/actions-transitive.mjs', SHARED_LIST],
   'wp-advisories': ['bin/wp-advisories.mjs', [/import \{ skipDirs[^}]*\} from '\.\/wp-integrity\.mjs'/]],
   'stub-detect': ['bin/stub-detect.mjs', [/name === 'worktrees' && /, /'\.git'/]],
   'vendor-scan': ['bin/vendor-scan.mjs', [/e\.name === '\.claude'/, /'\.git'/]],

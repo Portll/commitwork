@@ -47,6 +47,8 @@ export const LANE_SECTION = Object.freeze({
   actionsHealth: 'other',
   // reads configuration files without running anything
   configKeys: 'static',
+  // reads third-party action.yml files without running anything
+  actionsTransitive: 'static',
   // runs the test suite
   testHermetic: 'dynamic',
   // reads Java and Spring config without running anything

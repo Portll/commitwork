@@ -1,0 +1,94 @@
+{
+  "tool": "actions-transitive",
+  "summary": {
+    "findings": 3,
+    "byRule": {
+      "transitive-docker-unpinned": 1,
+      "transitive-node-eol": 1,
+      "transitive-unpinned-uses": 1
+    },
+    "filesScanned": 3,
+    "maxDepth": 3,
+    "workflowsDir": true,
+    "workflowFiles": 1,
+    "actionFiles": 0,
+    "topLevelRefs": 2,
+    "topLevelDistinct": 2,
+    "topLevelShaPinned": 2,
+    "actionsWalked": 3,
+    "actions": [
+      {
+        "action": "example-org/container-lint",
+        "sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "file": "action.yml",
+        "kind": "docker",
+        "using": "docker",
+        "image": "docker://example/linter:1.4"
+      },
+      {
+        "action": "example-org/setup-toolchain",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "file": "action.yml",
+        "kind": "composite",
+        "using": "composite"
+      },
+      {
+        "action": "example-vendor/cache-tool",
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "file": "action.yml",
+        "kind": "javascript",
+        "using": "node16"
+      }
+    ],
+    "localInComposite": 0,
+    "reusableWorkflowsNotWalked": 0,
+    "dynamicNotWalked": 0,
+    "dockerfileImages": 0,
+    "unrecognisedUses": 0,
+    "staleRefs": 0,
+    "unmeasured": 0,
+    "unmeasuredBranches": [],
+    "unparseable": 0,
+    "unparseableFiles": [],
+    "unreadable": 0,
+    "unreadableFiles": [],
+    "void": false
+  },
+  "findings": [
+    {
+      "rule": "transitive-docker-unpinned",
+      "path": ".github/workflows/ci.yml",
+      "sev": "high",
+      "cwe": "CWE-829",
+      "chain": [
+        "example-org/container-lint@cccccccccccccccccccccccccccccccccccccccc"
+      ],
+      "topLevelSha": true,
+      "detail": "example-org/container-lint@cccccccccccccccccccccccccccccccccccccccc runs the image example/linter:1.4, a tag its publisher can repoint; pin it by @sha256 digest"
+    },
+    {
+      "rule": "transitive-node-eol",
+      "path": ".github/workflows/ci.yml",
+      "sev": "low",
+      "cwe": "CWE-1104",
+      "chain": [
+        "example-org/setup-toolchain@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "example-vendor/cache-tool@v3"
+      ],
+      "topLevelSha": true,
+      "detail": "example-vendor/cache-tool@v3 runs on node16, a Node.js line past end of life; the runner forces it onto a newer Node or refuses it"
+    },
+    {
+      "rule": "transitive-unpinned-uses",
+      "path": ".github/workflows/ci.yml",
+      "sev": "high",
+      "cwe": "CWE-829",
+      "chain": [
+        "example-org/setup-toolchain@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "example-vendor/cache-tool@v3"
+      ],
+      "topLevelSha": true,
+      "detail": "example-org/setup-toolchain@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa calls example-vendor/cache-tool@v3, pinned to v3 rather than a 40-character commit SHA, so its owner can repoint what runs even though the top-level reference is SHA-pinned"
+    }
+  ]
+}

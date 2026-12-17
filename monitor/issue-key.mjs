@@ -167,6 +167,8 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   // A setting that is not in force because its key was misspelt is a control that is off: 'S',
   // as actionsGaps is for the same workflow files.
   configKeys: 'S',
+  // a mutable pin inside a third-party action is the same CI surface, one hop further out
+  actionsTransitive: 'S',
   testHermetic: 'F',
   // a toggle that makes a known CVE reachable is attack surface
   jacksonCaseInsensitive: 'S',

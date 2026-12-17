@@ -106,6 +106,7 @@ export const SCANNER_LABELS = Object.freeze({
   actionsGaps: 'CI gaps · self-hosted runners, triggering-head checkouts, absent permissions',
   actionsHealth: 'CI health · red streaks, jobs never started, billed minutes, orphaned required checks',
   configKeys: 'Config keys · workflow, dependabot, package.json and tsconfig keys the tool does not read',
+  actionsTransitive: 'CI transitive · nested tag pins, docker images by tag, EOL Node inside third-party actions',
   testHermetic: 'Hermetic tests · cargo test on an empty home, disk headroom',
   jacksonCaseInsensitive: 'Config guard · Jackson case-insensitive properties (CVE-2026-54515)',
 });
@@ -289,6 +290,9 @@ export const LANE_KINDS = Object.freeze({
   // and zizmor may reject the same workflow, but neither reads dependabot.yml, package.json or
   // tsconfig, and neither names the key with its nearest known spelling.
   configKeys: lane(P),
+  // posture, additive: a mutable pin inside a third-party action is a state of the CI supply chain.
+  // actions-gaps and zizmor read only the repository's own files, so nothing here is counted twice.
+  actionsTransitive: lane(P),
   // hygiene, not a vulnerability: runs repo code (cargo test) to find real defects.
   testHermetic: lane(H, 'not-a-vulnerability'),
   // posture, additive: the state of the one control keeping CVE-2026-54515 unreachable. depsJvm

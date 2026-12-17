@@ -769,6 +769,14 @@ export const ROW_SCHEMAS = Object.freeze({
     identity: ['rule', 'file', 'pointer'],
     note: 'One row per configuration key the consuming tool does not recognise, from bin/config-keys.mjs: config-unknown-key-workflow (med) for GitHub Actions workflows at every level the walk reads (top level, on: events and filters, jobs, steps, permissions and the mappings under them), config-unknown-key-dependabot (med) for .github/dependabot.yml, config-unknown-key-tsconfig (med) for tsconfig/jsconfig compilerOptions and near-miss top-level keys, and config-unknown-key-package (low) for package.json top-level keys. All CWE-1188: the setting falls back to the tool\'s default. `key` is the key name as written and `pointer` its JSON pointer; `suggestion` is the nearest known key within two edits, when there is one. Never a configured value. A file that did not parse makes the read partial, so a zero beside it is a floor, not a clean result.',
   },
+  actionsTransitive: {
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Workflow'], ['chain', 'text', 'Chain'], ['sev', 'sev', 'Severity'],
+      ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['file', 'rule', 'chain'],
+    // (rule, file, chain) is the place: the chain of uses: references from the repository's own file down.
+    identity: ['rule', 'file', 'chain'],
+    note: 'One row per rule×file×chain from bin/actions-transitive.mjs, which fetches the action.yml of every owner/repo@ref the repository\'s workflows and action files name, through gh api, and walks composite actions to a depth cap: a nested uses: pinned to a tag or branch rather than a full commit SHA (transitive-unpinned-uses), a docker image by tag rather than digest (transitive-docker-unpinned), runs.using node12 or node16 (transitive-node-eol), and the cap reached with more to follow (transitive-depth-exceeded). `chain` runs from the uses: line in `file` down to the reference the row is about, joined with >. An unmeasured branch (404, 403, rate limit, no gh) is declared as a partial read; nothing fetched is a void, never a clean zero.',
+  },
   testHermetic: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Test binary'], ['test', 'str', 'Test'], ['sev', 'sev', 'Severity'], ['message', 'text', 'Detail']],
     sort: ['file', 'test', 'rule'],

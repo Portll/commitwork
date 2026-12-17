@@ -62,7 +62,7 @@ import { _clippyCounts, _hlintCounts, _joernScanCounts, _bearerCounts, _sobelowC
 import { _cargoAuditCounts, _bundlerAuditCounts, _trivyCounts, _malCounts, _govulnCounts, _gradleWrapperCounts, _depscanCounts, _guarddogCounts, _retireDetail, _depsContentCounts, _malwareListCounts, _depsExistCounts, _wpIntegrityCounts, _wpAdvisoriesCounts } from './extractors/supply-chain.mjs';
 import { _socketCounts, _socketAlertCount, _socketAlertRows } from './extractors/socket.mjs';
 import { _trufflehogCounts, _gitleaksCounts, _weakRandomCounts } from './extractors/secrets.mjs';
-import { _hadolintCounts, _tlsHeaderCounts, _testsslCounts, _cspmCounts, _scorecardCounts, _actionsGapsCounts, _actionsHealthCounts, _testHermeticCounts, _jacksonGuardCounts, _configKeysCounts, zizmorSev } from './extractors/posture.mjs';
+import { _hadolintCounts, _tlsHeaderCounts, _testsslCounts, _cspmCounts, _scorecardCounts, _actionsGapsCounts, _actionsHealthCounts, _actionsTransitiveCounts, _testHermeticCounts, _jacksonGuardCounts, _configKeysCounts, zizmorSev } from './extractors/posture.mjs';
 import { _nucleiCounts, _schemathesisCounts, _bolaCounts } from './extractors/dast.mjs';
 import { _vendorCounts, _stubCounts, _minifyCounts, _modelArtefactsCounts, _webshellCounts, _logEvidenceCounts, _yaraWitnessCounts, _treeIntegrityCounts } from './extractors/tree-contents.mjs';
 import { _agentInstructionsCounts, _agentConfigCounts } from './extractors/agent-surface.mjs';
@@ -289,6 +289,8 @@ const SCANNER_SPECS = [
   // Configuration keys the consuming tool does not read: workflows, dependabot.yml, package.json,
   // tsconfig compilerOptions. No other lane compares a config file's keys with the tool's own set.
   ['configKeys', 'config-keys', (d) => _configKeysCounts(d, 'config-keys.json')],
+  // The third-party action.yml files the repository's own actions pull in; no other lane opens them.
+  ['actionsTransitive', 'actions-transitive', (d) => _actionsTransitiveCounts(d, 'actions-transitive.json')],
   ['testHermetic', 'test-hermetic', (d) => _testHermeticCounts(d, 'test-hermetic.json')],
   // The one control keeping a medium jackson-databind CVE unreachable. Without a category a
   // violation reaches no total and no issue.
@@ -342,5 +344,5 @@ export {
   _tlsHeaderCounts, _testsslCounts, _cspmCounts, _scorecardCounts, _depscanCounts, _gradleWrapperCounts, _schemathesisCounts, _gitleaksCounts, _guarddogCounts,
   SCANNER_SPECS, _a11yCounts, _stubCounts, _minifyCounts, _bolaCounts, _socketAlertRows,
   _toolProvenance, _vendorCounts, _depsContentCounts, _malwareListCounts, _depsExistCounts, _agentInstructionsCounts, _commitProvenanceCounts, _agentConfigCounts, _modelArtefactsCounts, _webshellCounts, _logEvidenceCounts, _yaraWitnessCounts, _treeIntegrityCounts, _commitVelocityCounts, _gateWeakeningCounts, _wpIntegrityCounts, _wpAdvisoriesCounts, _wpAuthzCounts,
-  _actionsGapsCounts, _actionsHealthCounts, _testHermeticCounts, _jacksonGuardCounts, _configKeysCounts, zizmorSev,
+  _actionsGapsCounts, _actionsHealthCounts, _actionsTransitiveCounts, _testHermeticCounts, _jacksonGuardCounts, _configKeysCounts, zizmorSev,
 };

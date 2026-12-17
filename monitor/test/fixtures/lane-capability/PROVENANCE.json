@@ -69,6 +69,21 @@
    "draftedBy": "qwen/qwen3.8-27b (qwen-night batch 47, m4, round 1)",
    "accepted": "2026-09-30"
   },
+  "actionsTransitive": {
+   "source": "synthetic",
+   "why": "the lane reads a live target (egress github), not the repository",
+   "check": "actions-transitive",
+   "tools": [
+    "node",
+    "gh"
+   ],
+   "files": [
+    "actions-transitive.json",
+    "actions-transitive.json.exit"
+   ],
+   "draftedBy": "bin/actions-transitive.mjs over a seed workflow, gh answered by a local stub",
+   "accepted": "2026-12-17"
+  },
   "agentConfig": {
    "source": "real",
    "check": "agent-config",

@@ -1760,6 +1760,22 @@
       "note": "Read-only through gh api from the repository origin: repos, actions/runs and actions/runs/{id}/jobs. The API is the ground truth for what ran and what it cost, hence tier 1. Weighted minutes follow GitHub billing (each job rounded up to a minute; Linux 1x, Windows 2x, macOS 10x; public repositories and self-hosted runners free) and are a sample of the newest runs, never a monthly total. No github.com origin, no gh, or no access is a void row. required-check-orphan compares the required status checks (rulesets, then classic protection) with names derived statically from .github/workflows; a job name that cannot be settled statically covers its literal prefix, and checks pinned to or reported by another app are recorded as not applicable. Neither protection endpoint readable puts that rule in summary.unmeasured while the others stand."
     },
     {
+      "check": "actions-transitive",
+      "name": "Actions transitive — the actions a repository's actions use",
+      "type": "posture",
+      "sourceKind": "config",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [
+        "ci-workflow-injection"
+      ],
+      "ruleIds": [
+        "transitive-unpinned-uses", "transitive-docker-unpinned", "transitive-node-eol", "transitive-depth-exceeded"
+      ],
+      "escalates": "Escalate transitive-unpinned-uses and transitive-docker-unpinned first where chain[0] runs in a job that holds secrets, id-token: write or a write token: the repository's SHA pin on the top-level action is immutable, but the tag or image tag inside it is not, so whoever controls the nested action decides what runs there. A finding under a tag-pinned top level is the same risk one hop further out. transitive-node-eol is upkeep, and transitive-depth-exceeded is a statement of where the walk stopped, never a defect.",
+      "note": "Fetches each referenced action's action.yml through gh api at the referenced ref (tags resolved to SHAs through the commits API only to key the cache) and walks composite actions to CW_ACTIONS_TRANSITIVE_DEPTH. It judges only what an action.yml states: an image built from the action's own Dockerfile is counted, not opened. A uses: ./path inside a composite action resolves against the calling workflow's workspace, so it is counted and not walked. weaknessClasses carries ci-workflow-injection (CWE-829 and CWE-1104 are in its cwes). A branch that could not be fetched is a declared partial read; nothing fetched is a void."
+    },
+    {
       "check": "cobol-inventory",
       "weaknessClasses": [],
       "oracleTier": 1,

@@ -8024,6 +8024,97 @@
         }
       }
     },
+    "actionsTransitive": {
+      "type": "array",
+      "description": "One row per rule×file×chain from bin/actions-transitive.mjs, which fetches the action.yml of every owner/repo@ref the repository's workflows and action files name, through gh api, and walks composite actions to a depth cap: a nested uses: pinned to a tag or branch rather than a full commit SHA (transitive-unpinned-uses), a docker image by tag rather than digest (transitive-docker-unpinned), runs.using node12 or node16 (transitive-node-eol), and the cap reached with more to follow (transitive-depth-exceeded). `chain` runs from the uses: line in `file` down to the reference the row is about, joined with >. An unmeasured branch (404, 403, rate limit, no gh) is declared as a partial read; nothing fetched is a void, never a clean zero.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "file",
+          "chain",
+          "sev",
+          "cwe",
+          "message"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "prepended by the rollup fleet flatten"
+          },
+          "annotation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "at",
+              "reason",
+              "who",
+              "whoKind"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "accept",
+                  "false-positive",
+                  "wont-fix"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "who": {
+                "type": "string"
+              },
+              "whoKind": {
+                "type": "string"
+              }
+            }
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Rule"
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "Workflow"
+          },
+          "chain": {
+            "type": "string",
+            "maxLength": 4080,
+            "title": "Chain"
+          },
+          "sev": {
+            "type": "string",
+            "enum": [
+              "",
+              "crit",
+              "high",
+              "med",
+              "low"
+            ],
+            "title": "Severity"
+          },
+          "cwe": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Weakness"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4080,
+            "title": "Detail"
+          }
+        }
+      }
+    },
     "testHermetic": {
       "type": "array",
       "description": "One row per failing test from bin/hermetic-test.mjs, which runs cargo test with an empty HOME, debug info off and the operator's declared prepare steps: test-failed (file is the test binary's source), build-failed, prepare-failed (the detail carries its last output) and disk-headroom (the build against a hosted runner's free disk).",

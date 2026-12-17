@@ -730,6 +730,12 @@
       "minDepth": 1,
       "note": "Network-bound, not CPU-bound: 2 + CW_ACTIONS_HEALTH_JOB_RUNS (default 10) gh api calls per repository, no tree walk, no container. As of 2026-09-28, on three repositories: a few seconds each, dominated by API round-trips."
     },
+    "actions-transitive": {
+      "cost": "light",
+      "container": false,
+      "minDepth": 1,
+      "note": "Network-bound, not CPU-bound: per distinct referenced action, one gh api call to resolve a tag (none for a SHA pin) and one or two for its action.yml, repeated down composite actions to CW_ACTIONS_TRANSITIVE_DEPTH; content at a SHA is cached, so a re-run over the same pins makes only the tag-resolution calls. Walks the tree once for action.yml files with the shared exclusions. No container. Unmeasured against a live fleet as of 2026-12-17."
+    },
     "cobol-inventory": {
       "cost": "light",
       "container": false,

@@ -45,7 +45,11 @@
     "permissions-absent": ["CWE-250"],
     "exit-masked-by-pipe": ["CWE-252"],
     "npm-publish-unstaged": ["CWE-308"],
-    "required-check-orphan": ["CWE-693"]
+    "required-check-orphan": ["CWE-693"],
+    "transitive-unpinned-uses": ["CWE-829"],
+    "transitive-docker-unpinned": ["CWE-829"],
+    "transitive-node-eol": ["CWE-1104"],
+    "transitive-depth-exceeded": ["CWE-1104"]
   },
   "cobolwork": {
     "argv-or-env-to-os-command": ["CWE-78"],

@@ -3780,6 +3780,43 @@
       "formatNotes": "actions-health.json is the in-house rule-counts shape: {tool:actions-health, summary:{findings, byRule, filesScanned (workflows seen), runsSampled, jobsSampled, jobsNeverStarted, weightedMinutesSampled, weightedMinutesOnFailures, private, defaultBranch, workflows:[{path, name, runs, redStreak}], void, voidReason?, requiredChecks:{producibleNames, unresolvedJobs?, workflowErrors?, branches:[{branch, measured, sources:[{endpoint, state, status?, reason?}], partial?, branchTipRead?, required, produced, orphans, notApplicable?, external?, coveredByUnresolved?}], unmeasuredBranches?}, unmeasured?:[{rule, reason}]}, findings:[{rule, path, sev, detail, and for required-check-orphan cwe, branch, check, source}]}. Identity is (rule, path), never line; for required-check-orphan path is branch-protection/<branch>:<check>, so identity is repo + branch + check name (a git branch name cannot hold a colon). A rule named in summary.unmeasured did not measure and is never clean. EGRESS: github \u2014 api.github.com through gh, read-only (repos, actions/runs, actions/runs/{id}/jobs, rules/branches/{branch}, branches/{branch}/protection/required_status_checks, commits/{branch}/check-runs, commits/{branch}/status)."
     },
     {
+      "id": "actions-transitive",
+      "egress": "github",
+      "sandboxExtraReads": [
+        "~/.config/gh"
+      ],
+      "sandboxExtraWrites": [
+        "~/.commitwork/cache/actions-transitive"
+      ],
+      "description": "Transitive GitHub Actions dependencies (bin/actions-transitive.mjs), read through gh api: the actions a repository's actions use. actions-gaps and sast-codeql-actions read the repository's own workflows and action.yml files and never open a third-party action's action.yml, so a composite action pinned by commit SHA that itself calls other/action@v1 was invisible: the outer pin is immutable, the inner tag is not. Collects every uses: owner/repo[/path]@ref from .github/workflows/*.yml and the tree's own action.yml/action.yaml files, fetches each action's action.yml (then action.yaml) at that ref through gh api repos/{o}/{r}/contents/{path}/action.yml?ref={sha}, and walks composite actions to CW_ACTIONS_TRANSITIVE_DEPTH (default 3); tags are resolved to SHAs through the commits API only to key the cache. Rules, each reported with its chain from the top-level reference down: transitive-unpinned-uses (high, CWE-829) \u2014 a nested uses: pinned to a tag, branch or short SHA rather than a 40-character commit SHA, so its owner can repoint what runs even when the top-level reference is SHA-pinned; transitive-docker-unpinned (high, CWE-829) \u2014 a walked docker action whose runs.image is docker://image:tag, or a composite step that runs docker://image:tag, not pinned by @sha256 digest (an image built from a Dockerfile in the action is counted, not judged); transitive-node-eol (low, CWE-1104) \u2014 a walked action with runs.using node12 or node16; transitive-depth-exceeded (low, CWE-1104) \u2014 the walk reached the depth cap with nested remote uses still to follow, so the cap is visible. Fetched action.yml files are cached by owner/repo/path@sha under CW_ACTIONS_TRANSITIVE_CACHE (default ~/.commitwork/cache/actions-transitive) so re-runs are byte-identical and CW_ACTIONS_TRANSITIVE_OFFLINE=1 answers from the cache. No gh, no token, a 403, 404 or rate limit leaves that branch of the walk unmeasured with its reason; nothing fetched is a void, never a clean result.",
+      "remediationPrompt": "You are remediating transitive GitHub Actions findings from actions-transitive.json (findings[] with rule, path, sev, cwe, chain, topLevelSha, detail; path is the repository's own workflow or action file, and chain runs from the uses: line in that file down to the nested reference the finding is about). Per rule: transitive-unpinned-uses \u2014 the last entry of chain is pinned to a tag or branch inside an action you do not own. You cannot edit that action.yml; instead (1) check whether a newer release of the top-level action (chain[0]) pins the nested reference by SHA and move to it, pinning chain[0] by its full commit SHA with the version in a trailing comment; (2) if none does, open an issue or pull request upstream asking the maintainer to SHA-pin the nested uses:, and record the finding as accepted with that link; (3) for a high-trust workflow (secrets, id-token: write, release), consider replacing the action with steps you own. Do not fork-and-vendor silently, and do not delete the step to clear the finding. transitive-docker-unpinned \u2014 the walked action runs a container image by tag; prefer a release of chain[0] that pins the image by @sha256 digest, or ask upstream to. transitive-node-eol \u2014 the walked action runs on node12 or node16; move chain[0] to a release built for a supported Node runtime. transitive-depth-exceeded \u2014 not a defect: the walk stopped at CW_ACTIONS_TRANSITIVE_DEPTH; raise it for one run to see what lies below, or accept the cap. summary.unmeasuredBranches lists the branches that could not be fetched, with reasons; a 404 at a SHA usually means the action repository was deleted or made private, which is itself worth investigating. Show the workflow diff per finding and state, for each, whether the fix is yours or upstream's.",
+      "local": [
+        "node \"$CW_ROOT/bin/actions-transitive.mjs\" . > \"$CW_REPORT_DIR/actions-transitive.json\" 2>\"$CW_REPORT_DIR/actions-transitive.log\"; echo $? > \"$CW_REPORT_DIR/actions-transitive.json.exit\""
+      ],
+      "report": {
+        "file": "actions-transitive.json",
+        "format": "rule-counts",
+        "exitCodes": {
+          "0": { "outcome": "measured", "meaning": "ran, or wrote a void or not-applicable report because the tree names no workflow or no third-party action" },
+          "1": { "outcome": "unmeasured", "meaning": "node failed to load the script; no report, the error is in actions-transitive.log" },
+          "2": { "outcome": "unmeasured", "meaning": "the root is unreadable, or no referenced action could be fetched (no gh, no token, no network, rate limit); a void report or none" }
+        }
+      },
+      "requires": {
+        "tools": [
+          "node",
+          "gh"
+        ]
+      },
+      "appliesIfExists": [
+        ".github/workflows"
+      ],
+      "groups": [
+        "all"
+      ],
+      "formatNotes": "actions-transitive.json is the shared in-house rule-counts shape: {tool:'actions-transitive', summary:{findings, byRule, filesScanned (distinct third-party action.yml files fetched and parsed), maxDepth, workflowsDir, workflowFiles, actionFiles (in-repo action files read), topLevelRefs (file x uses pairs naming owner/repo@ref), topLevelDistinct, topLevelShaPinned, actionsWalked, actions:[{action, sha, file, kind (composite|javascript|docker|unknown), using, image?}], localInComposite, reusableWorkflowsNotWalked, dynamicNotWalked, dockerfileImages, unrecognisedUses, staleRefs, unmeasured, unmeasuredBranches:[{path, chain, reason}], unparseable, unparseableFiles, unreadable, unreadableFiles, void, voidReason?, applicable?, notApplicableReason?, partial?, partialReasons?}, findings:[{rule, path, sev, cwe, chain, topLevelSha, detail}]}. Findings sort by (path, rule, chain); identity is (repo, path, chain, rule), never a line. filesScanned 0 with references present is a void (nothing could be fetched; exit 2); no owner/repo@ref anywhere is applicable:false, read as skip; an unmeasured branch, a tag resolved from the cache because the API was out of reach (staleRefs), or an unparseable in-repo file sets summary.partial, so zero findings beside them is a void. A uses: ./path inside a composite action resolves against the calling workflow's workspace, not the action's repository, so it is counted (localInComposite) and not walked; remote reusable-workflow calls and expression-valued uses are counted, not walked. GATE: appliesIfExists .github/workflows, as actions-gaps. EGRESS: github \u2014 api.github.com through gh, read-only (repos/{o}/{r}/commits/{ref}, repos/{o}/{r}/contents/{path}/action.yml). Cache writes go to ~/.commitwork/cache/actions-transitive."
+    },
+    {
       "id": "wp-dynamic-witness",
       "egress": "registry",
       "executesRepoCode": true,
