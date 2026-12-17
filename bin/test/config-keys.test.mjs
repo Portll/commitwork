@@ -16,6 +16,7 @@ import {
 } from '../config-keys.mjs';
 import { parseRuleCounts } from '../lib/report-parsers/sast-lint.mjs';
 import { definitions } from '../../lib/actions-schema.mjs';
+import { validateAgainstSchema } from '../../monitor/registry.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BIN = resolve(HERE, '..', 'config-keys.mjs');
@@ -367,4 +368,10 @@ describe('allowlists', () => {
     const have = Object.fromEntries(Object.entries(doc.lists).filter(([id]) => id.startsWith('workflow.')).map(([id, l]) => [id, l.keys]));
     assert.deepEqual(have, Object.fromEntries(Object.entries(want).map(([id, keys]) => [id, sorted(keys)])));
   });
+});
+
+test('manifests/config-keys.json holds to schema/config-keys.schema.json', () => {
+  const root = resolve(HERE, '..', '..');
+  const doc = JSON.parse(readFileSync(join(root, 'manifests', 'config-keys.json'), 'utf8'));
+  assert.deepEqual(validateAgainstSchema(doc, { path: join(root, 'schema', 'config-keys.schema.json') }).errors, []);
 });

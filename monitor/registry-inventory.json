@@ -62,6 +62,13 @@
       "binding": "validator"
     },
     {
+      "path": "manifests/config-keys.json",
+      "kind": "declaration",
+      "schema": "schema/config-keys.schema.json",
+      "binding": "mirrored",
+      "note": "listProblems in bin/config-keys.mjs checks the shape by hand before loadLists uses it, and does not apply the schema."
+    },
+    {
       "path": "manifests/feature-charter.json",
       "kind": "declaration",
       "schema": "schema/feature-charter.schema.json",
