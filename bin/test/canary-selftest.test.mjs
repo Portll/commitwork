@@ -1,7 +1,8 @@
 // The canary self-test fails when a lane misses a plant or could not run; it passes only on real hits.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchPlants, gitleaksHits, sarifHits, LANES } from '../canary-selftest.mjs';
@@ -31,7 +32,14 @@ test('refusal: no hits, a hit in another file, or a hit on another line misses t
 });
 
 test('readers take gitleaks JSON and SARIF to file + line ranges', () => {
-  assert.deepEqual(gitleaksHits(JSON.stringify([{ File: 'src\\secrets.mjs', StartLine: 4 }])), [{ file: 'src/secrets.mjs', start: 4, end: 4 }]);
-  const s = { runs: [{ results: [{ locations: [{ physicalLocation: { artifactLocation: { uri: 'src/injection.mjs' }, region: { startLine: 3, endLine: 5 } } }] }] }] };
-  assert.deepEqual(sarifHits(JSON.stringify(s)), [{ file: 'src/injection.mjs', start: 3, end: 5 }]);
+  const d = mkdtempSync(join(tmpdir(), 'cw-canary-readers-'));
+  try {
+    const w = (n, v) => { writeFileSync(join(d, n), typeof v === 'string' ? v : JSON.stringify(v)); return join(d, n); };
+    assert.deepEqual(gitleaksHits(w('g.json', [{ File: 'src\\secrets.mjs', StartLine: 4 }])), [{ file: 'src/secrets.mjs', start: 4, end: 4 }]);
+    const s = { runs: [{ results: [{ locations: [{ physicalLocation: { artifactLocation: { uri: 'src/injection.mjs' }, region: { startLine: 3, endLine: 5 } } }] }] }] };
+    assert.deepEqual(sarifHits(w('s.sarif', s)), [{ file: 'src/injection.mjs', start: 3, end: 5 }]);
+    // a runs-less or empty document is a void, never zero hits
+    assert.throws(() => sarifHits(w('husk.sarif', {})), /never-ran/);
+    assert.throws(() => sarifHits(w('empty.sarif', '')), /empty/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
 });

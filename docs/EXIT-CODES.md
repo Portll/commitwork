@@ -8,7 +8,7 @@ nothing about exit status; `prose` means it does, in a shape the extractor does 
 Neither is a claim about what the command returns. What may change between releases is in
 [STABILITY.md](STABILITY.md).
 
-370 commands: 170 declared, 13 prose, 187 undeclared. Of the declared, 135 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 35 declare a code of 20 or above.
+373 commands: 173 declared, 13 prose, 187 undeclared. Of the declared, 138 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 35 declare a code of 20 or above.
 
 ## `commitwork` subcommands
 
@@ -186,6 +186,15 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 | 3 | a wrong ATTRIBUTION |
 | 4 | a scenario named by --require could not run |
 
+### `bin/canary-selftest.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | every plant found |
+| 1 | a plant was missed |
+| 3 | a lane could not run |
+| 2 | usage |
+
 ### `bin/chain-guard.mjs`
 
 | Exit | Meaning |
@@ -310,8 +319,8 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 
 | Exit | Meaning |
 |---:|---|
-| 0 | no deno.lock, or the record was written with no error |
-| 1 | the record carries an error and no osv-scanner input was written |
+| 0 | no deno.lock, or every lock converted (the record still lists 0-package locks as unmeasured) |
+| 1 | a lock could not be converted; the record names it and the rest still reach osv-scanner |
 | 2 | usage, or the record failed validation and the osv-scanner input was removed |
 
 ### `bin/deno-scan.mjs`
@@ -696,6 +705,13 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 | 1 | an alarm state |
 | 2 | unknown. A state that proves nothing never exits 0. |
 
+### `bin/osv-lockfiles.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | every handled state |
+| 2 | usage |
+
 ### `bin/panel-breakglass.mjs`
 
 | Exit | Meaning |
@@ -875,6 +891,13 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 | Exit | Meaning |
 |---:|---|
 | 0 | every handled state (the receipt carries the retry's outcome; the lane's exit sidecar was written before this step) |
+| 2 | usage |
+
+### `bin/semgrep-scanned.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | every handled state |
 | 2 | usage |
 
 ### `bin/setup.mjs`

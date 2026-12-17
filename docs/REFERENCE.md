@@ -10,9 +10,9 @@ verified against the code. Check definitions are indexed in [MANIFEST-MAP.md](MA
 
 | Surface | Total | Documented | Undocumented |
 |---|---:|---:|---:|
-| Commands (a usage line in the header) | 354 | 290 | 64 |
-| Exit codes (declared in the header) | 370 | 170 | 200 |
-| `CW_*` environment variables (described in an `env` header) | 975 | 241 | 734 |
+| Commands (a usage line in the header) | 357 | 293 | 64 |
+| Exit codes (declared in the header) | 373 | 173 | 200 |
+| `CW_*` environment variables (described in an `env` header) | 979 | 244 | 735 |
 | Lane manifest check keys in use (described in the schema) | 45 | 43 | 2 |
 
 Commands are the population of `bin/exit-codes.mjs`: top-level `bin/`, `monitor/` and `cra/`
@@ -337,6 +337,13 @@ bin/canary-harness.mjs — plant a known-bad state, run the real gate, score its
 - Usage: `node bin/canary-harness.mjs --write # ALSO append canary adjudications to the LIVE`
 - Exit: 0 every scored scenario correct · 1 a false ALARM · 2 a false CLEAN · 3 a wrong ATTRIBUTION · 4 a scenario named by --require could not run
 
+### `bin/canary-selftest.mjs`
+
+bin/canary-selftest.mjs — run the secrets and SAST lanes on a copy of the dirty scan canary and require every plant EXPECTED.json lists for them to be found.
+
+- Usage: `node bin/canary-selftest.mjs [--json]`
+- Exit: 0 every plant found · 1 a plant was missed · 3 a lane could not run · 2 usage
+
 ### `bin/capec-graph.mjs`
 
 bin/capec-graph.mjs — CAPEC attack patterns and their ATT&amp;CK mappings, vendored beside cwe-graph.
@@ -518,8 +525,10 @@ bin/daily-run.mjs — the /daily report for a monitor area: build the digest for
 
 ### `bin/deno-lock-osv.mjs`
 
+Converts every git-TRACKED deno.lock (an untracked or stale one is never read); outside a git work tree, only &lt;repoDir&gt;/deno.lock.
+
 - Usage: `node bin/deno-lock-osv.mjs <repoDir> <outDir>`
-- Exit: 0 no deno.lock, or the record was written with no error · 1 the record carries an error and no osv-scanner input was written · 2 usage, or the record failed validation and the osv-scanner input was removed
+- Exit: 0 no deno.lock, or every lock converted (the record still lists 0-package locks as unmeasured) · 1 a lock could not be converted; the record names it and the rest still reach osv-scanner · 2 usage, or the record failed validation and the osv-scanner input was removed
 
 ### `bin/deno-scan.mjs`
 
@@ -1190,6 +1199,13 @@ osv-declared.mjs — did the repository DECLARE the version osv-scanner reported
 - Usage: `node bin/osv-declared.mjs <repoDir> <osv.sarif> > osv-declared.json`
 - Exit: undeclared
 
+### `bin/osv-lockfiles.mjs`
+
+bin/osv-lockfiles.mjs — which tracked lockfiles deps-osv actually measured, and with how many packages.
+
+- Usage: `node bin/osv-lockfiles.mjs <repoDir> <reportDir>`
+- Exit: 0 every handled state · 2 usage
+
 ### `bin/panel-breakglass.mjs`
 
 commitwork panel break-glass — recover an admin panel you cannot log into.
@@ -1555,6 +1571,13 @@ bin/semgrep-retry.mjs — re-run Semgrep on the files the main scan timed out on
 
 - Usage: `node bin/semgrep-retry.mjs <lane-sarif> [--json <semgrep.json>] [--bin semgrep] [--log <file>] -- <config args…>`
 - Exit: 0 every handled state (the receipt carries the retry's outcome; the lane's exit sidecar was written before this step) · 2 usage
+
+### `bin/semgrep-scanned.mjs`
+
+bin/semgrep-scanned.mjs — a semgrep run that scanned 0 files measured nothing, so its clean exit is a void.
+
+- Usage: `node bin/semgrep-scanned.mjs <semgrep.json> <semgrep.sarif.exit>`
+- Exit: 0 every handled state · 2 usage
 
 ### `bin/session-roster.mjs`
 
@@ -2838,7 +2861,7 @@ cra/watch.mjs — exploited-vulnerability watch with CRA Art.
 
 ## Environment variables
 
-975 `CW_*` names read by tracked non-test sources: 846 by name, and
+979 `CW_*` names read by tracked non-test sources: 850 by name, and
 129 indirect (quoted in a file that reads the environment by a computed key, so the read
 is likely but not shown). At most 6 readers are listed per name. A description is taken from
 a reader's `env` header section when one has it, otherwise from another file's, which is named.
@@ -2952,8 +2975,10 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_BREW_PREFIX` | indirect | `monitor/package-inventory.mjs`, `monitor/update-vulns.mjs` | undocumented |
 | `CW_BYPASS_IS_UNATTENDED` | indirect | `monitor/settings.mjs` | undocumented |
 | `CW_CALIBRATE_BASELINE` | direct | `bin/lib/verdict-journal-core.mjs` | undocumented |
-| `CW_CANARY_DIR` | direct | `monitor/lane-capability.mjs`, `monitor/lane-trust.mjs` | undocumented |
+| `CW_CANARY_DIR` | direct | `bin/canary-selftest.mjs`, `monitor/lane-capability.mjs`, `monitor/lane-trust.mjs` | canary root holding EXPECTED.json and dirty/ |
+| `CW_CANARY_LANES` | direct | `bin/canary-selftest.mjs` | comma list of checks to run, default secrets-gitleaks,sast |
 | `CW_CANARY_NO_WRITE` | direct | `monitor/sweep.mjs` | undocumented |
+| `CW_CANARY_REPORT` | direct | `bin/canary-selftest.mjs` | keep the reports there |
 | `CW_CANARY_REQUIRE` | direct | `monitor/sweep.mjs` | undocumented |
 | `CW_CAPEC_GRAPH` | direct | `bin/capec-graph.mjs` | undocumented |
 | `CW_CAPEC_URL` | direct | `bin/capec-graph.mjs` | undocumented |
@@ -3117,6 +3142,8 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_DOCKER_GC_PATH` | direct | `bin/docker-gc.mjs` | undocumented |
 | `CW_DOCKER_GC_UNTIL` | direct | `bin/docker-gc.mjs` | undocumented |
 | `CW_DOCKER_PROBE_CACHE` | direct | `lib/docker-reachable.mjs` | undocumented |
+| `CW_DOCKER_PROBE_RETRY_MS` | direct | `lib/docker-reachable.mjs` | undocumented |
+| `CW_DOCKER_PROBE_TIMEOUT_MS` | direct | `lib/docker-reachable.mjs` | undocumented |
 | `CW_DOCKER_PROBE_TTL_MS` | direct | `lib/docker-reachable.mjs` | undocumented |
 | `CW_DOCKER_RESTART_ON_DOWN` | indirect | `monitor/settings.mjs` | undocumented |
 | `CW_DOCKER_RESTART_POLL_MS` | direct | `monitor/images.mjs` | undocumented |

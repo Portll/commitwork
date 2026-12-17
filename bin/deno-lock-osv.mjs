@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { nowISO } from '../lib/clock.mjs';
 import { writeAtomic } from '../monitor/lockfile.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
+import { scannedGit } from './lib/git-env.mjs';
 
 export const TOOL = 'deno-lock-osv';
 export const OSV_INPUT = 'deno-osv-scanner.json';
@@ -71,7 +72,7 @@ export function osvInputMany(locks) {
 
 /** Repo-relative paths of the deno.lock files git tracks, or null when repoDir is not in a git work tree. */
 export function trackedLocks(repoDir) {
-  const r = spawnSync('git', ['-C', repoDir, 'ls-files', '-z', '--', ':(glob)**/deno.lock'], { encoding: 'utf8' });
+  const r = scannedGit(repoDir, ['ls-files', '-z', '--', ':(glob)**/deno.lock']);
   if (r.error || r.status !== 0) return null;
   return r.stdout.split('\0').filter(Boolean).sort();
 }

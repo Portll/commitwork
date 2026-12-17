@@ -17,6 +17,8 @@ import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../lib/is-main.mjs';
+import { scannedGit } from './lib/git-env.mjs';
+import { readSarif } from '../monitor/sarif-read.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -28,21 +30,21 @@ export const LANES = {
 
 const slash = (p) => String(p ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
 
-/** [{file, start, end}] from gitleaks JSON. */
-export function gitleaksHits(text) {
-  return JSON.parse(text).map((f) => ({ file: slash(f.File), start: f.StartLine, end: f.EndLine || f.StartLine }));
+/** [{file, start, end}] from a gitleaks JSON report. */
+export function gitleaksHits(path) {
+  return JSON.parse(readFileSync(path, 'utf8')).map((f) => ({ file: slash(f.File), start: f.StartLine, end: f.EndLine || f.StartLine }));
 }
 
-/** [{file, start, end}] from SARIF results. */
-export function sarifHits(text) {
+/** [{file, start, end}] from a SARIF report; a void document throws, so the lane reads as could-not-run. */
+export function sarifHits(path) {
+  const doc = readSarif(path);
+  if (doc.state !== 'ok') throw new Error(`${path}: ${doc.state} — ${doc.reason}`);
   const out = [];
-  for (const run of (JSON.parse(text).runs || [])) {
-    for (const r of (run.results || [])) {
-      const loc = r.locations && r.locations[0] && r.locations[0].physicalLocation;
-      if (!loc || !loc.artifactLocation) continue;
-      const reg = loc.region || {};
-      out.push({ file: slash(decodeURIComponent(loc.artifactLocation.uri)), start: reg.startLine || 0, end: reg.endLine || reg.startLine || 0 });
-    }
+  for (const r of doc.results) {
+    const loc = r.locations && r.locations[0] && r.locations[0].physicalLocation;
+    if (!loc || !loc.artifactLocation) continue;
+    const reg = loc.region || {};
+    out.push({ file: slash(decodeURIComponent(loc.artifactLocation.uri)), start: reg.startLine || 0, end: reg.endLine || reg.startLine || 0 });
   }
   return out;
 }
@@ -60,7 +62,7 @@ export function matchPlants(plants, hits, readLines) {
 }
 
 function git(cwd, ...args) {
-  return spawnSync('git', ['-C', cwd, '-c', 'user.name=canary', '-c', 'user.email=canary@invalid', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
+  return scannedGit(cwd, ['-c', 'user.name=canary', '-c', 'user.email=canary@invalid', '-c', 'commit.gpgsign=false', ...args]);
 }
 
 export function selftest({ canaryDir = process.env.CW_CANARY_DIR || join(ROOT, 'fixtures', 'scan-canary'),
@@ -72,7 +74,7 @@ export function selftest({ canaryDir = process.env.CW_CANARY_DIR || join(ROOT, '
   const result = { lanes: [], ok: true, couldNotRun: false };
   try {
     cpSync(join(canaryDir, 'dirty'), tree, { recursive: true });
-    for (const step of [['init', '-q'], ['add', '-A', '-f'], ['commit', '-qm', 'canary', '--no-verify']]) {
+    for (const step of [['init', '-q'], ['add', '-A', '-f'], ['commit', '-qm', 'canary']]) {
       const r = git(tree, ...step);
       if (r.status !== 0) throw new Error(`git ${step[0]} in the canary copy failed: ${r.stderr.trim()}`);
     }
@@ -91,9 +93,13 @@ export function selftest({ canaryDir = process.env.CW_CANARY_DIR || join(ROOT, '
       else if (!status || status.status !== 'pass' || !existsSync(join(rd, spec.report))) {
         row.couldNotRun = true; result.couldNotRun = true; result.ok = false;
       } else {
-        const hits = spec.read(readFileSync(join(rd, spec.report), 'utf8'));
-        row.plants = matchPlants(plants, hits, (rel) => readFileSync(join(tree, rel), 'utf8').split(/\r?\n/));
-        if (row.plants.some((p) => !p.found)) result.ok = false;
+        let hits = null;
+        try { hits = spec.read(join(rd, spec.report)); } catch (e) { row.reason = e.message; }
+        if (!hits) { row.couldNotRun = true; result.couldNotRun = true; result.ok = false; }
+        else {
+          row.plants = matchPlants(plants, hits, (rel) => readFileSync(join(tree, rel), 'utf8').split(/\r?\n/));
+          if (row.plants.some((p) => !p.found)) result.ok = false;
+        }
       }
       result.lanes.push(row);
     }

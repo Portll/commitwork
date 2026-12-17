@@ -11,7 +11,7 @@
 //
 // exit: 0 every handled state · 2 usage
 import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { scannedGit } from './lib/git-env.mjs';
 import { join, resolve, basename } from 'node:path';
 import { writeAtomic } from '../monitor/lockfile.mjs';
 import { isMainModule } from '../lib/is-main.mjs';
@@ -35,7 +35,7 @@ export function scannedFromLog(text) {
 
 export function trackedLockfiles(repoDir) {
   const specs = [...LOCK_NAMES, 'deno.lock'].map((n) => `:(glob)**/${n}`);
-  const r = spawnSync('git', ['-C', repoDir, 'ls-files', '-z', '--', ...specs], { encoding: 'utf8' });
+  const r = scannedGit(repoDir, ['ls-files', '-z', '--', ...specs]);
   if (r.error || r.status !== 0) return null;
   return r.stdout.split('\0').filter(Boolean).sort();
 }
