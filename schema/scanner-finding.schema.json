@@ -6788,6 +6788,97 @@
         }
       }
     },
+    "gateWeakening": {
+      "type": "array",
+      "description": "One row per file x rule x commit over the last N commits where a change weakened a check: a test file deleted, renamed out of the test paths or emptied to zero test cases (test-file-deleted), a skip or focus marker added (test-skip-added), assertions removed from a test file while non-test code changed in the same commit (assertion-count-drop, low), a workflow step allowed to fail by continue-on-error or a trailing || true (ci-continue-on-error), a workflow job gated off by if: false or its matrix narrowed (ci-job-disabled), or a coverage threshold or required review count lowered or removed (threshold-lowered). `message` carries counts and marker names only — never a subject, body, name or email — so the change is read with `git show <sha> -- <file>`. `cwe` is the lane's own table (CWE-693 for removed or lowered checks, CWE-561 for a skipped test that stays as dead code, CWE-390 for a failure detected and discarded). Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "file",
+          "sha",
+          "sev",
+          "cwe",
+          "message"
+        ],
+        "properties": {
+          "repo": {
+            "type": "string",
+            "description": "prepended by the rollup fleet flatten"
+          },
+          "annotation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "at",
+              "reason",
+              "who",
+              "whoKind"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "accept",
+                  "false-positive",
+                  "wont-fix"
+                ]
+              },
+              "at": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "who": {
+                "type": "string"
+              },
+              "whoKind": {
+                "type": "string"
+              }
+            }
+          },
+          "rule": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Rule"
+          },
+          "file": {
+            "type": "string",
+            "maxLength": 512,
+            "title": "File"
+          },
+          "sha": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Commit"
+          },
+          "sev": {
+            "type": "string",
+            "enum": [
+              "",
+              "crit",
+              "high",
+              "med",
+              "low"
+            ],
+            "title": "Severity"
+          },
+          "cwe": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Weakness"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4080,
+            "title": "Detail"
+          }
+        }
+      }
+    },
     "modelArtefacts": {
       "type": "array",
       "description": "One row per file×rule from bin/model-artefacts.mjs: a pickle-family artefact whose opcode stream names an os/subprocess/builtins-class global (pickle-dangerous-global), a safetensors file whose header length or JSON is invalid (safetensors-header-invalid), a dataset loader config carrying a template marker or a remote scheme in a data path field (dataset-config-template / dataset-config-remote-scheme), python that trusts hub remote code or loads from a hub without a commit-sha revision (hf-trust-remote-code / hf-unpinned-revision), a Keras config carrying a Lambda layer (keras-lambda-layer — serialised Python that runs on load; read from a .keras zip, keras_metadata.pb or a Keras-2 .h5 model_config attribute), and a TensorFlow graph whose NodeDefs name a filesystem op (tf-graph-file-op: ReadFile/WriteFile) or a Python op (tf-graph-python-op: PyFunc-class). Detail carries module names, opcode counts, key paths, op names and sanitised layer names — never file contents. The summary declares `unreadable` and `skippedOversize` counts; a zero here with either non-zero is a partial read, not a clean one. Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.",

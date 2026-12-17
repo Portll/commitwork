@@ -138,6 +138,9 @@ export const CLASS_FOR_CATEGORY = Object.freeze({
   // block: the surface an agent acts through, so 'S'.
   agentConfig: 'S',
   commitVelocity: 'S',  // machine-speed commit/CI/secret activity is an intrusion signal
+  // A deleted test, a CI step allowed to fail or a lowered bar removes the check that would have
+  // caught the next defect: a question about the controls, not about whether the code works.
+  gateWeakening: 'S',
   // A pickle that names os.system, a loader config carrying a template the loader renders, a hub
   // call that trusts remote code: each is an execution path into the machine that loads it.
   modelArtefacts: 'S',

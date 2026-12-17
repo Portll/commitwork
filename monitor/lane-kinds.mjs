@@ -93,6 +93,7 @@ export const SCANNER_LABELS = Object.freeze({
   commitProvenance: 'Commit provenance · signatures, bots, identity',
   agentConfig: 'Agent config · MCP servers, hooks, permission grants',
   commitVelocity: 'Commit velocity · machine-speed activity',
+  gateWeakening: 'Gate weakening · tests deleted or skipped, CI softened, thresholds lowered',
   modelArtefacts: 'Model artefacts · pickle, safetensors, dataset configs, hub loads',
   webshell: 'Webshells · encoded droppers, request-to-exec sinks, upload-dir code, php locks',
   yaraWitness: 'YARA witness · php-malware-finder and signature-base web-shell rules',
@@ -240,6 +241,9 @@ export const LANE_KINDS = Object.freeze({
   // declaration, a hook or a permission grant, so there is nothing to double-count against.
   agentConfig: lane(P),
   commitVelocity: lane(I),
+  // posture, additive: what the history removed from the controls guarding the code. No other lane
+  // reads a diff for a deleted test, a skip marker or a lowered threshold, so nothing to double-count.
+  gateWeakening: lane(P),
   // vulnerability, additive: a pickle naming os.system executes on load and a loader template
   // executes on read. No other lane opens a model artefact or a dataset config, so nothing here
   // duplicates another lane's counts.

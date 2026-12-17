@@ -381,6 +381,7 @@ const SCANNER_LABEL={
   agentInstructions:'Agent instructions · hidden characters + injected directives',
   commitProvenance:'Commit origin · signatures, bots, identity',
   commitVelocity:'Commit velocity · machine-speed activity',
+  gateWeakening:'Gate weakening · tests deleted or skipped, CI softened, thresholds lowered',
   modelArtefacts:'Model artefacts · pickle, safetensors, dataset configs, hub loads',
   webshell:'Webshells · encoded droppers, request-to-exec sinks, upload-dir code, php locks',
   yaraWitness:'YARA witness · php-malware-finder and signature-base web-shell rules',

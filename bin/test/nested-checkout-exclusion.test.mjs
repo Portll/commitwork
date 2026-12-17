@@ -111,7 +111,7 @@ const NATIVE = { 'sast-c-flawfinder': 'flawfinder 2.0.20 skips dot-directories w
 const NOT_TREE = [
   'npm-audit', 'yarn-audit', 'sbom', 'supply-chain-guarddog', 'deps-content', 'gradle-wrapper', 'deps-rust-audit',
   'deps-renovate', 'actions-actionlint', 'actions-zizmor', 'actions-gaps', 'actions-health', 'agent-config',
-  'commit-provenance', 'commit-velocity', 'cspm-github', 'posture-scorecard', 'dast-nuclei', 'dast-authz-bola',
+  'commit-provenance', 'commit-velocity', 'gate-weakening', 'cspm-github', 'posture-scorecard', 'dast-nuclei', 'dast-authz-bola',
   'tls-headers', 'api-fuzz', 'authz-test', 'sast-ruby-brakeman', 'sast-elixir-sobelow', 'lint-rust-clippy',
 ];
 

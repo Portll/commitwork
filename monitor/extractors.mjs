@@ -66,7 +66,7 @@ import { _hadolintCounts, _tlsHeaderCounts, _testsslCounts, _cspmCounts, _scorec
 import { _nucleiCounts, _schemathesisCounts, _bolaCounts } from './extractors/dast.mjs';
 import { _vendorCounts, _stubCounts, _minifyCounts, _modelArtefactsCounts, _webshellCounts, _logEvidenceCounts, _yaraWitnessCounts, _treeIntegrityCounts } from './extractors/tree-contents.mjs';
 import { _agentInstructionsCounts, _agentConfigCounts } from './extractors/agent-surface.mjs';
-import { _commitProvenanceCounts, _commitVelocityCounts } from './extractors/history.mjs';
+import { _commitProvenanceCounts, _commitVelocityCounts, _gateWeakeningCounts } from './extractors/history.mjs';
 
 // Re-exported unchanged, for the consumers that name this module.
 export {
@@ -273,6 +273,8 @@ const SCANNER_SPECS = [
   // reaches, and what standing credential it holds. No other lane reads these files.
   ['agentConfig', 'agent-config', (d) => _agentConfigCounts(d, 'agent-config.json')],
   ['commitVelocity', 'commit-velocity', (d) => _commitVelocityCounts(d, 'commit-velocity.json')],
+  // What the history REMOVED from the checks: a deleted or skipped test, a softened CI step, a lowered bar.
+  ['gateWeakening', 'gate-weakening', (d) => _gateWeakeningCounts(d, 'gate-weakening.json')],
   ['modelArtefacts', 'model-artefacts', (d) => _modelArtefactsCounts(d, 'model-artefacts.json')],
   ['webshell', 'webshell-detect', (d) => _webshellCounts(d, 'webshell.json')],
   ['logEvidence', 'log-evidence', (d) => _logEvidenceCounts(d, 'log-evidence.json')],
@@ -335,6 +337,6 @@ export {
   _weakRandomCounts, _socketCounts, _socketAlertCount, _trufflehogCounts, _hadolintCounts, _govulnCounts,
   _tlsHeaderCounts, _testsslCounts, _cspmCounts, _scorecardCounts, _depscanCounts, _gradleWrapperCounts, _schemathesisCounts, _gitleaksCounts, _guarddogCounts,
   SCANNER_SPECS, _a11yCounts, _stubCounts, _minifyCounts, _bolaCounts, _socketAlertRows,
-  _toolProvenance, _vendorCounts, _depsContentCounts, _malwareListCounts, _agentInstructionsCounts, _commitProvenanceCounts, _agentConfigCounts, _modelArtefactsCounts, _webshellCounts, _logEvidenceCounts, _yaraWitnessCounts, _treeIntegrityCounts, _commitVelocityCounts, _wpIntegrityCounts, _wpAdvisoriesCounts, _wpAuthzCounts,
+  _toolProvenance, _vendorCounts, _depsContentCounts, _malwareListCounts, _agentInstructionsCounts, _commitProvenanceCounts, _agentConfigCounts, _modelArtefactsCounts, _webshellCounts, _logEvidenceCounts, _yaraWitnessCounts, _treeIntegrityCounts, _commitVelocityCounts, _gateWeakeningCounts, _wpIntegrityCounts, _wpAdvisoriesCounts, _wpAuthzCounts,
   _actionsGapsCounts, _actionsHealthCounts, _testHermeticCounts, _jacksonGuardCounts, zizmorSev,
 };

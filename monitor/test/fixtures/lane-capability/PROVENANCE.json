@@ -404,6 +404,20 @@
    "draftedBy": "qwen/qwen3.8-27b (qwen-night batch 47, local, round 2)",
    "accepted": "2026-09-30"
   },
+  "gateWeakening": {
+   "source": "real",
+   "check": "gate-weakening",
+   "tools": [
+    "node",
+    "git"
+   ],
+   "files": [
+    "gate-weakening.json",
+    "gate-weakening.json.exit"
+   ],
+   "draftedBy": "hand-written seed with replayed history, 2026-12-17",
+   "accepted": "2026-12-17"
+  },
   "gradleWrapper": {
    "source": "real",
    "check": "gradle-wrapper",

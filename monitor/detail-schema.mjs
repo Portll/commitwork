@@ -658,6 +658,15 @@ export const ROW_SCHEMAS = Object.freeze({
     identity: ['rule', 'file'],
     note: 'One row per author whose commit, CI-file or credential-file edit rate crossed a per-hour threshold no human sustains — the machine-speed signal the July 2026 intrusion buried in routine noise. Metadata only: author, timestamp and changed-path classes, never file content. `cwe` is CWE-799 (improper control of interaction frequency). Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.',
   },
+  gateWeakening: {
+    // `file` is the file the weakening change touched; `sha` the commit that made it. A sha never
+    // moves, so (rule, file, sha) is the place. No line, by the house rule.
+    fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['sha', 'str', 'Commit'],
+      ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],
+    sort: ['sha', 'file', 'rule'],
+    identity: ['rule', 'file', 'sha'],
+    note: 'One row per file x rule x commit over the last N commits where a change weakened a check: a test file deleted, renamed out of the test paths or emptied to zero test cases (test-file-deleted), a skip or focus marker added (test-skip-added), assertions removed from a test file while non-test code changed in the same commit (assertion-count-drop, low), a workflow step allowed to fail by continue-on-error or a trailing || true (ci-continue-on-error), a workflow job gated off by if: false or its matrix narrowed (ci-job-disabled), or a coverage threshold or required review count lowered or removed (threshold-lowered). `message` carries counts and marker names only — never a subject, body, name or email — so the change is read with `git show <sha> -- <file>`. `cwe` is the lane\'s own table (CWE-693 for removed or lowered checks, CWE-561 for a skipped test that stays as dead code, CWE-390 for a failure detected and discarded). Rows whose path lies under a nested agent worktree (.claude/worktrees/<name>/) are set aside under `worktrees`, severity intact, and are not in these counts.',
+  },
   modelArtefacts: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['line', 'int', 'Line'],
       ['sev', 'sev', 'Severity'], ['cwe', 'str', 'Weakness'], ['message', 'text', 'Detail']],

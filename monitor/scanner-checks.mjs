@@ -86,6 +86,7 @@ export const SCANNER_CHECKS = Object.freeze({
   commitProvenance: 'commit-provenance',
   agentConfig: 'agent-config',
   commitVelocity: 'commit-velocity',
+  gateWeakening: 'gate-weakening',
   modelArtefacts: 'model-artefacts',
   webshell: 'webshell-detect',
   logEvidence: 'log-evidence',

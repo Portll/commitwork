@@ -48,6 +48,7 @@
       "agent-config",
       "model-artefacts",
       "commit-velocity",
+      "gate-weakening",
       "actions-gaps",
       "actions-health",
       "webshell-detect",
@@ -3420,6 +3421,35 @@
         "all"
       ],
       "formatNotes": "rule-counts: findings carry rule/path/sev/cwe/detail; path is the author identity, not a file. filesScanned mirrors commitsScanned, so 0 commits is a void."
+    },
+    {
+      "id": "gate-weakening",
+      "egress": "none",
+      "description": "Changes that weaken the checks guarding the code, read from the target's recent history (bin/gate-weakening.mjs): the last N commits (CW_GATE_WEAKENING_DEPTH, default 200) are read through scannedGit, once as name-status (every path, renames detected) and once as a zero-context patch bounded by pathspec to test files, workflows and threshold-bearing config, with CW_GATE_WEAKENING_MAX_BYTES capping the text git may return. Rules: test-file-deleted (med, CWE-693: a test file by path convention \u2014 *.test.*, *.spec.*, *_test.*, *_spec.*, test_*.py, *Spec.* / *Test.*, or a code file under test/ tests/ __tests__/ spec/, never a fixture, snapshot or mock \u2014 deleted, renamed out of the test paths, or left with zero test cases; the removed verification is a protection mechanism gone), test-skip-added (med, CWE-561: a skip or focus marker net-added to an existing test file \u2014 .skip( on it/test/describe/this/t/pytest, xit( / xdescribe(, @Disabled, @Ignore, @pytest.mark.skip, @unittest.skip, t.Skip(, #[ignore], skip: true \u2014 or a focus marker (.only(, fit(, fdescribe(, only: true) in any test file, new ones included, because focus silently disables every other test; the test body stays in the tree and never runs, which is dead code), assertion-count-drop (low, CWE-693: one commit removes more assertion calls from a test file than it adds \u2014 assert*, expect(, .should, t.Error/Fatal, testify require.X(, XCTAssert, verify( \u2014 while the same commit changes non-test code; import lines and comments are not counted), ci-continue-on-error (med, CWE-390: a .github/workflows file gains continue-on-error: true, or a line ending || true, || : or || exit 0; the failure is detected and then discarded), ci-job-disabled (med, CWE-693: a workflow gains if: false / if: ${{ false }}, or a job's strategy.matrix loses axis values or include entries, gains exclude entries, or is dropped, compared on both sides parsed with actions-gaps' YAML reader), threshold-lowered (med, CWE-693: a coverage threshold paired across the commit falls or is removed \u2014 jest/vitest/nyc/c8 branches/functions/lines/statements, --check-coverage --lines N, fail_under, --fail-under, --cov-fail-under, codecov target, JaCoCo minimum \u2014 or a required approving review count in a settings, ruleset, branch-protection or Terraform file falls; a value moved between files in the same commit pairs with itself). Merge commits are read but not diffed: their changes are judged in the commits they bring in. A new workflow or a new test file is not judged for soft gates or skips (nothing existing was weakened), except a focus marker. The report carries sha, rule, severity, CWE, path and counts only: no subjects, bodies, names or emails. WHY IT EXISTS: every other lane judges the tree as it stands, so a change that deleted the test, skipped it, softened the CI step or lowered the bar it had to clear left the tree looking exactly as healthy as before \u2014 the check that would have caught the next defect was gone and nothing recorded that it went.",
+      "remediationPrompt": "You are adjudicating gate-weakening findings from gate-weakening.json. Each row is {rule, path, sha, sev, cwe, detail}; the detail is counts and marker names only, so run `git show <sha> -- <path>` yourself to see the change and read the commit message and any linked review for the reason. Per rule: test-file-deleted \u2014 confirm the behaviour the file tested was itself removed, or that the cases moved to another file; if neither, restore the tests in a NEW commit. test-skip-added \u2014 a skip needs a tracked reason and an owner (an issue link beside the marker); a focus marker (.only, fit, fdescribe) left in is almost always a mistake and is removed in a new commit. assertion-count-drop \u2014 read the test before and after: a refactor that consolidates assertions is fine; assertions removed so a changed behaviour would pass are not, and are restored or rewritten against the new behaviour. ci-continue-on-error \u2014 a step allowed to fail is a check nobody reads; either make it blocking again or record why it is advisory and where its output is reviewed. ci-job-disabled \u2014 an if: false job or a narrowed matrix needs a reason (an EOL runtime dropped is one); re-enable it, or record the reason. threshold-lowered \u2014 confirm who agreed to the lower bar and why; restore it, or record the decision. Do not auto-fix: none of these \u2014 never revert, amend, rebase or force-push history to make a row disappear; the commit stays a fact, and any restoration is a new commit a human reviews. Report, per row, what you confirmed and how.",
+      "local": [
+        "node \"$CW_ROOT/bin/gate-weakening.mjs\" . > \"$CW_REPORT_DIR/gate-weakening.json\" 2>\"$CW_REPORT_DIR/gate-weakening.log\"; echo $? > \"$CW_REPORT_DIR/gate-weakening.json.exit\""
+      ],
+      "report": {
+        "file": "gate-weakening.json",
+        "format": "rule-counts",
+        "exitCodes": {
+          "0": { "outcome": "measured", "meaning": "ran, or wrote a void report because the history holds no commits" },
+          "1": { "outcome": "unmeasured", "meaning": "node failed or crashed before writing a report; the error is in gate-weakening.log" },
+          "2": { "outcome": "unmeasured", "meaning": "not a git repository, git failed, a setting is invalid, the diff bound was exceeded, or the clone is shallow inside the window; a could-not-run report with nothing scanned" }
+        }
+      },
+      "requires": {
+        "tools": [
+          "node",
+          "git"
+        ]
+      },
+      "appliesIfGit": true,
+      "groups": [
+        "all"
+      ],
+      "formatNotes": "The shared rule-counts shape: {tool:'gate-weakening', summary:{findings, byRule, filesScanned, commitsScanned, depth, branch, shallow, changesExamined:{test, workflow, threshold}, notApplicable, rulesNotApplicable, unmeasured, unmeasuredDetail:[{sha, path, rule, reason}]}, findings:[{rule, path, sha, sev, cwe, detail}]}. filesScanned IS commitsScanned \u2014 the unit is a commit; 0 commits is a declared void (summary.void), never a clean zero. Identity is ['rule','path','sha']: one row per rule, file and commit, its detail joining every part that fired there; no line number anywhere. A shallow clone whose boundary commit falls inside the window is exit 2 with summary.couldNotRun naming the commit and how to deepen \u2014 the boundary reads as a root whose every file is new, so its deletions and drops are invisible; a shallow clone whose boundary lies beyond the window is measured, with summary.shallow true. summary.unmeasured lists the rules with a change they could not judge (a blob over 2 MiB, a side of a workflow unreadable or unparseable, a matrix built from an expression), and unmeasuredDetail names each; those changes are neither clean nor findings. Exit 0 ran; exit 2 could not run (not a git repository, git log or cat-file failed, CW_GATE_WEAKENING_DEPTH or CW_GATE_WEAKENING_MAX_BYTES invalid, a git read past CW_GATE_WEAKENING_MAX_BYTES, a shallow boundary inside the window) \u2014 a failed run is never an empty result."
     },
     {
       "id": "actions-gaps",

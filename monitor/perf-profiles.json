@@ -694,6 +694,12 @@
       "minDepth": 1,
       "note": "One git subprocess (`git log -n 500 --name-only` with author and date), no tree walk, no network, no signature verification. Same class as commit-provenance's ordinary case: under a second at depth 500. A lane with no cost class is invisible to tuning, which the perf-tuning test enforces."
     },
+    "gate-weakening": {
+      "cost": "light",
+      "container": false,
+      "minDepth": 1,
+      "note": "Three git subprocesses and no tree walk or network: `git log -n 200 --name-status`, one `git log -p -U0` over the same commits bounded by pathspec to test files, workflows and threshold-bearing config, and one `git cat-file --batch` for the blobs a rule needs whole (an emptied test file, both sides of a changed workflow). As of 2026-12-17, on this repository at depth 65 (239 test-file changes, 14 workflow changes), the scan end to end is under a second; a history of very large test diffs is bounded by CW_GATE_WEAKENING_MAX_BYTES, past which the lane refuses rather than reads part of it."
+    },
     "agent-config": {
       "cost": "light",
       "container": false,

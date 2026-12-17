@@ -1509,6 +1509,17 @@
       "note": "weaknessClasses is empty deliberately: CWE-799 has no slug in weaknessClassVocab. Both directions are exercised by bin/test/commit-velocity.test.mjs against a git repo it builds with controlled GIT_AUTHOR_DATE timestamps, which is the only honest canary for a metadata lane. Thresholds are env-overridable and read at call time; a bad value is could-not-run."
     },
     {
+      "check": "gate-weakening",
+      "name": "Gate weakening \u2014 commits that deleted, skipped or softened the checks guarding the code",
+      "type": "supply-chain",
+      "sourceKind": "history",
+      "oracleTier": 2,
+      "findsSourceVulns": false,
+      "weaknessClasses": [],
+      "escalates": "Reads the last N commits' diffs through scannedGit and judges only what each change removed from the checks: a test file deleted or emptied, a skip or focus marker added, assertions dropped while the code under test changed, a workflow step allowed to fail, a job gated off or its matrix narrowed, a coverage threshold or required review count lowered. Escalate ci-job-disabled and ci-continue-on-error first when they sit in the same commit as a change to code the disabled job tested: that is a defect shipped past its own gate. test-file-deleted and threshold-lowered next. test-skip-added is usually a parked flaky test and needs an owner and a reason, not an alarm; a focus marker left in is almost always a mistake. assertion-count-drop is low because a refactor consolidates assertions legitimately; it is context for the others.",
+      "note": "weaknessClasses is empty deliberately: CWE-693/561/390 have no slug in weaknessClassVocab, and inventing one here would put a class in the void computation no other lane is measured against. Both directions and a mutation for every rule are exercised by bin/test/gate-weakening.test.mjs against real commits it builds in a temp repository, plus a shallow clone whose boundary falls inside the window, which is could-not-run rather than clean. The report never carries subjects, bodies, names or emails: sha, rule, severity, CWE, path and counts only."
+    },
+    {
       "check": "agent-config",
       "name": "Agent configuration — MCP servers, hooks, permission grants, inline env secrets",
       "type": "posture",
