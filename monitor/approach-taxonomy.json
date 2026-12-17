@@ -1750,14 +1750,14 @@
     },
     {
       "check": "actions-health",
-      "name": "Actions health — red streaks, jobs Actions refused to start, billed minutes",
+      "name": "Actions health — red streaks, jobs Actions refused to start, billed minutes, required checks nothing produces",
       "type": "build-health",
       "sourceKind": "platform",
       "oracleTier": 1,
       "findsSourceVulns": false,
       "weaknessClasses": [],
-      "escalates": "Escalate ci-never-started first: when Actions refuses to start jobs, every workflow in the repository reports nothing, and that can hold across a whole account unseen; the cause is budget, billing or policy, and it is fixed in the account settings, not in any workflow. ci-red-streak is second: a workflow that has failed on every default-branch run since a date tells nobody anything and is billed for it; fix or disable it rather than let it run red.",
-      "note": "Read-only through gh api from the repository origin: repos, actions/runs and actions/runs/{id}/jobs. The API is the ground truth for what ran and what it cost, hence tier 1. Weighted minutes follow GitHub billing (each job rounded up to a minute; Linux 1x, Windows 2x, macOS 10x; public repositories and self-hosted runners free) and are a sample of the newest runs, never a monthly total. No github.com origin, no gh, or no access is a void row."
+      "escalates": "Escalate ci-never-started first: when Actions refuses to start jobs, every workflow in the repository reports nothing, and that can hold across a whole account unseen; the cause is budget, billing or policy, and it is fixed in the account settings, not in any workflow. ci-red-streak is second: a workflow that has failed on every default-branch run since a date tells nobody anything and is billed for it; fix or disable it rather than let it run red. required-check-orphan is a gate that claims to exist and does not: a required check no workflow produces blocks every merge until someone drops the requirement, and then the branch has one gate fewer than its settings history says; restore the producing job's name rather than remove the requirement.",
+      "note": "Read-only through gh api from the repository origin: repos, actions/runs and actions/runs/{id}/jobs. The API is the ground truth for what ran and what it cost, hence tier 1. Weighted minutes follow GitHub billing (each job rounded up to a minute; Linux 1x, Windows 2x, macOS 10x; public repositories and self-hosted runners free) and are a sample of the newest runs, never a monthly total. No github.com origin, no gh, or no access is a void row. required-check-orphan compares the required status checks (rulesets, then classic protection) with names derived statically from .github/workflows; a job name that cannot be settled statically covers its literal prefix, and checks pinned to or reported by another app are recorded as not applicable. Neither protection endpoint readable puts that rule in summary.unmeasured while the others stand."
     },
     {
       "check": "cobol-inventory",

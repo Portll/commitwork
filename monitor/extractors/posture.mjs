@@ -433,8 +433,18 @@ function _ownRuleCounts(dir, file, tool, key, rowOf) {
 const _sevOf = (s) => (['crit', 'high', 'med', 'low'].includes(s) ? s : '');
 
 export function _actionsHealthCounts(dir, file) {
-  return _ownRuleCounts(dir, file, 'actions-health', 'actionsHealth', (f) => ({
+  const c = _ownRuleCounts(dir, file, 'actions-health', 'actionsHealth', (f) => ({
     rule: String(f.rule || ''), file: String(f.path || ''), sev: _sevOf(f.sev), message: capMessage(String(f.detail || '')) }));
+  // A rule that could not measure while the others did (required-check-orphan without access to
+  // branch protection) makes these counts a floor, never a clean zero for that rule.
+  if (!c || c.nosrc || c.unparseable) return c;
+  let un = [];
+  try { un = JSON.parse(readFileSync(join(dir, file), 'utf8')).summary.unmeasured || []; } catch { un = []; }
+  if (Array.isArray(un) && un.length) {
+    const rules = un.map((u) => String(u && u.rule || '')).filter(Boolean);
+    c.partial = { unmeasuredRules: rules, note: `${rules.join(', ')} could not measure; the report says why. These counts are a floor.` };
+  }
+  return c;
 }
 
 export function _testHermeticCounts(dir, file) {

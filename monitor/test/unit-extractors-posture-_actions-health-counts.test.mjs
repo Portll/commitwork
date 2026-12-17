@@ -154,3 +154,19 @@ test('skips non-object entries in findings', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a rule named in summary.unmeasured makes the counts a declared floor, not a clean zero for it', () => {
+  const dir = mkdtempSync(join(tmpdir(), '_actionsHealthCounts-'));
+  try {
+    writeFileSync(join(dir, 'actions-health.json'), JSON.stringify({
+      tool: 'actions-health',
+      summary: { findings: 0, byRule: {}, filesScanned: 1, void: false, unmeasured: [{ rule: 'required-check-orphan', reason: 'no access' }] },
+      findings: [],
+    }));
+    const result = _actionsHealthCounts(dir, 'actions-health.json');
+    assert.equal(result.total, 0);
+    assert.deepEqual(result.partial.unmeasuredRules, ['required-check-orphan']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

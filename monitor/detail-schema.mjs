@@ -756,9 +756,10 @@ export const ROW_SCHEMAS = Object.freeze({
   actionsHealth: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'Workflow'], ['sev', 'sev', 'Severity'], ['message', 'text', 'Detail']],
     sort: ['file', 'rule'],
-    // (rule, workflow) is the place: a red streak is one finding however long it grows.
+    // (rule, workflow) is the place: a red streak is one finding however long it grows; an orphaned
+    // required check's file is branch-protection/<branch>:<check>, which a git branch name cannot make ambiguous.
     identity: ['rule', 'file'],
-    note: 'One row per rule×workflow from bin/actions-health.mjs, read through gh api: a workflow whose last runs on the default branch all failed (ci-red-streak) and, once per repository, jobs Actions refused to start (ci-never-started, file .github/workflows). A void report (no github.com origin, no gh, no access, no runs) is a lane that did not measure, never a clean zero.',
+    note: 'One row per rule×workflow from bin/actions-health.mjs, read through gh api: a workflow whose last runs on the default branch all failed (ci-red-streak) and, once per repository, jobs Actions refused to start (ci-never-started, file .github/workflows), and a status check a protected branch requires that no workflow can produce (required-check-orphan, file branch-protection/<branch>:<check>, so a check keeps its finding however the workflows move). A void report (no github.com origin, no gh, no access, no runs) is a lane that did not measure, never a clean zero.',
   },
   configKeys: {
     fields: [['rule', 'str', 'Rule'], ['file', 'path', 'File'], ['key', 'str', 'Key'], ['pointer', 'str', 'Pointer'],

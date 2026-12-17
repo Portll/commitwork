@@ -44,7 +44,8 @@
     "workflow-run-trigger": ["CWE-829"],
     "permissions-absent": ["CWE-250"],
     "exit-masked-by-pipe": ["CWE-252"],
-    "npm-publish-unstaged": ["CWE-308"]
+    "npm-publish-unstaged": ["CWE-308"],
+    "required-check-orphan": ["CWE-693"]
   },
   "cobolwork": {
     "argv-or-env-to-os-command": ["CWE-78"],

@@ -7844,7 +7844,7 @@
     },
     "actionsHealth": {
       "type": "array",
-      "description": "One row per rule×workflow from bin/actions-health.mjs, read through gh api: a workflow whose last runs on the default branch all failed (ci-red-streak) and, once per repository, jobs Actions refused to start (ci-never-started, file .github/workflows). A void report (no github.com origin, no gh, no access, no runs) is a lane that did not measure, never a clean zero.",
+      "description": "One row per rule×workflow from bin/actions-health.mjs, read through gh api: a workflow whose last runs on the default branch all failed (ci-red-streak) and, once per repository, jobs Actions refused to start (ci-never-started, file .github/workflows), and a status check a protected branch requires that no workflow can produce (required-check-orphan, file branch-protection/<branch>:<check>, so a check keeps its finding however the workflows move). A void report (no github.com origin, no gh, no access, no runs) is a lane that did not measure, never a clean zero.",
       "items": {
         "type": "object",
         "additionalProperties": false,

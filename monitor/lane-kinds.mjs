@@ -104,7 +104,7 @@ export const SCANNER_LABELS = Object.freeze({
   logEvidence: 'Log evidence · injection, traversal and shell probes recorded in the tree\'s logs',
   treeIntegrity: 'Tree integrity · git drift on a web root, installed-package RECORD hashes',
   actionsGaps: 'CI gaps · self-hosted runners, triggering-head checkouts, absent permissions',
-  actionsHealth: 'CI health · red streaks, jobs never started, billed minutes',
+  actionsHealth: 'CI health · red streaks, jobs never started, billed minutes, orphaned required checks',
   configKeys: 'Config keys · workflow, dependabot, package.json and tsconfig keys the tool does not read',
   testHermetic: 'Hermetic tests · cargo test on an empty home, disk headroom',
   jacksonCaseInsensitive: 'Config guard · Jackson case-insensitive properties (CVE-2026-54515)',
