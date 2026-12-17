@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // usage: node bin/deno-lock-osv.mjs <repoDir> <outDir>
-// exit 0: no deno.lock, or the record was written with no error
-// exit 1: the record carries an error and no osv-scanner input was written
+// Converts every git-TRACKED deno.lock (an untracked or stale one is never read); outside a git work
+// tree, only <repoDir>/deno.lock. Each lock is recorded with its package counts; a lock that hands
+// osv-scanner 0 npm packages, or fails to parse, is listed in `unmeasured`.
+// exit 0: no deno.lock, or every lock converted (the record still lists 0-package locks as unmeasured)
+// exit 1: a lock could not be converted; the record names it and the rest still reach osv-scanner
 // exit 2: usage, or the record failed validation and the osv-scanner input was removed
 
 import { readFileSync, existsSync, rmSync, mkdirSync } from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve, dirname, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { nowISO } from '../lib/clock.mjs';
@@ -52,38 +55,66 @@ export function convertDenoLock(text) {
   return { lockVersion, npm, jsr, remote };
 }
 
-export function osvInput(npm) {
+export function osvInput(npm, path = 'deno.lock') {
+  return osvInputMany([{ path, npm }]);
+}
+
+/** One osv-scanner input holding a result per lock, each named by its repo-relative path. */
+export function osvInputMany(locks) {
   return {
-    results: [{
-      source: { path: 'deno.lock', type: 'lockfile' },
-      packages: npm.map(({ name, version }) => ({ package: { name, version, ecosystem: 'npm' } })),
-    }],
+    results: locks.filter((l) => l.npm.length).map((l) => ({
+      source: { path: l.path, type: 'lockfile' },
+      packages: l.npm.map(({ name, version }) => ({ package: { name, version, ecosystem: 'npm' } })),
+    })),
   };
+}
+
+/** Repo-relative paths of the deno.lock files git tracks, or null when repoDir is not in a git work tree. */
+export function trackedLocks(repoDir) {
+  const r = spawnSync('git', ['-C', repoDir, 'ls-files', '-z', '--', ':(glob)**/deno.lock'], { encoding: 'utf8' });
+  if (r.error || r.status !== 0) return null;
+  return r.stdout.split('\0').filter(Boolean).sort();
+}
+
+function convertOne(repoDir, rel) {
+  const entry = { path: rel, lockVersion: null, npm: 0, jsr: 0, remote: 0, state: 'error', error: null };
+  let text;
+  try { text = readFileSync(join(repoDir, ...rel.split('/')), 'utf8'); } catch (e) { entry.error = `unreadable: ${e.message}`; return { entry, npm: [], jsr: [] }; }
+  try {
+    const c = convertDenoLock(text);
+    Object.assign(entry, { lockVersion: c.lockVersion, npm: c.npm.length, jsr: c.jsr.length, remote: c.remote, state: c.npm.length ? 'scanned' : 'zero' });
+    return { entry, npm: c.npm, jsr: c.jsr };
+  } catch (e) { entry.error = e.message; return { entry, npm: [], jsr: [] }; }
 }
 
 function main(argv) {
   const [repoArg, outArg] = argv;
   if (!repoArg || !outArg) { console.error('usage: deno-lock-osv.mjs <repoDir> <outDir>'); return 2; }
-  const lock = join(resolve(repoArg), 'deno.lock');
+  const repoDir = resolve(repoArg);
   const outDir = resolve(outArg);
   const inputPath = join(outDir, OSV_INPUT);
   const recordPath = join(outDir, RECORD);
   rmSync(inputPath, { force: true });
-  if (!existsSync(lock)) return 0;
+  const tracked = trackedLocks(repoDir);
+  const discovery = tracked ? 'git-tracked' : 'root-only';
+  const paths = tracked ?? (existsSync(join(repoDir, 'deno.lock')) ? ['deno.lock'] : []);
+  if (!paths.length) return 0;
 
-  const record = { tool: TOOL, generatedAt: nowISO(), lockVersion: null, npm: 0, jsr: [], jsrUnscanned: true, remote: 0, written: null, error: null };
-  let text = null;
-  try { text = readFileSync(lock, 'utf8'); } catch (e) { record.error = `deno.lock unreadable: ${e.message}`; }
-  if (text !== null) {
-    try {
-      const c = convertDenoLock(text);
-      record.lockVersion = c.lockVersion; record.npm = c.npm.length; record.jsr = c.jsr; record.remote = c.remote;
-      if (c.npm.length) {
-        mkdirSync(outDir, { recursive: true });
-        writeAtomic(inputPath, JSON.stringify(osvInput(c.npm), null, 1) + '\n');
-        record.written = OSV_INPUT;
-      }
-    } catch (e) { record.error = e.message; }
+  const converted = paths.map((rel) => convertOne(repoDir, rel));
+  const locks = converted.map((c) => c.entry);
+  const errors = locks.filter((l) => l.error).map((l) => `${l.path}: ${l.error}`);
+  const versions = [...new Set(locks.map((l) => l.lockVersion).filter(Boolean))];
+  const record = {
+    tool: TOOL, generatedAt: nowISO(), discovery, lockVersion: versions.length === 1 ? versions[0] : null,
+    npm: locks.reduce((n, l) => n + l.npm, 0), jsr: [...new Set(converted.flatMap((c) => c.jsr))].sort(), jsrUnscanned: true,
+    remote: locks.reduce((n, l) => n + l.remote, 0), written: null, error: errors.length ? errors.join('; ') : null,
+    locks, unmeasured: locks.filter((l) => l.state !== 'scanned').map((l) => l.path),
+  };
+  const withNpm = converted.filter((c) => c.npm.length).map((c) => ({ path: c.entry.path, npm: c.npm }));
+  if (withNpm.length) {
+    mkdirSync(outDir, { recursive: true });
+    writeAtomic(inputPath, JSON.stringify(osvInputMany(withNpm), null, 1) + '\n');
+    record.written = OSV_INPUT;
   }
   writeAtomic(recordPath, JSON.stringify(record, null, 1) + '\n', { mkdir: true });
   const here = dirname(fileURLToPath(import.meta.url));
@@ -94,9 +125,11 @@ function main(argv) {
     rmSync(inputPath, { force: true });
     return 2;
   }
-  if (record.error) { console.error(`${TOOL}: ${record.error} — deno.lock npm packages NOT scanned`); return 1; }
-  console.error(`${TOOL}: deno.lock v${record.lockVersion}: ${record.npm} npm package(s) handed to osv-scanner; ${record.jsr.length} jsr and ${record.remote} remote module(s) unscanned (no OSV ecosystem)`);
-  return 0;
+  for (const l of locks) {
+    console.error(l.error ? `${TOOL}: ${l.path}: ${l.error} — its npm packages NOT scanned`
+      : `${TOOL}: ${l.path} v${l.lockVersion}: ${l.npm} npm package(s) handed to osv-scanner${l.npm ? '' : ' — UNMEASURED'}; ${l.jsr} jsr and ${l.remote} remote module(s) unscanned (no OSV ecosystem)`);
+  }
+  return errors.length ? 1 : 0;
 }
 
 if (isMainModule(import.meta.url)) {

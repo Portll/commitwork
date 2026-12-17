@@ -65,7 +65,8 @@ describe('the CLI', () => {
     const r = run(FIXTURE);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.input.results[0].packages.length, 2);
-    assert.deepEqual(r.record, { tool: 'deno-lock-osv', generatedAt: '2026-10-21T00:00:00.000Z', lockVersion: '5', npm: 2, jsr: ['@std/path@1.0.8'], jsrUnscanned: true, remote: 0, written: OSV_INPUT, error: null });
+    assert.deepEqual(r.record, { tool: 'deno-lock-osv', generatedAt: '2026-10-21T00:00:00.000Z', discovery: 'root-only', lockVersion: '5', npm: 2, jsr: ['@std/path@1.0.8'], jsrUnscanned: true, remote: 0, written: OSV_INPUT, error: null,
+      locks: [{ path: 'deno.lock', lockVersion: '5', npm: 2, jsr: 1, remote: 0, state: 'scanned', error: null }], unmeasured: [] });
   });
 
   test('absent deno.lock: nothing written, exit 0, silent', () => {
@@ -91,6 +92,8 @@ describe('the CLI', () => {
     assert.equal(r.record.npm, 0);
     assert.deepEqual(r.record.jsr, ['@std/path@1.0.8']);
     assert.equal(r.record.written, null);
+    assert.deepEqual(r.record.unmeasured, ['deno.lock'], 'a lock that hands osv-scanner nothing is unmeasured, not clean');
+    assert.equal(r.record.locks[0].state, 'zero');
   });
 
   test('a stale osv-scanner input from an earlier run is removed when the lock is gone or unreadable', () => {
@@ -112,6 +115,51 @@ describe('the CLI', () => {
   });
 });
 
+describe('tracked lockfiles', () => {
+  const git = (cwd, ...a) => spawnSync('git', ['-C', cwd, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+  function repoWith(files, untracked = {}) {
+    const repo = join(T, `g${n++}`); mkdirSync(repo, { recursive: true });
+    git(repo, 'init', '-q');
+    for (const [f, body] of Object.entries(files)) { mkdirSync(dirname(join(repo, f)), { recursive: true }); writeFileSync(join(repo, f), body); }
+    git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'fixture');
+    for (const [f, body] of Object.entries(untracked)) { mkdirSync(dirname(join(repo, f)), { recursive: true }); writeFileSync(join(repo, f), body); }
+    const out = join(repo, '..', `${n}-out`);
+    const r = spawnSync(process.execPath, [TOOL, repo, out], { encoding: 'utf8', env: { ...process.env, CW_NOW: '2026-10-21T00:00:00Z' } });
+    const read = (f) => (existsSync(join(out, f)) ? JSON.parse(readFileSync(join(out, f), 'utf8')) : null);
+    return { status: r.status, stderr: r.stderr, record: read(RECORD), input: read(OSV_INPUT) };
+  }
+  const ONE = (name) => JSON.stringify({ version: '5', npm: { [`${name}@1.0.0`]: {} } });
+
+  test('every tracked deno.lock is read, each named in the osv-scanner input by its path', () => {
+    const r = repoWith({ 'a/deno.lock': ONE('left-pad'), 'b/c/deno.lock': ONE('is-odd') });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.record.discovery, 'git-tracked');
+    assert.deepEqual(r.record.locks.map((l) => [l.path, l.npm, l.state]), [['a/deno.lock', 1, 'scanned'], ['b/c/deno.lock', 1, 'scanned']]);
+    assert.deepEqual(r.input.results.map((x) => x.source.path), ['a/deno.lock', 'b/c/deno.lock']);
+    assert.equal(r.record.npm, 2);
+  });
+
+  test('an untracked root deno.lock is never read when the tree is a git work tree', () => {
+    const r = repoWith({ 'site/deno.lock': ONE('left-pad') }, { 'deno.lock': ONE('marked') });
+    assert.deepEqual(r.record.locks.map((l) => l.path), ['site/deno.lock']);
+    assert.ok(!JSON.stringify(r.input).includes('marked'), 'the stale untracked lock must not stand in for the tracked ones');
+  });
+
+  test('a tracked lock that fails to parse is unmeasured and exits 1, the others still reach osv-scanner', () => {
+    const r = repoWith({ 'ok/deno.lock': ONE('left-pad'), 'bad/deno.lock': '{ nope' });
+    assert.equal(r.status, 1);
+    assert.deepEqual(r.record.unmeasured, ['bad/deno.lock']);
+    assert.match(r.record.error, /^bad\/deno\.lock: /);
+    assert.deepEqual(r.input.results.map((x) => x.source.path), ['ok/deno.lock']);
+  });
+
+  test('no tracked deno.lock: nothing written even if an untracked one exists', () => {
+    const r = repoWith({ 'README.md': 'x' }, { 'deno.lock': ONE('marked') });
+    assert.equal(r.status, 0);
+    assert.equal(r.record, null);
+  });
+});
+
 describe('the deps-osv lane wires the converter in', () => {
   const MANIFEST = JSON.parse(readFileSync(resolve(HERE, '..', '..', 'manifests', 'security-baseline.json'), 'utf8'));
   const SCAN = MANIFEST.checks.find((c) => c.id === 'deps-osv').local[0];
@@ -121,6 +169,12 @@ describe('the deps-osv lane wires the converter in', () => {
     assert.ok(conv > 0 && conv < sbx, 'conversion precedes the sandbox call');
     assert.match(SCAN, /if \[ -f "\$CW_REPORT_DIR\/deno-osv\/deno-osv-scanner\.json" \]; then LOCKM="\$LOCKM --mount \$CW_REPORT_DIR\/deno-osv:\/deno-locks:ro"; LOCKL="\$LOCKL -L osv-scanner:\/deno-locks\/deno-osv-scanner\.json"; fi/);
     assert.match(SCAN, /deno-lock-osv exited \$\? -- deno\.lock npm packages NOT scanned/, 'a converter failure is logged, never silently passed');
+  });
+  test('the lockfile ledger runs after osv-scanner and its unmeasured code is declared', () => {
+    const at = SCAN.indexOf('bin/osv-lockfiles.mjs" . "$CW_REPORT_DIR"');
+    assert.ok(at > SCAN.indexOf('echo $rc > "$CW_REPORT_DIR/osv.sarif.exit"'), 'the ledger reads the sidecar osv-scanner wrote');
+    const codes = MANIFEST.checks.find((c) => c.id === 'deps-osv').report.exitCodes;
+    assert.equal(codes['91'].outcome, 'unmeasured');
   });
   test('only the converter subdirectory is mounted, never the whole report dir', () => {
     assert.ok(!SCAN.includes('$CW_REPORT_DIR:/'), 'the report dir itself is not a mount source');
