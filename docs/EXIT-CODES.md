@@ -8,7 +8,7 @@ nothing about exit status; `prose` means it does, in a shape the extractor does 
 Neither is a claim about what the command returns. What may change between releases is in
 [STABILITY.md](STABILITY.md).
 
-373 commands: 173 declared, 13 prose, 187 undeclared. Of the declared, 138 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 35 declare a code of 20 or above.
+374 commands: 174 declared, 13 prose, 187 undeclared. Of the declared, 138 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 36 declare a code of 20 or above.
 
 ## `commitwork` subcommands
 
@@ -952,6 +952,15 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 | 1 | a defect in a cell |
 | 3 | GREY (no browser, or a cell unmeasured) |
 | 4 | panel did not boot |
+
+### `bin/title-check.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | the title passes |
+| 20 | refused |
+| 21 | no title could be read from the event |
+| 22 | usage |
 
 ### `bin/touch-chain.mjs`
 

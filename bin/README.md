@@ -315,6 +315,12 @@ paths), to a bare `git commit` as the repository's `commit-msg` hook, passes `fi
 and `amend!` subjects, and refuses a `Co-Authored-By` trailer there too; `install-commit-msg.mjs`
 installs it and records the rule set, and `monitor/install-git-hook.mjs` installs it here.
 
+`title-check.mjs` holds an issue or pull-request title to the same rules as a subject with no
+body: no `fixup!`, `Merge` or `Revert` exemption, one line only, and a closed scope set checks the
+scope name alone. The rule set is `--rules`, else `git config commitwork.rules`, else commitwork's;
+`--any-scope` takes any scope name. `--github-event` reads the title from a GitHub issue or
+pull-request event (`GITHUB_EVENT_PATH`), so a workflow can run it. Exit 20 is a refusal.
+
 An installed hook runs an exported copy of a **committed** commitwork revision, named in the hook
 text, never this working tree: eight-plus sessions share this checkout, so a gate reading it obeys
 whichever one last saved a file. `lib/gate-pin.mjs` exports the trunk's commit under

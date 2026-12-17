@@ -10,8 +10,8 @@ verified against the code. Check definitions are indexed in [MANIFEST-MAP.md](MA
 
 | Surface | Total | Documented | Undocumented |
 |---|---:|---:|---:|
-| Commands (a usage line in the header) | 357 | 293 | 64 |
-| Exit codes (declared in the header) | 373 | 173 | 200 |
+| Commands (a usage line in the header) | 358 | 294 | 64 |
+| Exit codes (declared in the header) | 374 | 174 | 200 |
 | `CW_*` environment variables (described in an `env` header) | 979 | 244 | 735 |
 | Lane manifest check keys in use (described in the schema) | 45 | 43 | 2 |
 
@@ -1738,6 +1738,17 @@ bin/theme-matrix.mjs — the panel across colour schemes and viewports, every ce
 
 - Usage: undocumented
 - Exit: 0 every cell clean · 1 a defect in a cell · 3 GREY (no browser, or a cell unmeasured) · 4 panel did not boot
+
+### `bin/title-check.mjs`
+
+title-check — hold an issue or pull-request title to the repository's commit subject rules.
+
+- Usage: `node bin/title-check.mjs [--rules <set>] [--any-scope] [--] <title>`
+- Usage: `node bin/title-check.mjs [--rules <set>] [--any-scope] --github-event [<event.json>]`
+- Option: `` --rules <set> a RULE_SETS name; default `git config commitwork.rules` here, then commitwork ``
+- Option: `--any-scope take any scope name (a repository with no rule set of its own)`
+- Option: `--github-event read .pull_request.title, else .issue.title, from the file or GITHUB_EVENT_PATH`
+- Exit: 0 the title passes · 20 refused · 21 no title could be read from the event · 22 usage
 
 ### `bin/tls-headers-scan.mjs`
 

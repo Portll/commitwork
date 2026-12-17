@@ -6,9 +6,9 @@ import { isMainModule } from '../lib/is-main.mjs';
 import { validateConventional, formatErrors, rulesFor, SUBJECT_MAX } from './lib/conventional-commit.mjs';
 import { hasForbiddenTrailer } from './commit-phase.mjs';
 
-function gitConfig(key) {
+export function gitConfig(key, cwd) {
   try {
-    return execFileSync('git', ['config', '--get', key], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return execFileSync('git', ['config', '--get', key], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch { return null; }
 }
 
