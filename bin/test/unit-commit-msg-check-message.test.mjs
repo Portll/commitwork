@@ -30,7 +30,7 @@ test('accepts amend! messages without validation', () => {
 test('rejects invalid rules name', () => {
   const input = 'feat: add feature';
   const result = checkMessage(input, 'invalid-rules');
-  assert.deepEqual(result, { ok: false, lines: ["commit-msg: REFUSED. commitwork.rules names 'invalid-rules', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine."] });
+  assert.deepEqual(result, { ok: false, lines: ["commit-msg: REFUSED. commitwork.rules names 'invalid-rules', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine, zippr."] });
 });
 
 test('accepts valid conventional commit message', () => {

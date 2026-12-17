@@ -36,7 +36,7 @@ export function checkMessage(message, rulesName) {
     lines: [
       `commit-msg: REFUSED. The message does not meet the ${rules.name} commit rules.`,
       formatErrors(verdict, { subject }),
-      `  Shape: <type>(<scope>)[!]: <imperative verb> … (≤${SUBJECT_MAX} chars), blank line, body, blank line, footers.`,
+      `  Shape: <type>(<scope>)[!]: <${rules.opts.moodForm === 'active' ? 'verb' : 'imperative verb'}> … (≤${rules.opts.subjectMax ?? SUBJECT_MAX} chars), blank line, body, blank line, footers.`,
     ],
   };
 }

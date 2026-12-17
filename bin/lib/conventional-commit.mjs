@@ -30,6 +30,13 @@ export const DEFAULT_TYPES = Object.freeze([
   'feat', 'fix', 'build', 'chore', 'ci', 'docs', 'perf', 'refactor', 'revert', 'style', 'test',
 ]);
 
+// fact: the owner's categories, each named for what a reader of the changelog learns
+export const PORTLL_TYPES = Object.freeze(['new', 'change', 'fix', 'security', 'clarity', 'speed', 'ops', 'test']);
+export const ZIPPR_AREAS = Object.freeze(['app', 'admin', 'site', 'edge', 'db', 'worker', 'deploy', 'e2e', 'docs', 'repo']);
+
+// fact: a security subject names the thing, never the hole: logs and changelogs map versions to attacks
+export const SECURITY_TELLS = /\b(?:holes?|leak(?:s|ed|ing)?|bypass(?:es|ed)?|exploit\w*|vulnerab\w*|cross-(?:tenant|site|account|user)|idor|bola|injection|xss|csrf|ssrf|rce|escalat\w*|unauthori[sz]ed|exposed?|could (?:read|write|see|list|delete|change))\b/i;
+
 // fact: whole subject, git's own wrap point
 export const SUBJECT_MAX = 72;
 
@@ -67,6 +74,12 @@ export const RULE_SETS = Object.freeze({
   // fact: spine's paths are .claude/hooks, fleet, scripts, store, gui and int, none of which
   // DEFAULT_SCOPES names, so commitwork's scope set refuses every honest scope there
   spine: Object.freeze({ allowedScopes: null, skipTells: Object.freeze([]) }),
+  // fact: an area names where a reader notices the change, not the paths, so every area covers every path
+  zippr: Object.freeze({
+    allowedTypes: PORTLL_TYPES,
+    allowedScopes: Object.freeze(Object.fromEntries(ZIPPR_AREAS.map((a) => [a, Object.freeze([''])]))),
+    subjectMax: 90, moodForm: 'active', securityType: 'security', skipTells: Object.freeze([]),
+  }),
 });
 
 /** The options a rule set adds to validateConventional: { ok, name, opts } or { ok: false, why }. */
@@ -123,6 +136,37 @@ export function moodError(description) {
     `start with an imperative verb, ${MOOD_EXAMPLE}. If '${lower}' is a verb, add it to commitwork's bin/lib/imperative-verbs.mjs`);
 }
 
+// fact: active voice takes the present form too (stop / stops); a bump may read `<target> to <version>`
+// fact: a security subject may lead with its object (`membership row perms update`) so it names no hole
+const PASSIVE = new Set(['is', 'are', 'was', 'were', 'be', 'been', 'being']);
+const VERSION_BUMP = /^\S+(?: \S+){0,3} to (?:[A-Za-z][\w.-]* )?v?\d[\w.-]*$/;
+const SECURITY_UPDATE = /\bupdate(?: \(\d+\))?$/;
+
+/** The listed verb a present-tense -s form comes from, or null. */
+function presentBase(word) {
+  const tries = [];
+  if (word.endsWith('ies')) tries.push(`${word.slice(0, -3)}y`);
+  if (word.endsWith('es')) tries.push(word.slice(0, -2));
+  if (word.endsWith('s')) tries.push(word.slice(0, -1));
+  return tries.find((t) => t.length >= 2 && isVerb(t)) ?? null;
+}
+
+/** moodError for the `active` form: a command or present-tense verb first, never passive. */
+export function activeMoodError(description, { type = null, securityType = null } = {}) {
+  const text = String(description ?? '').trim();
+  const word = text.split(/\s+/)[0].replace(/[,.;:!?)]+$/, '');
+  const lower = word.toLowerCase();
+  if (PASSIVE.has(lower)) {
+    return err('house', `the description starts with '${word}', which makes it passive`, 'start with the verb, active voice: `stop …` or `stops …`');
+  }
+  if (VERSION_BUMP.test(text)) return null;
+  if (securityType && String(type).toLowerCase() === securityType && SECURITY_UPDATE.test(text)) return null;
+  if (isVerb(lower) || presentBase(lower)) {
+    return word === lower ? null : err('house', `the description starts with '${word}', and descriptions start lower case`, `write '${lower}'`);
+  }
+  return moodError(description);
+}
+
 const under = (path, prefixes) => prefixes.some((pre) => path === pre || path.startsWith(pre));
 
 // fact: scopes whose prefixes cover a declared path, for the refusal to suggest
@@ -160,6 +204,7 @@ const err = (clause, message, fix) => ({ clause, message, fix });
 export function validateConventional(message, {
   allowedTypes = DEFAULT_TYPES, allowMerge = true, allowedScopes = DEFAULT_SCOPES, paths = null,
   subjectMax = SUBJECT_MAX, checkTells = true, skipTells = [], checkMood = true,
+  moodForm = 'imperative', securityType = null,
 } = {}) {
   const errors = [];
   const raw = String(message ?? '');
@@ -228,8 +273,13 @@ export function validateConventional(message, {
   if (!description.trim()) {
     errors.push(err('5', 'the description is empty', 'describe the change after the colon and space'));
   } else if (checkMood) {
-    const mood = moodError(description);
+    const mood = moodForm === 'active' ? activeMoodError(description, { type, securityType }) : moodError(description);
     if (mood) errors.push(mood);
+  }
+  const hole = securityType && type.toLowerCase() === securityType ? description.match(SECURITY_TELLS) : null;
+  if (hole) {
+    errors.push(err('house', `a security subject names the hole ('${hole[0]}')`,
+      'name the thing, not the hole: `membership row perms update`, `access rules update (6)`; the detail goes in the body'));
   }
 
   // Clause 6: the body begins ONE BLANK LINE after the description. A second line of prose glued to

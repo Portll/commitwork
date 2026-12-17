@@ -923,7 +923,7 @@ function main() {
       console.error(`commit-phase: REFUSED — the message is not a Conventional Commit (v1.0.0) under the ${rules.name} rules.`);
       console.error(formatErrors(verdict, { subject: String(message).split('\n')[0] }));
       console.error('  Nothing was staged, nothing landed. Re-run with a conforming message.');
-      console.error(`  Shape: <type>(<scope>)[!]: <imperative verb> … (≤${SUBJECT_MAX} chars${rules.opts.allowedScopes ? ', scope from DEFAULT_SCOPES' : ''}), blank line, body, blank line, footers.`);
+      console.error(`  Shape: <type>(<scope>)[!]: <${rules.opts.moodForm === 'active' ? 'verb' : 'imperative verb'}> … (≤${rules.opts.subjectMax ?? SUBJECT_MAX} chars${rules.opts.allowedScopes ? ', scope from DEFAULT_SCOPES' : ''}), blank line, body, blank line, footers.`);
       return 2;
     }
   }

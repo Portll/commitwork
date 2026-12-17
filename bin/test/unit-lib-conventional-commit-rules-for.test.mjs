@@ -20,9 +20,9 @@ test('returns the spine rule set when the name is spine', () => {
 });
 
 test('returns an error when the name is not a known rule set', () => {
-  assert.deepEqual(rulesFor('nope'), { ok: false, why: "commitwork.rules names 'nope', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine" });
+  assert.deepEqual(rulesFor('nope'), { ok: false, why: "commitwork.rules names 'nope', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine, zippr" });
 });
 
 test('returns an error when the name is a long unknown rule set', () => {
-  assert.deepEqual(rulesFor('x'.repeat(64)), { ok: false, why: "commitwork.rules names 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine" });
+  assert.deepEqual(rulesFor('x'.repeat(64)), { ok: false, why: "commitwork.rules names 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine, zippr" });
 });
