@@ -8,7 +8,7 @@ nothing about exit status; `prose` means it does, in a shape the extractor does 
 Neither is a claim about what the command returns. What may change between releases is in
 [STABILITY.md](STABILITY.md).
 
-374 commands: 174 declared, 13 prose, 187 undeclared. Of the declared, 138 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 36 declare a code of 20 or above.
+378 commands: 178 declared, 13 prose, 187 undeclared. Of the declared, 142 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 36 declare a code of 20 or above.
 
 ## `commitwork` subcommands
 
@@ -81,7 +81,7 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 | Exit | Meaning |
 |---:|---|
 | 0 | ran |
-| 2 | could not run. |
+| 2 | could not run. A rule that could not measure while the others did is named in summary.unmeasured with its reason, never counted clean. |
 
 ### `bin/actions-schema-gen.mjs`
 
@@ -90,6 +90,13 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 | 0 | written or unchanged |
 | 1 | differs (--check) |
 | 2 | no oracle |
+
+### `bin/actions-transitive.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | ran |
+| 2 | could not run (or fetched nothing) |
 
 ### `bin/agent-config.mjs`
 
@@ -291,6 +298,13 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 | 0 | ran |
 | 2 | could not run (not a git repository, git log failed, a bad env value) |
 
+### `bin/config-keys.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | ran |
+| 2 | could not run |
+
 ### `bin/corpus-rotation-check.mjs`
 
 | Exit | Meaning |
@@ -344,6 +358,13 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 |---:|---|
 | 0 | ran (an absent lockfile is a declared void, filesScanned 0) |
 | 2 | could not run (unparseable or v1 lockfile) |
+
+### `bin/deps-exist.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | ran (no manifest, or nothing that could be looked up, is a void with filesScanned 0) |
+| 2 | could not run (the root is unreadable or not a directory) |
 
 ### `bin/deps.mjs`
 
@@ -505,6 +526,13 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 |---:|---|
 | 0 | no new failures |
 | 2 | more failures than the baseline (rewake) |
+
+### `bin/gate-weakening.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | ran, or wrote a void report because the history holds no commits |
+| 2 | could not run (not a git repository, git failed, a bad env value, the diff bound exceeded, or a shallow clone whose boundary falls inside the window) |
 
 ### `bin/gitleaks-scope-config.mjs`
 

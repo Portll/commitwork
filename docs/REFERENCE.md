@@ -10,9 +10,9 @@ verified against the code. Check definitions are indexed in [MANIFEST-MAP.md](MA
 
 | Surface | Total | Documented | Undocumented |
 |---|---:|---:|---:|
-| Commands (a usage line in the header) | 358 | 294 | 64 |
-| Exit codes (declared in the header) | 374 | 174 | 200 |
-| `CW_*` environment variables (described in an `env` header) | 979 | 244 | 735 |
+| Commands (a usage line in the header) | 362 | 298 | 64 |
+| Exit codes (declared in the header) | 378 | 178 | 200 |
+| `CW_*` environment variables (described in an `env` header) | 999 | 263 | 736 |
 | Lane manifest check keys in use (described in the schema) | 45 | 43 | 2 |
 
 Commands are the population of `bin/exit-codes.mjs`: top-level `bin/`, `monitor/` and `cra/`
@@ -123,7 +123,7 @@ Grades the in-tree Actions expression and workflow parsers against GitHub's own 
 bin/actions-health.mjs — whether a repository's GitHub Actions results can be believed, and what they cost.
 
 - Usage: `actions-health.mjs [repoDir]`
-- Exit: 0 ran · 2 could not run.
+- Exit: 0 ran · 2 could not run. A rule that could not measure while the others did is named in summary.unmeasured with its reason, never counted clean.
 
 ### `bin/actions-schema-gen.mjs`
 
@@ -131,6 +131,13 @@ Regenerates lib/actions-schema.mjs from the workflow schema shipped in @actions/
 
 - Usage: `node bin/actions-schema-gen.mjs [--check] exit 0 written or unchanged · 1 differs (--check) · 2 no oracle`
 - Exit: 0 written or unchanged · 1 differs (--check) · 2 no oracle
+
+### `bin/actions-transitive.mjs`
+
+actions-transitive.mjs — the actions a repository's actions use.
+
+- Usage: `node bin/actions-transitive.mjs [rootDir] exit 0 ran · 2 could not run (or fetched nothing)`
+- Exit: 0 ran · 2 could not run (or fetched nothing)
 
 ### `bin/addsecret.mjs`
 
@@ -480,6 +487,13 @@ CW_VELOCITY_COMMITS_PER_HOUR (default 30), CW_VELOCITY_WORKFLOW_PER_HOUR (defaul
 - Usage: `commit-velocity.mjs [repoDir]`
 - Exit: 0 ran · 2 could not run (not a git repository, git log failed, a bad env value)
 
+### `bin/config-keys.mjs`
+
+config-keys.mjs — configuration keys the consuming tool does not recognise.
+
+- Usage: `node bin/config-keys.mjs [rootDir] exit 0 ran · 2 could not run`
+- Exit: 0 ran · 2 could not run
+
 ### `bin/corpus-rotation-check.mjs`
 
 bin/corpus-rotation-check.mjs — did the held-out injection corpus grow since the last release?
@@ -568,6 +582,13 @@ deploy.mjs — per-area DEPLOYMENT DECLARATION → cloudflared ingress FRAGMENT.
 
 - Usage: `node bin/deps-content.mjs [rootDir]`
 - Exit: 0 ran (an absent lockfile is a declared void, filesScanned 0) · 2 could not run (unparseable or v1 lockfile)
+
+### `bin/deps-exist.mjs`
+
+(the dep-version-very-new window, default 72), CW_DEPS_EXIST_MAX_LOOKUPS (default 3000), CW_DEPS_EXIST_CONCURRENCY (requests in flight per registry, default 6; crates.io takes at most 2), CW_NOW (the clock), and the sou…
+
+- Usage: `node bin/deps-exist.mjs [rootDir] (default '.')`
+- Exit: 0 ran (no manifest, or nothing that could be looked up, is a void with filesScanned 0) · 2 could not run (the root is unreadable or not a directory)
 
 ### `bin/deps.mjs`
 
@@ -833,6 +854,13 @@ commitwork test gate — runs the suite in the background and wakes the model on
 
 - Usage: undocumented
 - Exit: 0 no new failures · 2 more failures than the baseline (rewake)
+
+### `bin/gate-weakening.mjs`
+
+git may return, default 268435456; a history whose relevant diffs exceed it is could-not-run, never a partial read) exit: 0 ran, or wrote a void report because the history holds no commits · 2 could not run (not a git r…
+
+- Usage: `gate-weakening.mjs [repoDir]`
+- Exit: 0 ran, or wrote a void report because the history holds no commits · 2 could not run (not a git repository, git failed, a bad env value, the diff bound exceeded, or a shallow clone whose boundary falls inside the window)
 
 ### `bin/gitleaks-scope-config.mjs`
 
@@ -2872,8 +2900,8 @@ cra/watch.mjs — exploited-vulnerability watch with CRA Art.
 
 ## Environment variables
 
-979 `CW_*` names read by tracked non-test sources: 850 by name, and
-129 indirect (quoted in a file that reads the environment by a computed key, so the read
+999 `CW_*` names read by tracked non-test sources: 865 by name, and
+134 indirect (quoted in a file that reads the environment by a computed key, so the read
 is likely but not shown). At most 6 readers are listed per name. A description is taken from
 a reader's `env` header section when one has it, otherwise from another file's, which is named.
 
@@ -2891,10 +2919,15 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_AB_PROMPTS_DIR` | direct | `bin/ab-loop.mjs` | undocumented |
 | `CW_AB_RUNS_DIR` | direct | `bin/ab-loop.mjs` | undocumented |
 | `CW_ACTIONS_GAPS_ROOT` | direct | `bin/actions-gaps.mjs` | overrides rootDir |
+| `CW_ACTIONS_HEALTH_BRANCHES` | direct | `bin/actions-health.mjs` | comma-separated branches whose required checks are read, default the default branch |
 | `CW_ACTIONS_HEALTH_JOB_RUNS` | direct | `bin/actions-health.mjs` | newest runs whose jobs are read, default 10 |
 | `CW_ACTIONS_HEALTH_RUNS` | direct | `bin/actions-health.mjs` | runs read, default 30 |
 | `CW_ACTIONS_HEALTH_STREAK` | direct | `bin/actions-health.mjs` | red streak that is a finding, default 3 |
 | `CW_ACTIONS_ORACLE_DIR` | direct | `bin/actions-schema-gen.mjs`, `bin/lib/actions-oracle-load.mjs` | undocumented |
+| `CW_ACTIONS_TRANSITIVE_CACHE` | direct | `bin/actions-transitive.mjs` | cache dir, default ~/.commitwork/cache/actions-transitive; `off` disables |
+| `CW_ACTIONS_TRANSITIVE_DEPTH` | direct | `bin/actions-transitive.mjs` | undocumented |
+| `CW_ACTIONS_TRANSITIVE_OFFLINE` | direct | `bin/actions-transitive.mjs` | `1`: never run gh, answer from the cache |
+| `CW_ACTIONS_TRANSITIVE_ROOT` | direct | `bin/actions-transitive.mjs` | overrides rootDir |
 | `CW_ADJUDICATE_CHAINS` | direct | `bin/issue-llm.mjs` | undocumented |
 | `CW_ADJ_WORKTREE_ROOT` | direct | `bin/adjudicate-gates.mjs` | where detached worktrees are built |
 | `CW_ADMIN_LOCAL_PORT` | direct | `admin/routes/overwatch-layer.mjs`, `admin/routes/packages.mjs`, `admin/routes/remediation.mjs`, `admin/routes/scan-path.mjs`, `admin/routes/updates.mjs`, `admin/serve.mjs` and 2 more | undocumented |
@@ -2917,6 +2950,7 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_AGENT_RUNS_ROOT` | direct | `monitor/agent-run-judge.mjs` | default ~/.claude/projects |
 | `CW_AGENT_RUNS_SINCE` | direct | `monitor/agent-run-judge.mjs` | default 7d, by file mtime |
 | `CW_AGENT_RUNS_TOOLS` | direct | `monitor/agent-run-judge.mjs` | undocumented |
+| `CW_AGENT_SELF_EDIT_DEPTH` | direct | `bin/agent-config.mjs` | commits of history read for agent-self-edit, default 200 |
 | `CW_AGENT_SURFACE` | direct | `bin/agent-surface.mjs` | manifest |
 | `CW_AGENT_TAGS` | indirect | `bin/lib/store-paths.mjs` | undocumented |
 | `CW_ALLOW_UNSIGNED` | indirect | `bin/commit-phase.mjs` | undocumented |
@@ -3056,6 +3090,9 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_COMMIT_SESSION` | direct | `bin/commit-phase-core.mjs`, `bin/commit-phase.mjs`, `bin/stage-mine.mjs` | undocumented |
 | `CW_COMMIT_TEST_HEAD_NOW` | direct | `bin/commit-phase.mjs` | undocumented |
 | `CW_CONFIG_CORRECTNESS_LEDGER` | indirect | `monitor/store-paths.mjs` | undocumented |
+| `CW_CONFIG_KEYS_LISTS` | direct | `bin/config-keys.mjs` | the allowlist file |
+| `CW_CONFIG_KEYS_MAX_BYTES` | direct | `bin/config-keys.mjs` | per-file cap, default 1 MiB |
+| `CW_CONFIG_KEYS_ROOT` | direct | `bin/config-keys.mjs` | overrides rootDir |
 | `CW_CONFIG_ROOT` | direct | `admin/routes/config-edit.mjs` | undocumented |
 | `CW_CONFINT_BASELINE` | direct | `monitor/config-integrity.mjs` | undocumented |
 | `CW_CONFINT_HOME` | direct | `monitor/config-integrity.mjs` | undocumented |
@@ -3119,6 +3156,15 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_DEPS_AUTOMERGE` | indirect | `monitor/settings.mjs` | undocumented |
 | `CW_DEPS_COOLDOWN_DAYS` | indirect | `monitor/settings.mjs` | undocumented |
 | `CW_DEPS_DEV_TYPES` | indirect | `monitor/settings.mjs` | undocumented |
+| `CW_DEPS_EXIST_CONCURRENCY` | direct | `bin/deps-exist.mjs` | requests in flight per registry, default 6; crates.io takes at most 2 |
+| `CW_DEPS_EXIST_CRATES_URL` | indirect | `bin/lib/registry-exist.mjs` | crates.io base (default https://crates.io) Each takes an http(s) base or a file:// directory holding one file per request path (`&lt;dir&gt;/lodash`, `&lt;dir&gt;/@scope/name`, `&lt;dir&gt;/pypi/&lt;name&gt;/&lt;version&gt;/json`, `&lt;dir&gt;/api/v1/crat… |
+| `CW_DEPS_EXIST_MAX_LOOKUPS` | direct | `bin/deps-exist.mjs` | default 3000 |
+| `CW_DEPS_EXIST_MIN_AGE_HOURS` | direct | `bin/deps-exist.mjs` | the dep-version-very-new window, default 72 |
+| `CW_DEPS_EXIST_NPM_URL` | indirect | `bin/lib/registry-exist.mjs` | npm registry base (default https://registry.npmjs.org) |
+| `CW_DEPS_EXIST_OFFLINE` | direct | `bin/lib/registry-exist.mjs` | `1`: never open a connection; every lookup is an error saying so |
+| `CW_DEPS_EXIST_PYPI_URL` | indirect | `bin/lib/registry-exist.mjs` | PyPI base (default https://pypi.org) |
+| `CW_DEPS_EXIST_ROOT` | direct | `bin/deps-exist.mjs` | overrides rootDir |
+| `CW_DEPS_EXIST_TIMEOUT_MS` | direct | `bin/lib/registry-exist.mjs` | per request (default 20000) |
 | `CW_DEPS_INSTALL_SCRIPTS` | direct | `bin/deps-content.mjs` | audit-list benign hooks |
 | `CW_DEPS_INTRODUCED_INCLUDE_DEV` | indirect | `monitor/settings.mjs` | undocumented |
 | `CW_DEPS_INTRODUCED_SEVERITIES` | indirect | `monitor/settings.mjs` | undocumented |
@@ -3240,8 +3286,10 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_GATE_TESTS_SELECT_CMD` | direct | `bin/gate-tests.mjs`, `bin/lib/test-selection.mjs` | undocumented |
 | `CW_GATE_TESTS_TIMEOUT_MS` | direct | `bin/gate-tests.mjs` | undocumented |
 | `CW_GATE_TEST_DIRS` | direct | `bin/gate-tests.mjs` | undocumented |
+| `CW_GATE_WEAKENING_DEPTH` | indirect | `bin/gate-weakening.mjs` | commits read, default 200 |
+| `CW_GATE_WEAKENING_MAX_BYTES` | indirect | `bin/gate-weakening.mjs` | bound on the diff text git may return, default 268435456; a history whose relevant diffs exceed it is could-not-run, never a partial read |
 | `CW_GH` | direct | `bin/offbox-fetch.mjs`, `lib/launchlist-checks.mjs` | undocumented |
-| `CW_GH_BIN` | direct | `bin/cobolwork-pin.mjs`, `bin/create-pr.mjs` | the gh to run; a .mjs runs with this node |
+| `CW_GH_BIN` | direct | `bin/actions-transitive.mjs`, `bin/cobolwork-pin.mjs`, `bin/create-pr.mjs` | the gh to run; a .mjs runs with this node |
 | `CW_GITHUB_API` | direct | `bin/advisory-index.mjs` | undocumented |
 | `CW_GITHUB_TOKEN` | direct | `bin/advisory-index.mjs` | undocumented |
 | `CW_GITLEAKS` | direct | `bin/hook.mjs`, `lib/launchlist-checks.mjs` | undocumented |
@@ -3861,7 +3909,7 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 
 ## Manifest keys
 
-Lane manifests (`$schema` is `manifest.schema.json`): `manifests/build-health.json` (6), `manifests/hermetic-tests.json` (1), `manifests/quality-gates.json` (5), `manifests/runtime.json` (7), `manifests/security-baseline.json` (94); 113 checks in all.
+Lane manifests (`$schema` is `manifest.schema.json`): `manifests/build-health.json` (6), `manifests/hermetic-tests.json` (1), `manifests/quality-gates.json` (5), `manifests/runtime.json` (7), `manifests/security-baseline.json` (98); 117 checks in all.
 A nested key is written `parent.child`. A key the schema declares and no check uses is listed with 0.
 
 ### Check keys
@@ -3873,37 +3921,37 @@ A nested key is written `parent.child`. A key the schema declares and no check u
 | `act.enabled` | 0 | undocumented |
 | `act.job` | 0 | Optional specific job id to run (act -j). |
 | `aliasOf` | 2 | This check reports into another check's category. |
-| `appliesIfExists` | 53 | During `scan`, only run this check if at least one of these paths exists in the repo (e.g. package.json). |
-| `appliesIfGit` | 5 | During `scan`, only run this check if the target is a git repo. |
+| `appliesIfExists` | 56 | During `scan`, only run this check if at least one of these paths exists in the repo (e.g. package.json). |
+| `appliesIfGit` | 6 | During `scan`, only run this check if the target is a git repo. |
 | `appliesIfSourceExt` | 25 | Only run this check if a source file with one of these extensions exists in the tree (bounded walk, vendored/build dirs skipped). |
 | `containment` | 3 | A lane's exclusion from a group, declared as DATA rather than argued in prose. |
 | `containment.excludedFrom` | 3 | Groups this check is deliberately held OUT of. |
 | `containment.reason` | 3 | Why the exclusion exists, in terms a reader can check. |
 | `containment.reviewBy` | 3 | When this exclusion must be revisited, as an ISO-8601 UTC instant. |
 | `coverageSignals` | 4 | Patterns in this check's log that mean a LANE OF THE CHECK DID NOT RUN, even though the tool exited 0. |
-| `description` | 113 | undocumented |
-| `egress` | 113 | What this lane reaches over the network, declared so the host sandbox can deny everything else. |
+| `description` | 117 | undocumented |
+| `egress` | 117 | What this lane reaches over the network, declared so the host sandbox can deny everything else. |
 | `envPassthrough` | 5 | Credential-shaped environment names (…_TOKEN, …_SECRET, …_API_KEY, …_BEARER_x) this analyser lane may inherit from the operator's environment. |
 | `executesRepoCode` | 13 | This lane runs the scanned repository's own build, test or install code. |
-| `formatNotes` | 92 | Scanner-specific FORMAT FACTS composed into every triage handoff alongside remediationPrompt — the exact mechanics of this scanner's suppression/config syntax (e.g. a .gitleaksignore line IS the finding's Fingerprint fi… |
-| `groups` | 113 | Membership tags; lets `run &lt;group&gt;` select this check in addition to the top-level groups map. |
-| `id` | 113 | Stable check id, conventionally matching the workflow filename stem. |
-| `local` | 113 | Shell commands run in sequence (fail-fast) in repoPath. |
+| `formatNotes` | 96 | Scanner-specific FORMAT FACTS composed into every triage handoff alongside remediationPrompt — the exact mechanics of this scanner's suppression/config syntax (e.g. a .gitleaksignore line IS the finding's Fingerprint fi… |
+| `groups` | 117 | Membership tags; lets `run &lt;group&gt;` select this check in addition to the top-level groups map. |
+| `id` | 117 | Stable check id, conventionally matching the workflow filename stem. |
+| `local` | 117 | Shell commands run in sequence (fail-fast) in repoPath. |
 | `notALane` | 17 | Why this check feeds no lane: it writes an inventory, a count or a status that no reader derives a finding from. |
-| `notes` | 73 | undocumented |
+| `notes` | 74 | undocumented |
 | `producesIfExists` | 1 | Artifact globs (e.g. *.jar) that must exist somewhere in the repo for an empty-clean result to be trustworthy; otherwise the check is recorded as a void ('no scannable artifact — build first'). |
-| `remediationPrompt` | 90 | A prompt an operator can feed to an AI coding assistant to remediate this scanner's findings — templated guidance, not per-finding text. |
-| `report` | 113 | Declares the structured artifact this check writes (into $CW_REPORT_DIR) so `scan` can parse finding counts. |
-| `report.exitCodes` | 93 | Every exit code the tool can end with, each marked measured (the report is a result) or unmeasured (it is not). |
-| `report.file` | 113 | Filename written under $CW_REPORT_DIR. |
+| `remediationPrompt` | 94 | A prompt an operator can feed to an AI coding assistant to remediate this scanner's findings — templated guidance, not per-finding text. |
+| `report` | 117 | Declares the structured artifact this check writes (into $CW_REPORT_DIR) so `scan` can parse finding counts. |
+| `report.exitCodes` | 97 | Every exit code the tool can end with, each marked measured (the report is a result) or unmeasured (it is not). |
+| `report.file` | 117 | Filename written under $CW_REPORT_DIR. |
 | `report.findingsExit` | 4 | Exit codes the tool documents as meaning it ran and reported findings. |
-| `report.format` | 113 | Report format. |
+| `report.format` | 117 | Report format. |
 | `report.log` | 19 | Filename (under $CW_REPORT_DIR) of the tool's own log. |
-| `requires` | 113 | Gating conditions. |
+| `requires` | 117 | Gating conditions. |
 | `requires.docker` | 4 | Requires a running Docker daemon. |
 | `requires.secrets` | 2 | Env vars that must be set (checked in process env and repoPath/.env). |
 | `requires.services` | 7 | Free-text service prerequisites surfaced to the user (e.g. 'docker daemon', 'live Supabase'). Informational. |
-| `requires.tools` | 113 | Executables that must be on PATH. |
+| `requires.tools` | 117 | Executables that must be on PATH. |
 | `requiresRepoTrust` | 2 | The lane's command runs a script the scanned repository supplies, not a bundled scanner. |
 | `requiresUrl` | 10 | Runtime scanner: needs a live base URL (--url/--urls/commitwork.url/$CW_TARGET_URL). |
 | `reuse` | 3 | Declares the lane's result a function of inputs bin/lib/lane-reuse.mjs can key: the scanned tree's files, this check, the files under the commitwork root listed in inputs (and their local imports), the tool versions, th… |
@@ -3911,8 +3959,8 @@ A nested key is written `parent.child`. A key the schema declares and no check u
 | `reuse.inputs` | 2 | Paths under the commitwork root the lane reads or executes. |
 | `reuse.outputs` | 3 | Files the lane writes into CW_REPORT_DIR, as names or * patterns; must include report.file. |
 | `reuse.packs` | 2 | Query packs the tool loads locally: codeql keys the CodeQL package cache and the repository's CodeQL models, joern the query database installed beside the joern-scan launcher. |
-| `sandboxExtraReads` | 19 | Paths this lane must read beyond the host sandbox's fixed set (the scanned tree, commitwork, the system prefixes, the node prefix, TMPDIR, the prefix of each `requires.tools` binary, ~/.gitconfig). |
-| `sandboxExtraWrites` | 43 | Paths this lane must write beyond $CW_REPORT_DIR and TMPDIR: a tool's own cache (~/.semgrep, ~/Library/Caches/trivy, ~/.codeql). |
+| `sandboxExtraReads` | 20 | Paths this lane must read beyond the host sandbox's fixed set (the scanned tree, commitwork, the system prefixes, the node prefix, TMPDIR, the prefix of each `requires.tools` binary, ~/.gitconfig). |
+| `sandboxExtraWrites` | 44 | Paths this lane must write beyond $CW_REPORT_DIR and TMPDIR: a tool's own cache (~/.semgrep, ~/Library/Caches/trivy, ~/.codeql). |
 | `sandboxLoopback` | 2 | The lane's tool connects over TCP loopback to worker processes it starts itself. |
 | `scopeNotes` | 21 | Named limits on what this check can see (e.g. 'language', 'codeql-extractor-baseline'). |
 | `skipsOnGitHub` | 1 | Workflow steps deliberately NOT reproduced locally (SARIF upload, PR comments, artifact retention, cloud uploads). |
