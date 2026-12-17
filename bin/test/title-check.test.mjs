@@ -22,28 +22,28 @@ const run = (cwd, args, env = {}) => spawnSync(process.execPath, [CLI, ...args],
 
 describe('checkTitle', () => {
   test('a commit-style title passes under a free-scope set', () => {
-    assert.deepEqual(checkTitle('fix(sec038): stop reporting anon leaks for policies anon cannot reach', 'spine'), { ok: true });
+    assert.deepEqual(checkTitle('fix(sec038): stop reporting anon leaks for policies anon cannot reach', 'cobolwork-web'), { ok: true });
   });
   test('a declarative title is refused with the validator explanation', () => {
-    const r = checkTitle('feat: the gate fails a patch', 'spine');
+    const r = checkTitle('feat: the gate fails a patch', 'cobolwork-web');
     assert.equal(r.ok, false);
-    assert.match(r.lines[0], /title does not meet the spine commit subject rules/);
+    assert.match(r.lines[0], /title does not meet the cobolwork-web commit subject rules/);
     assert.match(r.lines.join('\n'), /noun phrase/);
   });
   test('a title with no type prefix is refused', () => {
-    assert.match(checkTitle('Login button broken on Safari', 'spine').lines.join('\n'), /no `<type>: ` prefix/);
+    assert.match(checkTitle('Login button broken on Safari', 'cobolwork-web').lines.join('\n'), /no `<type>: ` prefix/);
   });
   test('a title over the subject cap is refused', () => {
-    assert.match(checkTitle(`fix: add ${'x'.repeat(80)}`, 'spine').lines.join('\n'), /cap is 72/);
+    assert.match(checkTitle(`fix: add ${'x'.repeat(80)}`, 'cobolwork-web').lines.join('\n'), /cap is 72/);
   });
   test('a line break is refused: a title has no body', () => {
-    const r = checkTitle('fix: add x\n\nbody', 'spine');
+    const r = checkTitle('fix: add x\n\nbody', 'cobolwork-web');
     assert.equal(r.ok, false);
     assert.match(r.lines[0], /one line/);
   });
   test('fixup!, Merge and Revert titles get no exemption', () => {
     for (const t of ['fixup! fix: add x', 'Merge branch main into dev', 'Revert "fix: add x"']) {
-      assert.equal(checkTitle(t, 'spine').ok, false, t);
+      assert.equal(checkTitle(t, 'cobolwork-web').ok, false, t);
     }
   });
   test('the commitwork set checks the scope name against its closed set, with no paths', () => {
@@ -87,22 +87,22 @@ describe('titleFromEvent and parseArgs', () => {
 
 describe('the CLI', () => {
   test('exit 0 on a passing title, 20 on a refusal with the explanation on stderr', (t) => {
-    const dir = scratch(t, 'spine');
+    const dir = scratch(t, 'cobolwork-web');
     assert.equal(run(dir, ['fix: stop reporting anon leaks']).status, EXIT.OK);
     const r = run(dir, ['the leaks stop']);
     assert.equal(r.status, EXIT.REFUSED);
     assert.match(r.stderr, /title-check: REFUSED/);
   });
   test('the rule set comes from git config commitwork.rules, and --rules overrides it', (t) => {
-    const spine = scratch(t, 'spine');
+    const open = scratch(t, 'cobolwork-web');
     const unset = scratch(t, null);
-    assert.equal(run(spine, ['fix(sec038): stop reporting anon leaks']).status, EXIT.OK);
+    assert.equal(run(open, ['fix(sec038): stop reporting anon leaks']).status, EXIT.OK);
     assert.equal(run(unset, ['fix(sec038): stop reporting anon leaks']).status, EXIT.REFUSED);
-    assert.equal(run(unset, ['--rules', 'spine', 'fix(sec038): stop reporting anon leaks']).status, EXIT.OK);
+    assert.equal(run(unset, ['--rules', 'cobolwork-web', 'fix(sec038): stop reporting anon leaks']).status, EXIT.OK);
     assert.equal(run(unset, ['--any-scope', 'fix(sec038): stop reporting anon leaks']).status, EXIT.OK);
   });
   test('--github-event reads GITHUB_EVENT_PATH, and refuses a bad title from it', (t) => {
-    const dir = scratch(t, 'spine');
+    const dir = scratch(t, 'cobolwork-web');
     const ok = join(dir, 'ok.json');
     const bad = join(dir, 'bad.json');
     writeFileSync(ok, JSON.stringify({ pull_request: { title: 'feat(api): add a title check' } }));
@@ -111,7 +111,7 @@ describe('the CLI', () => {
     assert.equal(run(dir, ['--github-event', bad]).status, EXIT.REFUSED);
   });
   test('exit 21 when the event cannot give a title, 22 on usage', (t) => {
-    const dir = scratch(t, 'spine');
+    const dir = scratch(t, 'cobolwork-web');
     const none = join(dir, 'push.json');
     writeFileSync(none, JSON.stringify({ ref: 'refs/heads/main' }));
     assert.equal(run(dir, ['--github-event']).status, EXIT.NO_TITLE);

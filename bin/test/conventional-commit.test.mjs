@@ -351,7 +351,8 @@ describe('rule sets: one per repository, named by git config commitwork.rules', 
 
   test('outside commitwork any scope passes; commitwork keeps its scope set', () => {
     const m = 'feat(gate): fail patches that delete the flagged line';
-    for (const name of ['cobolwork', 'ironwork', 'cobolwork-web', 'spine']) assert.equal(ok(m, rulesFor(name).opts), true, name);
+    for (const name of ['cobolwork', 'ironwork', 'cobolwork-web']) assert.equal(ok(m, rulesFor(name).opts), true, name);
+    assert.equal(ok('fix(gate): fail patches that delete the flagged line', rulesFor('spine').opts), true, 'spine');
     assert.equal(ok(m, rulesFor('commitwork').opts), false);
   });
 

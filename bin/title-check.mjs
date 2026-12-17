@@ -19,7 +19,7 @@ import { gitConfig } from './commit-msg.mjs';
 
 export const EXIT = { OK: 0, REFUSED: 20, NO_TITLE: 21, USAGE: 22 };
 
-const SHAPE = `  Shape: <type>(<scope>)[!]: <imperative verb> … (≤${SUBJECT_MAX} chars), one line, no body.`;
+const shape = (opts) => `  Shape: <type>(<scope>)[!]: <${opts.moodForm === 'active' ? 'verb' : 'imperative verb'}> … (≤${opts.subjectMax ?? SUBJECT_MAX} chars), one line, no body.`;
 
 /** { ok } or { ok: false, lines } for one title under the named rule set. */
 export function checkTitle(title, rulesName, { anyScope = false } = {}) {
@@ -27,7 +27,7 @@ export function checkTitle(title, rulesName, { anyScope = false } = {}) {
   const rules = rulesFor(rulesName);
   if (!rules.ok) return { ok: false, lines: [`title-check: REFUSED. ${rules.why}.`] };
   if (/[\r\n]/.test(text)) {
-    return { ok: false, lines: ['title-check: REFUSED. A title is one line; it has a line break.', SHAPE] };
+    return { ok: false, lines: ['title-check: REFUSED. A title is one line; it has a line break.', shape(rules.opts)] };
   }
   // fact: git writes Merge/Revert subjects itself; a person writes every title, so neither is exempt
   const opts = { ...rules.opts, allowMerge: false, ...(anyScope ? { allowedScopes: null } : {}) };
@@ -38,7 +38,7 @@ export function checkTitle(title, rulesName, { anyScope = false } = {}) {
     lines: [
       `title-check: REFUSED. The title does not meet the ${rules.name} commit subject rules${anyScope ? ' (any scope)' : ''}.`,
       formatErrors(verdict, { subject: text }),
-      SHAPE,
+      shape(rules.opts),
     ],
   };
 }

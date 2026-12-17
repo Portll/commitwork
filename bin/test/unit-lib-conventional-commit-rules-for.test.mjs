@@ -16,13 +16,13 @@ test('returns the cobolwork rule set when the name is cobolwork', () => {
 });
 
 test('returns the spine rule set when the name is spine', () => {
-  assert.deepEqual(rulesFor('spine'), { ok: true, name: "spine", opts: { allowedScopes: null, skipTells: [] } });
+  assert.deepEqual(rulesFor('spine'), { ok: true, name: "spine", opts: { allowedTypes: ["new", "change", "fix", "security", "clarity", "speed", "ops", "test"], allowedScopes: null, scopeRequired: true, scopeWord: true, subjectMax: 90, moodForm: "active", securityType: "security", skipTells: [] } });
 });
 
 test('returns an error when the name is not a known rule set', () => {
-  assert.deepEqual(rulesFor('nope'), { ok: false, why: "commitwork.rules names 'nope', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine, zippr" });
+  assert.deepEqual(rulesFor('nope'), { ok: false, why: "commitwork.rules names 'nope', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine, portll, commitwork-self, zippr" });
 });
 
 test('returns an error when the name is a long unknown rule set', () => {
-  assert.deepEqual(rulesFor('x'.repeat(64)), { ok: false, why: "commitwork.rules names 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine, zippr" });
+  assert.deepEqual(rulesFor('x'.repeat(64)), { ok: false, why: "commitwork.rules names 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', and the rule sets are commitwork, cobolwork, ironwork, cobolwork-web, spine, portll, commitwork-self, zippr" });
 });

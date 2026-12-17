@@ -64,6 +64,11 @@ export const DEFAULT_SCOPES = Object.freeze({
   deps: ['package.json', 'package-lock.json'],
 });
 
+const PORTLL_OPEN = Object.freeze({
+  allowedTypes: PORTLL_TYPES, allowedScopes: null, scopeRequired: true, scopeWord: true,
+  subjectMax: 90, moodForm: 'active', securityType: 'security', skipTells: Object.freeze([]),
+});
+
 // fact: a repository names its rule set in `git config commitwork.rules`; unset is commitwork's own
 // fact: COBOL syntax is runs of capitalised words (OCCURS DEPENDING ON), so the shout tell is off where COBOL is the subject
 export const RULE_SETS = Object.freeze({
@@ -72,13 +77,20 @@ export const RULE_SETS = Object.freeze({
   ironwork: Object.freeze({ allowedScopes: null, skipTells: Object.freeze(['shout']) }),
   'cobolwork-web': Object.freeze({ allowedScopes: null, skipTells: Object.freeze([]) }),
   // fact: spine's paths are .claude/hooks, fleet, scripts, store, gui and int, none of which
-  // DEFAULT_SCOPES names, so commitwork's scope set refuses every honest scope there
-  spine: Object.freeze({ allowedScopes: null, skipTells: Object.freeze([]) }),
+  // DEFAULT_SCOPES names, so its area is any one lowercase word
+  spine: PORTLL_OPEN,
+  // fact: the owner's repositories outside zippr: the categories, and an area of one lowercase word
+  portll: PORTLL_OPEN,
+  // fact: commitwork's own history: the categories over commitwork's path-bound scopes; unset stays conventional for everyone else
+  'commitwork-self': Object.freeze({
+    allowedTypes: PORTLL_TYPES, allowedScopes: DEFAULT_SCOPES, scopeRequired: true,
+    subjectMax: 90, moodForm: 'active', securityType: 'security', skipTells: Object.freeze([]),
+  }),
   // fact: an area names where a reader notices the change, not the paths, so every area covers every path
   zippr: Object.freeze({
     allowedTypes: PORTLL_TYPES,
     allowedScopes: Object.freeze(Object.fromEntries(ZIPPR_AREAS.map((a) => [a, Object.freeze([''])]))),
-    subjectMax: 90, moodForm: 'active', securityType: 'security', skipTells: Object.freeze([]),
+    scopeRequired: true, subjectMax: 90, moodForm: 'active', securityType: 'security', skipTells: Object.freeze([]),
   }),
 });
 
@@ -199,12 +211,14 @@ const err = (clause, message, fix) => ({ clause, message, fix });
  *   allowMerge   — exempt `Merge ...` / `Revert ...` subjects git itself authors.
  *   skipTells    — prose-tell ids a rule set turns off (RULE_SETS).
  *   checkMood    — the description opens with a lower-case imperative verb (moodError).
+ *   scopeRequired — a subject without a (scope) is refused.
+ *   scopeWord    — a scope must be one lowercase word (where allowedScopes is null).
  * @returns {{ok:boolean, errors:Array<{clause:string,message:string,fix:string}>, parsed:object|null}}
  */
 export function validateConventional(message, {
   allowedTypes = DEFAULT_TYPES, allowMerge = true, allowedScopes = DEFAULT_SCOPES, paths = null,
   subjectMax = SUBJECT_MAX, checkTells = true, skipTells = [], checkMood = true,
-  moodForm = 'imperative', securityType = null,
+  moodForm = 'imperative', securityType = null, scopeRequired = false, scopeWord = false,
 } = {}) {
   const errors = [];
   const raw = String(message ?? '');
@@ -253,6 +267,11 @@ export function validateConventional(message, {
     errors.push(err('house', `type '${type}' is not in this repository's allowed set`,
       `if '${type}' names an area, it is a SCOPE: write \`docs(${type}): …\` or \`fix(${type}): …\`. `
       + `Allowed types: ${allowedTypes.join(', ')}`));
+  }
+  if (scopeRequired && scope === undefined) {
+    errors.push(err('house', 'the subject has no area', 'name where a reader notices the change: `fix(<area>): …`'));
+  } else if (scopeWord && scope !== undefined && scope.trim() && !/^[a-z][a-z0-9-]*$/.test(scope)) {
+    errors.push(err('house', `area '${scope}' is not one lowercase word`, 'e.g. `fix(store): …`, `ops(fleet): …`'));
   }
   if (scope !== undefined && !scope.trim()) {
     errors.push(err('4', 'the scope is empty', 'give the scope a noun, or drop the parentheses entirely'));
