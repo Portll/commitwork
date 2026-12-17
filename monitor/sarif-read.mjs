@@ -23,9 +23,10 @@ export const SARIF_STATES = ['ok', 'absent', 'unreadable', 'empty', 'unparseable
 // Semgrep names a rule loaded from a local --config directory after that directory's absolute path,
 // dotted (`Users.<name>.….manifests.semgrep-classes.cw-x`), so a rule's id, and every issue keyed on
 // it, moved with the checkout that ran the sweep and carried the home directory into titles. The
-// bundled packs keep `manifests.semgrep-<pack>.<rule>`; the last occurrence wins when the checkout
-// path itself contains one. Ids of any other shape are returned unchanged.
-const LOCAL_RULE_ID = /^(?:[\w.-]*\.)?(manifests\.semgrep-[a-z-]+\.[\w-]+)$/;
+// bundled packs keep `manifests.semgrep-<pack>.<rule>` (and `manifests.opengrep-<pack>.<rule>` for
+// the packs only the opengrep lane loads); the last occurrence wins when the checkout path itself
+// contains one. Ids of any other shape are returned unchanged.
+const LOCAL_RULE_ID = /^(?:[\w.-]*\.)?(manifests\.(?:semgrep|opengrep)-[a-z-]+\.[\w-]+)$/;
 export const localRuleId = (id) => {
   if (typeof id !== 'string') return id;
   const m = LOCAL_RULE_ID.exec(id);

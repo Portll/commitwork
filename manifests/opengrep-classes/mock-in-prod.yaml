@@ -1,0 +1,357 @@
+# Class rules: a stand-in left in shipped code (taxonomy cell CONFABULATED·B6).
+#
+# Code that has the shape of a working endpoint or a signed-in user but is backed by nothing: a
+# state-changing route that answers success without reading its request, a module that imports
+# mocks, fixtures or a fake-data library outside the tests, and a request whose user is a literal
+# written into the code. Each passes a demo and every type check, and each is a bypass in production.
+#
+# The rules match on names and shapes, so they are review prompts: severity WARNING, confidence LOW
+# or MEDIUM. Test, spec, fixture, mock, seed and story files are excluded by path. Loaded only by the
+# sast-opengrep lane.
+
+rules:
+  - id: cw-mock-route-constant-success-js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      A state-changing route answers a constant success without reading its request, so every
+      call "succeeds" and nothing happens. Implement the handler, or remove the route until it
+      exists.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-489: Active Debug Code"]
+      confidence: LOW
+      impact: MEDIUM
+      class: mock-in-prod
+      taxonomy: "CONFABULATED·B6"
+    paths:
+      exclude: &test-paths
+        - '*.test.*'
+        - '*.spec.*'
+        - '*_test.*'
+        - 'test_*.py'
+        - 'conftest.py'
+        - '*.mock.*'
+        - '*.stories.*'
+        - 'seed*'
+        - 'jest.setup*'
+        - 'vitest.setup*'
+        - 'setupTests.*'
+        - '**/test/**'
+        - '**/tests/**'
+        - '**/__tests__/**'
+        - '**/__mocks__/**'
+        - '**/mocks/**'
+        - '**/fixtures/**'
+        - '**/factories/**'
+        - '**/seeds/**'
+        - '**/e2e/**'
+        - '**/cypress/**'
+        - '**/playwright/**'
+        - '**/.storybook/**'
+        - '**/stories/**'
+        - '**/node_modules/**'
+        - '**/vendor/**'
+    patterns:
+      - pattern-either:
+          # Express, Fastify, Koa routers and the like: app.post('/path', ..., handler)
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: $APP.$M($PATH, ..., ($REQ, ...) => { ... })
+                  - pattern-inside: $APP.$M($PATH, ..., async ($REQ, ...) => { ... })
+                  - pattern-inside: $APP.$M($PATH, ..., function ($REQ, ...) { ... })
+                  - pattern-inside: $APP.$M($PATH, ..., async function ($REQ, ...) { ... })
+                  - pattern-inside: $APP.$M($PATH, ..., ($REQ, ...) => $BODY)
+                  - pattern-inside: $APP.$M($PATH, ..., async ($REQ, ...) => $BODY)
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: '^(?:post|put|patch|delete)$'
+              # a quoted path that is not a liveness probe or a sign-out
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: '^[''"`](?![^''"`]*(?i:health|ping|ready|live|heartbeat|logout|log-out|signout|sign-out))'
+              - pattern-not-inside: $APP.$M($PATH, ..., ($REQ, ...) => { ... <... $REQ ...>; ... })
+              - pattern-not-inside: $APP.$M($PATH, ..., async ($REQ, ...) => { ... <... $REQ ...>; ... })
+              - pattern-not-inside: $APP.$M($PATH, ..., function ($REQ, ...) { ... <... $REQ ...>; ... })
+              - pattern-not-inside: $APP.$M($PATH, ..., async function ($REQ, ...) { ... <... $REQ ...>; ... })
+              - pattern-not-inside: $APP.$M($PATH, ..., ($REQ, ...) => <... $REQ ...>)
+              - pattern-not-inside: $APP.$M($PATH, ..., async ($REQ, ...) => <... $REQ ...>)
+          # Koa: a handler whose whole body sets the response, so ctx is touched only to answer
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      $APP.$M($PATH, ..., ($CTX, ...) => { $CTX.body = $B; })
+                  - pattern-inside: |
+                      $APP.$M($PATH, ..., async ($CTX, ...) => { $CTX.body = $B; })
+                  - pattern-inside: |
+                      $APP.$M($PATH, ..., ($CTX, ...) => { $CTX.status = $S; $CTX.body = $B; })
+                  - pattern-inside: |
+                      $APP.$M($PATH, ..., async ($CTX, ...) => { $CTX.status = $S; $CTX.body = $B; })
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: '^(?:post|put|patch|delete)$'
+              - metavariable-regex:
+                  metavariable: $PATH
+                  regex: '^[''"`](?![^''"`]*(?i:health|ping|ready|live|heartbeat|logout|log-out|signout|sign-out))'
+          # Next.js route handlers: export async function POST(request) { ... }
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      function $H(...) { ... }
+                  - pattern-inside: |
+                      async function $H(...) { ... }
+              - metavariable-regex:
+                  metavariable: $H
+                  regex: '^(?:POST|PUT|PATCH|DELETE)$'
+              - pattern-not-inside: |
+                  function $H($REQ, ...) { ... <... $REQ ...>; ... }
+              - pattern-not-inside: |
+                  async function $H($REQ, ...) { ... <... $REQ ...>; ... }
+      - pattern-either:
+          - pattern: '$RES.json({..., $K: $V, ...})'
+          - pattern: '$RES.send({..., $K: $V, ...})'
+          - pattern: 'Response.json({..., $K: $V, ...}, ...)'
+          - pattern: 'NextResponse.json({..., $K: $V, ...}, ...)'
+          - pattern: '$CTX.body = {..., $K: $V, ...}'
+          - pattern: 'return {..., $K: $V, ...};'
+      - metavariable-regex:
+          metavariable: $K
+          regex: '^[''"]?(?i:ok|success|succeeded|valid|verified|authenticated|authori[sz]ed|approved|status)[''"]?$'
+      - metavariable-regex:
+          metavariable: $V
+          regex: '^(?:true|[''"`](?i:ok|success|succeeded|approved|verified)[''"`])$'
+
+  - id: cw-mock-route-constant-success-py
+    languages: [python]
+    severity: WARNING
+    message: >-
+      A state-changing view takes no parameters, never reads `request`, and returns a constant
+      success, so every call "succeeds" and nothing happens. Implement the view, or remove the
+      route until it exists.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-489: Active Debug Code"]
+      confidence: LOW
+      impact: MEDIUM
+      class: mock-in-prod
+      taxonomy: "CONFABULATED·B6"
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          # FastAPI, Flask 2+, Quart: @app.post("/path")
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      @$APP.$M($PATH, ...)
+                      def $F():
+                          ...
+                  - pattern-inside: |
+                      @$APP.$M($PATH, ...)
+                      async def $F():
+                          ...
+              - metavariable-regex:
+                  metavariable: $M
+                  regex: '^(?:post|put|patch|delete)$'
+          # Flask: @app.route("/path", methods=["POST"])
+          - patterns:
+              - pattern-either:
+                  - pattern-inside: |
+                      @$APP.route($PATH, ..., methods=$METHODS, ...)
+                      def $F():
+                          ...
+                  - pattern-inside: |
+                      @$APP.route($PATH, ..., methods=$METHODS, ...)
+                      async def $F():
+                          ...
+              - metavariable-regex:
+                  metavariable: $METHODS
+                  regex: '[''"](?i:post|put|patch|delete)[''"]'
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: '^[''"](?![^''"]*(?i:health|ping|ready|live|heartbeat|logout|log-out|signout|sign-out))'
+      - pattern-not-inside: |
+          def $F():
+              ...
+              <... request ...>
+              ...
+      - pattern-not-inside: |
+          async def $F():
+              ...
+              <... request ...>
+              ...
+      - pattern-not-inside: |
+          def $F():
+              ...
+              <... session ...>
+              ...
+      - pattern-not-inside: |
+          async def $F():
+              ...
+              <... session ...>
+              ...
+      - pattern-either:
+          - pattern: return True
+          - pattern: return jsonify(ok=True)
+          - pattern: return jsonify(success=True)
+          - patterns:
+              - pattern-either:
+                  - pattern: 'return {..., $K: $V, ...}'
+                  - pattern: 'return jsonify({..., $K: $V, ...})'
+                  - pattern: 'return JSONResponse({..., $K: $V, ...})'
+                  - pattern: 'return JSONResponse(content={..., $K: $V, ...})'
+              - metavariable-regex:
+                  metavariable: $K
+                  regex: '^[''"](?i:ok|success|succeeded|valid|verified|authenticated|authori[sz]ed|approved|status)[''"]$'
+              - metavariable-regex:
+                  metavariable: $V
+                  regex: '^(?:True|[''"](?i:ok|success|succeeded|approved|verified)[''"])$'
+
+  - id: cw-mock-import-in-source-js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Shipped source imports from a mocks or fixtures path, a `.mock` module or a fake-data library
+      (faker). Whatever it returns is invented, not read from anywhere. Move the import into the
+      tests, or replace it with the real implementation.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-489: Active Debug Code"]
+      confidence: MEDIUM
+      impact: LOW
+      class: mock-in-prod
+      taxonomy: "CONFABULATED·B6"
+    paths:
+      exclude: *test-paths
+    # One line per import: `import ... from`, a side-effect import, a re-export, a closing `} from`
+    # line of a multi-line import, require() and dynamic import().
+    pattern-regex: '(?m)^[ \t]*(?:(?:import|export)\b[^\n;]*?\bfrom[ \t]*|\}[ \t]*from[ \t]*|import[ \t]*|(?:const|let|var)\b[^\n=]*=[ \t]*(?:await[ \t]+)?(?:require|import)\([ \t]*|(?:await[ \t]+)?(?:require|import)\([ \t]*)[''"`](?:(?:[^''"`\n]*/)?(?:__mocks__|mocks?|fixtures?)(?:/[^''"`\n]*)?|[^''"`\n]*\.mocks?(?:\.[cm]?[jt]sx?)?|@faker-js/faker(?:/[^''"`\n]*)?|faker)[''"`]'
+
+  - id: cw-mock-import-in-source-py
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Shipped source imports a mocks or fixtures module, `unittest.mock` or a fake-data library
+      (faker). Whatever it returns is invented, not read from anywhere. Move the import into the
+      tests, or replace it with the real implementation.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-489: Active Debug Code"]
+      confidence: MEDIUM
+      impact: LOW
+      class: mock-in-prod
+      taxonomy: "CONFABULATED·B6"
+    paths:
+      exclude: *test-paths
+    pattern-regex: '(?m)^[ \t]*(?:from[ \t]+(?:\.+|(?:\.*\w+\.)+)?(?:mocks?|fixtures?|faker)(?:\.[\w.]+)?[ \t]+import\b|from[ \t]+[\w.]+[ \t]+import[ \t]+(?:mocks?|faker)\b|import[ \t]+(?:\w+\.)*(?:mocks?|fixtures?|faker)\b)'
+
+  - id: cw-hardcoded-request-user-js
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      The request's user is set from literals in the code (an id, a role, a token), so every caller
+      is that user. Set it only from a verified credential.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-798: Use of Hard-coded Credentials", "CWE-1188: Initialization of a Resource with an Insecure Default"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: mock-in-prod
+      taxonomy: "CONFABULATED·B6"
+    paths:
+      exclude: *test-paths
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: '$R.user = {..., $K: $V, ...}'
+                  - pattern: '$R.currentUser = {..., $K: $V, ...}'
+              - metavariable-regex:
+                  metavariable: $K
+                  regex: '^[''"]?(?i:id|_id|user_?id|uid|sub|role|roles|is_?admin|admin|is_?superuser|token|access_?token|api_?key|scope|scopes|permissions|username|email|tenant_?id|org_?id)[''"]?$'
+              # a value read from somewhere is not hard-coded
+              - pattern-not: '$R.user = {..., $K2: $O.$P, ...}'
+              - pattern-not: '$R.user = {..., $K2: $FN(...), ...}'
+              - pattern-not: '$R.currentUser = {..., $K2: $O.$P, ...}'
+              - pattern-not: '$R.currentUser = {..., $K2: $FN(...), ...}'
+              - pattern-not: '$R.user = {..., $K2: $O[$I], ...}'
+              - pattern-not: '$R.currentUser = {..., $K2: $O[$I], ...}'
+          - patterns:
+              - pattern: $R.user = $V
+              - pattern: $R.user = "..."
+      - metavariable-regex:
+          metavariable: $R
+          regex: '^(?:(?:\w+\.)*(?i:req|request|session)|ctx\.state|res\.locals)$'
+      # a non-empty string that is not a guest marker, true, an integer, or an array of strings
+      - metavariable-regex:
+          metavariable: $V
+          regex: '^(?:true|\d+|[''"`](?!(?i:guest|anonymous|anon|public|unknown|nobody)?[''"`])[^''"`\n]*[''"`]|\[[ \t]*[''"`][^\n]*\])$'
+
+  - id: cw-hardcoded-request-user-py
+    languages: [python]
+    severity: WARNING
+    message: >-
+      The request's or session's user is set from literals in the code (an id, a role, a token, a
+      superuser), so every caller is that user. Set it only from a verified credential.
+    metadata:
+      category: security
+      subcategory: [audit]
+      cwe: ["CWE-798: Use of Hard-coded Credentials", "CWE-1188: Initialization of a Resource with an Insecure Default"]
+      confidence: MEDIUM
+      impact: MEDIUM
+      class: mock-in-prod
+      taxonomy: "CONFABULATED·B6"
+    paths:
+      exclude: *test-paths
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $R.user = $C(..., is_superuser=True, ...)
+              - pattern: $R.user = $C(..., is_staff=True, ...)
+              - pattern: $R.user = $M.objects.get(..., username="...", ...)
+              - pattern: $R.user = $M.objects.get(..., email="...", ...)
+          - metavariable-regex:
+              metavariable: $R
+              regex: '^(?:\w+\.)*(?:request|req|g)$'
+      - patterns:
+          - pattern: '$R.user = {..., $K: $V, ...}'
+          # a value read from somewhere is not hard-coded
+          - pattern-not: '$R.user = {..., $K2: $O.$P, ...}'
+          - pattern-not: '$R.user = {..., $K2: $O[$I], ...}'
+          - pattern-not: '$R.user = {..., $K2: $FN(...), ...}'
+          - metavariable-regex:
+              metavariable: $R
+              regex: '^(?:\w+\.)*(?:request|req|g)$'
+          - metavariable-regex:
+              metavariable: $K
+              regex: '^[''"](?i:id|user_?id|uid|sub|role|roles|is_?admin|admin|is_?superuser|is_?staff|token|access_?token|api_?key|scope|scopes|permissions|username|email|tenant_?id|org_?id)[''"]$'
+          - metavariable-regex:
+              metavariable: $V
+              regex: '^(?:True|\d+|[''"](?!(?i:guest|anonymous|anon|public|unknown|nobody)?[''"])[^''"\n]*[''"]|\[[ \t]*[''"][^\n]*\])$'
+      - patterns:
+          - pattern: $R.user = "..."
+          - pattern: $R.user = $V
+          - metavariable-regex:
+              metavariable: $R
+              regex: '^(?:\w+\.)*(?:request|req|g)$'
+          - metavariable-regex:
+              metavariable: $V
+              regex: '^(?:True|\d+|[''"](?!(?i:guest|anonymous|anon|public|unknown|nobody)?[''"])[^''"\n]*[''"]|\[[ \t]*[''"][^\n]*\])$'
+      - patterns:
+          - pattern-either:
+              - pattern: '$S[$KEY] = {..., $K: $V, ...}'
+              - pattern: $S[$KEY] = $V
+          - metavariable-regex:
+              metavariable: $S
+              regex: '^(?:\w+\.)*session$'
+          - metavariable-regex:
+              metavariable: $KEY
+              regex: '^[''"](?i:user|user_?id|uid|username|role|is_?admin|token|auth_?token|access_?token)[''"]$'
+          - metavariable-regex:
+              metavariable: $V
+              regex: '^(?:True|\d+|[''"](?!(?i:guest|anonymous|anon|public|unknown|nobody)?[''"])[^''"\n]*[''"]|\[[ \t]*[''"][^\n]*\])$'

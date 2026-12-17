@@ -28,6 +28,8 @@ test('a bundled rule id loses the checkout path; any other id is unchanged', () 
   assert.equal(localRuleId(RULE), RULE);
   assert.equal(localRuleId('home.x.manifests.semgrep-taint.cw-env-to-shell'), 'manifests.semgrep-taint.cw-env-to-shell');
   assert.equal(localRuleId('Users.a.manifests.semgrep-classes.work.manifests.semgrep-taint.cw-y'), 'manifests.semgrep-taint.cw-y', 'the last pack segment wins');
+  assert.equal(localRuleId('Users.a.src.commitwork.manifests.opengrep-classes.cw-no-op-control-js'), 'manifests.opengrep-classes.cw-no-op-control-js', 'the opengrep-only pack loses the checkout path too');
+  assert.equal(localRuleId('opt.x.manifests.opengrep-classes.cw-a.manifests.semgrep-classes.cw-b'), 'manifests.semgrep-classes.cw-b');
   for (const id of ['javascript.express.web.cors-default-config-express.cors-default-config-express', 'DS-0002', 'js/sql-injection', '', 'manifests.other.cw-x']) {
     assert.equal(localRuleId(id), id, id);
   }
