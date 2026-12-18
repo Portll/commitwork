@@ -46,6 +46,12 @@ def reset(request):
     return jsonify({"email": account.email, "token": account.reset_token})
 
 
+def staff_profile(request, pk):
+    profile = models.StaffProfile.objects.get(pk=pk)
+    # ruleid: cw-response-sensitive-field-py
+    return JsonResponse(model_to_dict(profile))
+
+
 # --- cw-response-stack-trace-py ---
 
 

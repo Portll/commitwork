@@ -1,4 +1,4 @@
-# Class rules: a security control that does nothing (taxonomy cell CONFABULATED·B1).
+# Class rules: a security control that does nothing (taxonomy cell CONFABULATED.B1).
 #
 # The function's name says it sanitises, escapes, validates, verifies, authorises, authenticates or
 # checks a permission or a CSRF token, and its body hands back its argument unchanged, says yes
@@ -27,7 +27,7 @@ rules:
       confidence: LOW
       impact: MEDIUM
       class: no-op-control
-      taxonomy: "CONFABULATED·B1"
+      taxonomy: "CONFABULATED.B1"
     paths:
       exclude: &test-paths
         - '*.test.*'
@@ -89,7 +89,7 @@ rules:
       confidence: LOW
       impact: MEDIUM
       class: no-op-control
-      taxonomy: "CONFABULATED·B1"
+      taxonomy: "CONFABULATED.B1"
     paths:
       exclude: *test-paths
     patterns:
@@ -155,7 +155,7 @@ rules:
       confidence: LOW
       impact: MEDIUM
       class: no-op-control
-      taxonomy: "CONFABULATED·B1"
+      taxonomy: "CONFABULATED.B1"
     paths:
       exclude:
         - '*_test.go'
@@ -164,6 +164,7 @@ rules:
         - 'zz_generated*'
         - '**/generated/**'
         - '**/testdata/**'
+        - '**/fixtures/**'
         - '**/vendor/**'
     patterns:
       - pattern-either:
@@ -212,13 +213,14 @@ rules:
       confidence: LOW
       impact: MEDIUM
       class: no-op-control
-      taxonomy: "CONFABULATED·B1"
+      taxonomy: "CONFABULATED.B1"
     paths:
       exclude:
         - '**/src/test/**'
         - '*Test.java'
         - '*Tests.java'
         - '**/generated/**'
+        - '**/fixtures/**'
     patterns:
       - pattern-either:
           - pattern: |
@@ -252,7 +254,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: no-op-control
-      taxonomy: "CONFABULATED·B1"
+      taxonomy: "CONFABULATED.B1"
     paths:
       exclude: *test-paths
     patterns:
@@ -286,7 +288,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: no-op-control
-      taxonomy: "CONFABULATED·B1"
+      taxonomy: "CONFABULATED.B1"
     paths:
       exclude: *test-paths
     patterns:
@@ -345,12 +347,14 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: no-op-control
-      taxonomy: "CONFABULATED·B1"
+      taxonomy: "CONFABULATED.B1"
     paths:
       exclude:
         - '**/src/test/**'
         - '*Test.java'
         - '*Tests.java'
+        - '**/generated/**'
+        - '**/fixtures/**'
     patterns:
       - pattern-either:
           - pattern-inside: |

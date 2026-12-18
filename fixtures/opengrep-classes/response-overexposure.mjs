@@ -49,6 +49,17 @@ export async function login(req, res) {
   res.json({ matched });
 }
 
+export async function getCurrent(req, res) {
+  const currentUser = await AdminUser.findById(req.params.id);
+  // ruleid: cw-response-sensitive-field-js
+  res.json(currentUser);
+}
+
+export async function myKey(req, res) {
+  // ruleid: cw-response-sensitive-field-js
+  res.json({ key: req.currentUser.apiKey });
+}
+
 // --- cw-response-stack-trace-js ---
 
 export function onError(err, req, res, next) {

@@ -55,6 +55,16 @@ function opengrepCommand() {
 }
 
 describe('opengrep class rules', () => {
+  // Opengrep 1.30 reads a rule file in the locale's encoding. Under LANG=C (cron, launchd, a bare
+  // container) one byte above 0x7f is a UnicodeDecodeError that fails every config, so the whole
+  // sast-opengrep lane reads unmeasured. Measured 2026-12-18 with the pinned v1.30.0 binary.
+  test('every rule file is plain ASCII, so a C locale can load it', () => {
+    for (const f of ruleFiles(RULES())) {
+      const bad = readFileSync(f, 'latin1').split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => /[^\x00-\x7f]/.test(l));
+      assert.deepEqual(bad.map(([n]) => n), [], `${basename(f)}: a byte above 0x7f on these lines stops opengrep loading the pack under LANG=C`);
+    }
+  });
+
   test('every rule names a class, a CWE and a confidence, stays at WARNING or below, and runs on the free engine', () => {
     assert.ok(existsSync(RULES()), `${RULES()} is missing; the sast-opengrep lane points at it`);
     const ids = [];

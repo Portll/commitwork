@@ -1,4 +1,4 @@
-# Class rules: a response that carries more than the caller should see (taxonomy cell REVERSE·B6).
+# Class rules: a response that carries more than the caller should see (taxonomy cell REVERSE.B6).
 #
 # Data meant to stay on the server flows back out through a response: a password hash, a salt, a
 # reset token or an SSN read off a record, a whole user record returned as it came from the ORM,
@@ -28,7 +28,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: response-overexposure
-      taxonomy: "REVERSE·B6"
+      taxonomy: "REVERSE.B6"
     options:
       taint_assume_safe_comparisons: true
       taint_assume_safe_booleans: true
@@ -65,7 +65,7 @@ rules:
               regex: '^(?i:hash|token|secret|api_?key|access_?token|refresh_?token|private_?key|client_?secret)$'
           - metavariable-regex:
               metavariable: $O
-              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person|owner|author)s?$'
+              regex: '(?i).*(?:user|account|member|customer|admin|profile|employee|person|owner|author)s?$'
       # a whole user-like record from the ORM, unless the query itself names the fields
       - patterns:
           - pattern: $M.$FIND(...)
@@ -74,7 +74,7 @@ rules:
               regex: '^(?:findOne|findById|findUnique|findUniqueOrThrow|findFirst|findFirstOrThrow|findByPk|findOneBy|findOneByOrFail|findOneOrFail)$'
           - metavariable-regex:
               metavariable: $M
-              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person)s?(?:repo|repository|model|service)?$'
+              regex: '(?i).*(?:user|account|member|customer|admin|profile|employee|person)s?(?:repo|repository|model|service)?$'
           - pattern-not: '$M.$FIND({..., select: $SEL, ...})'
           - pattern-not: '$M.$FIND({..., attributes: $ATTR, ...})'
           # a mongoose projection or a sequelize options object as the second argument
@@ -99,7 +99,7 @@ rules:
           - pattern: $FN(...)
           - metavariable-regex:
               metavariable: $FN
-              regex: '(?:^|\.)(?i:to_?public\w*|to_?safe\w*|to_?dto|to_?response|sanitiz\w*user|serializ\w*|present\w*|redact\w*)$'
+              regex: '^(?:.*\.)?(?i:to_?public\w*|to_?safe\w*|to_?dto|to_?response|sanitiz\w*user|serializ\w*|present\w*|redact\w*)$'
       - patterns:
           - pattern: new $C(...)
           - metavariable-regex:
@@ -113,7 +113,7 @@ rules:
           - pattern: $FN(...)
           - metavariable-regex:
               metavariable: $FN
-              regex: '(?:^|\.)(?i:compare|compareSync|verify|timingSafeEqual|safeEqual|checkPassword|verifyPassword)$'
+              regex: '^(?:.*\.)?(?i:compare|compareSync|verify|timingSafeEqual|safeEqual|checkPassword|verifyPassword)$'
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -146,7 +146,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: response-overexposure
-      taxonomy: "REVERSE·B6"
+      taxonomy: "REVERSE.B6"
     options:
       taint_assume_safe_comparisons: true
       taint_assume_safe_booleans: true
@@ -171,7 +171,7 @@ rules:
               regex: '^(?i:hash|token|secret|api_?key|access_?token|refresh_?token|private_?key|client_?secret)$'
           - metavariable-regex:
               metavariable: $O
-              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person|owner|author)s?$'
+              regex: '(?i).*(?:user|account|member|customer|admin|profile|employee|person|owner|author)s?$'
       - patterns:
           - pattern-either:
               - pattern: get_object_or_404($M, ...)
@@ -183,15 +183,15 @@ rules:
               - pattern: $M.query.filter(...).first()
           - metavariable-regex:
               metavariable: $M
-              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person)s?$'
+              regex: '(?i).*(?:user|account|member|customer|admin|profile|employee|person)s?$'
       - patterns:
           - pattern: $S.get($M, ...)
           - metavariable-regex:
               metavariable: $S
-              regex: '(?i)session$'
+              regex: '(?i).*session$'
           - metavariable-regex:
               metavariable: $M
-              regex: '(?i)(?:user|account|member|customer|admin|profile|employee|person)s?$'
+              regex: '(?i).*(?:user|account|member|customer|admin|profile|employee|person)s?$'
     pattern-sanitizers:
       - patterns:
           - pattern: $U.$F
@@ -214,12 +214,12 @@ rules:
           - pattern: $C(...)
           - metavariable-regex:
               metavariable: $C
-              regex: '(?:^|\.)\w*(?:Serializer|Schema|Out|Public|Dto|DTO)$'
+              regex: '^(?:.*\.)?\w*(?:Serializer|Schema|Out|Public|Dto|DTO)$'
       - patterns:
           - pattern: $FN(...)
           - metavariable-regex:
               metavariable: $FN
-              regex: '(?:^|\.)(?i:check_password|check_password_hash|verify|verify_password|compare_digest)$'
+              regex: '^(?:.*\.)?(?i:check_password|check_password_hash|verify|verify_password|compare_digest)$'
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -245,7 +245,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: response-overexposure
-      taxonomy: "REVERSE·B6"
+      taxonomy: "REVERSE.B6"
     paths:
       exclude: *test-paths
     pattern-sources:
@@ -287,7 +287,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: response-overexposure
-      taxonomy: "REVERSE·B6"
+      taxonomy: "REVERSE.B6"
     paths:
       exclude: *test-paths
     pattern-sources:

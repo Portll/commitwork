@@ -1,4 +1,4 @@
-# Class rules: a stand-in left in shipped code (taxonomy cell CONFABULATED·B6).
+# Class rules: a stand-in left in shipped code (taxonomy cell CONFABULATED.B6).
 #
 # Code that has the shape of a working endpoint or a signed-in user but is backed by nothing: a
 # state-changing route that answers success without reading its request, a module that imports
@@ -24,7 +24,7 @@ rules:
       confidence: LOW
       impact: MEDIUM
       class: mock-in-prod
-      taxonomy: "CONFABULATED·B6"
+      taxonomy: "CONFABULATED.B6"
     paths:
       exclude: &test-paths
         - '*.test.*'
@@ -136,7 +136,7 @@ rules:
       confidence: LOW
       impact: MEDIUM
       class: mock-in-prod
-      taxonomy: "CONFABULATED·B6"
+      taxonomy: "CONFABULATED.B6"
     paths:
       exclude: *test-paths
     patterns:
@@ -168,7 +168,7 @@ rules:
                           ...
               - metavariable-regex:
                   metavariable: $METHODS
-                  regex: '[''"](?i:post|put|patch|delete)[''"]'
+                  regex: '(?s).*[''"](?i:post|put|patch|delete)[''"]'
       - metavariable-regex:
           metavariable: $PATH
           regex: '^[''"](?![^''"]*(?i:health|ping|ready|live|heartbeat|logout|log-out|signout|sign-out))'
@@ -223,7 +223,7 @@ rules:
       confidence: MEDIUM
       impact: LOW
       class: mock-in-prod
-      taxonomy: "CONFABULATED·B6"
+      taxonomy: "CONFABULATED.B6"
     paths:
       exclude: *test-paths
     # One line per import: `import ... from`, a side-effect import, a re-export, a closing `} from`
@@ -244,7 +244,7 @@ rules:
       confidence: MEDIUM
       impact: LOW
       class: mock-in-prod
-      taxonomy: "CONFABULATED·B6"
+      taxonomy: "CONFABULATED.B6"
     paths:
       exclude: *test-paths
     pattern-regex: '(?m)^[ \t]*(?:from[ \t]+(?:\.+|(?:\.*\w+\.)+)?(?:mocks?|fixtures?|faker)(?:\.[\w.]+)?[ \t]+import\b|from[ \t]+[\w.]+[ \t]+import[ \t]+(?:mocks?|faker)\b|import[ \t]+(?:\w+\.)*(?:mocks?|fixtures?|faker)\b)'
@@ -262,7 +262,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: mock-in-prod
-      taxonomy: "CONFABULATED·B6"
+      taxonomy: "CONFABULATED.B6"
     paths:
       exclude: *test-paths
     patterns:
@@ -305,7 +305,7 @@ rules:
       confidence: MEDIUM
       impact: MEDIUM
       class: mock-in-prod
-      taxonomy: "CONFABULATED·B6"
+      taxonomy: "CONFABULATED.B6"
     paths:
       exclude: *test-paths
     pattern-either:
