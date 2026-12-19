@@ -17,7 +17,7 @@ hostpwd(){ case "${OSTYPE:-}" in msys*|cygwin*) cygpath -m "$PWD" ;; *) pwd ;; e
 . "$(dirname "${BASH_SOURCE[0]}")/lib/docker-config.sh"
 TARGET="${1:?usage: renovate-run.sh <repo-path|owner/repo> [local|pr]}"
 MODE="${2:-local}"
-IMG="renovate/renovate:45.28.5"
+IMG="renovate/renovate:45.34.3"
 
 if [ "$MODE" = "pr" ]; then
   : "${RENOVATE_TOKEN:?RENOVATE_TOKEN required for pr mode}"
