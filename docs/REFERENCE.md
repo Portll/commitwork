@@ -10,9 +10,9 @@ verified against the code. Check definitions are indexed in [MANIFEST-MAP.md](MA
 
 | Surface | Total | Documented | Undocumented |
 |---|---:|---:|---:|
-| Commands (a usage line in the header) | 362 | 298 | 64 |
-| Exit codes (declared in the header) | 378 | 178 | 200 |
-| `CW_*` environment variables (described in an `env` header) | 999 | 263 | 736 |
+| Commands (a usage line in the header) | 363 | 299 | 64 |
+| Exit codes (declared in the header) | 379 | 179 | 200 |
+| `CW_*` environment variables (described in an `env` header) | 1003 | 264 | 739 |
 | Lane manifest check keys in use (described in the schema) | 45 | 43 | 2 |
 
 Commands are the population of `bin/exit-codes.mjs`: top-level `bin/`, `monitor/` and `cra/`
@@ -301,6 +301,14 @@ commitwork generic BOLA / IDOR / BFLA / tenant-isolation runner.
 - Usage: `node bin/bola-run.mjs --manifest <path|name> [--base URL] [--trust-repo-manifest]`
 - Usage: `node bin/bola-run.mjs (auto: ./bola.json, then ./commitwork.json #bola)`
 - Exit: 0 always (a void is not a tool failure) · 2 only on usage/parse error.
+
+### `bin/box-report.mjs`
+
+bin/box-report.mjs — release-report run on the deploy box itself, by a unit such as ad-security-report.
+
+- Usage: `node bin/box-report.mjs --product <name> --evidence <file> --releases <dir> --serving <sha>`
+- Option: `--audience dev|client --to <a,b> --out <dir>`
+- Exit: 0 ok · 1 action needed (serving release blocked, or commitwork disagrees with the box) · 2 usage or invalid evidence · 4 evidence or KEV catalogue stale · 5 a report that had to be mailed was not sent by an explicitly chosen transport (none is a dry run, not a failure)
 
 ### `bin/build-admin-panel.mjs`
 
@@ -2900,7 +2908,7 @@ cra/watch.mjs — exploited-vulnerability watch with CRA Art.
 
 ## Environment variables
 
-999 `CW_*` names read by tracked non-test sources: 865 by name, and
+1003 `CW_*` names read by tracked non-test sources: 869 by name, and
 134 indirect (quoted in a file that reads the environment by a computed key, so the read
 is likely but not shown). At most 6 readers are listed per name. A description is taken from
 a reader's `env` header section when one has it, otherwise from another file's, which is named.
@@ -2933,7 +2941,7 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_ADMIN_LOCAL_PORT` | direct | `admin/routes/overwatch-layer.mjs`, `admin/routes/packages.mjs`, `admin/routes/remediation.mjs`, `admin/routes/scan-path.mjs`, `admin/routes/updates.mjs`, `admin/serve.mjs` and 2 more | undocumented |
 | `CW_ADMIN_PORT` | direct | `admin/routes/overwatch-layer.mjs`, `admin/routes/packages.mjs`, `admin/routes/remediation.mjs`, `admin/routes/scan-path.mjs`, `admin/routes/updates.mjs`, `admin/serve.mjs` and 3 more | undocumented |
 | `CW_ADMIN_STATIC` | direct | `admin/lib/theme-head.mjs`, `admin/serve.mjs`, `bin/house-css.mjs` | where admin/static/house.css lives |
-| `CW_ADVISORY_INDEX` | direct | `bin/advisory-index.mjs` | undocumented |
+| `CW_ADVISORY_INDEX` | direct | `bin/advisory-index.mjs`, `bin/box-report.mjs` | undocumented |
 | `CW_ADVISORY_REACH` | direct | `monitor/advisory-reach.mjs` | undocumented |
 | `CW_AGENTS_DIR` | direct | `admin/lib/overwatch-layer-read.mjs` | undocumented |
 | `CW_AGENT_CONFIG_HOME` | direct | `monitor/agent-config-host.mjs`, `monitor/mcp-tools-probe.mjs` | default the home directory |
@@ -3013,6 +3021,7 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_BOOT_READY_TRIES` | direct | `bin/boot-harness.sh` | undocumented |
 | `CW_BOOT_SRC` | direct | `bin/boot-harness.sh` | undocumented |
 | `CW_BOOT_TIMEOUT` | direct | `bin/boot-harness.sh` | undocumented |
+| `CW_BOX_CACHE` | direct | `bin/box-report.mjs` | default ~/.commitwork/box-report |
 | `CW_BRANCH_PROTECTION` | direct | `bin/commit-provenance.mjs` | default monitor/private/branch-protection.json |
 | `CW_BREW_BIN` | indirect | `monitor/package-inventory.mjs` | undocumented |
 | `CW_BREW_CATALOGUE` | indirect | `monitor/package-inventory.mjs` | undocumented |
@@ -3050,6 +3059,7 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_CLAUDE_FUNCTIONS` | direct | `admin/lib/spine-preconditions.mjs`, `bin/ab-loop.mjs` | undocumented |
 | `CW_CLAUDE_GUARD_DIR` | direct | `lib/claude-spawn.mjs` | undocumented |
 | `CW_CLAUDE_JSON` | direct | `admin/lib/spine-preconditions.mjs`, `bin/agent-surface.mjs` | ~/.claude.json |
+| `CW_CLAUDE_PERMISSION_PROMPTS` | direct | `lib/claude-spawn.mjs` | undocumented |
 | `CW_CLAUDE_SETTINGS` | direct | `admin/lib/spine-preconditions.mjs` | undocumented |
 | `CW_CLAUDE_SKILLS` | direct | `admin/lib/spine-preconditions.mjs` | undocumented |
 | `CW_CLOUDFLARED_CONFIG` | direct | `admin/serve.mjs`, `monitor/deploy-state.mjs` | undocumented |
@@ -3245,9 +3255,10 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_EOL_API` | direct | `bin/eol-snapshot.mjs` | base URL |
 | `CW_EOL_SNAPSHOT` | direct | `bin/eol-snapshot.mjs` | output path |
 | `CW_EPHEMERAL_MIN` | direct | `monitor/listeners.mjs` | undocumented |
-| `CW_EPSS` | direct | `bin/release-report.mjs` | undocumented |
+| `CW_EPSS` | direct | `bin/box-report.mjs`, `bin/release-report.mjs` | undocumented |
 | `CW_EPSS_DETAIL` | indirect | `bin/test-run.mjs`, `cra/lib.mjs`, `monitor/store-paths.mjs` | undocumented |
 | `CW_EPSS_PATH` | direct | `monitor/dep-findings.mjs` | undocumented |
+| `CW_EPSS_URL` | direct | `bin/box-report.mjs` | undocumented |
 | `CW_ESCALATE` | direct | `cra/watch.mjs` | undocumented |
 | `CW_ESCALATE_NOW` | direct | `cra/escalate.mjs`, `monitor/issue-escalate.mjs` | undocumented |
 | `CW_EXIT_CODES_ROOT` | direct | `bin/exit-codes.mjs` | source root, default this checkout |
@@ -3361,9 +3372,10 @@ a reader's `env` header section when one has it, otherwise from another file's, 
 | `CW_JVM_KEEP_SCRATCH` | direct | `bin/jvm-resolve.sh` | undocumented |
 | `CW_JVM_TIMEOUT` | direct | `bin/jvm-resolve.sh` | undocumented |
 | `CW_KEEP_REPORTS` | direct | `mcp/server.mjs` | undocumented |
-| `CW_KEV` | direct | `bin/release-report.mjs` | undocumented |
+| `CW_KEV` | direct | `bin/box-report.mjs`, `bin/release-report.mjs` | undocumented |
 | `CW_KEV_PATH` | direct | `monitor/dep-findings.mjs` | undocumented |
 | `CW_KEV_STALE_DAYS` | direct | `cra/lib.mjs` | undocumented |
+| `CW_KEV_URL` | direct | `bin/box-report.mjs` | undocumented |
 | `CW_LANES` | indirect | `bin/lane-staleness.mjs` | undocumented |
 | `CW_LANE_CACHE` | direct | `bin/lib/lane-reuse.mjs` | the cache directory; reuse stays off without one |
 | `CW_LANE_CONFIDENCE_OUT` | direct | `monitor/lane-trust.mjs` | undocumented |

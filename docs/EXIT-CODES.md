@@ -8,7 +8,7 @@ nothing about exit status; `prose` means it does, in a shape the extractor does 
 Neither is a claim about what the command returns. What may change between releases is in
 [STABILITY.md](STABILITY.md).
 
-378 commands: 178 declared, 13 prose, 187 undeclared. Of the declared, 142 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 36 declare a code of 20 or above.
+379 commands: 179 declared, 13 prose, 187 undeclared. Of the declared, 143 use only codes 0–13, the range Node itself exits with (1 on an uncaught exception), and 36 declare a code of 20 or above.
 
 ## `commitwork` subcommands
 
@@ -173,6 +173,16 @@ Undeclared: `list`, `run`, `scan`, `brief`, `sarif`, `reindex`, `sbom-review`, `
 |---:|---|
 | 0 | always (a void is not a tool failure) |
 | 2 | only on usage/parse error. |
+
+### `bin/box-report.mjs`
+
+| Exit | Meaning |
+|---:|---|
+| 0 | ok |
+| 1 | action needed (serving release blocked, or commitwork disagrees with the box) |
+| 2 | usage or invalid evidence |
+| 4 | evidence or KEV catalogue stale |
+| 5 | a report that had to be mailed was not sent by an explicitly chosen transport (none is a dry run, not a failure) |
 
 ### `bin/bundler-audit-scan.mjs`
 
