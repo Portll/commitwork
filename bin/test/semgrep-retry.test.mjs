@@ -11,7 +11,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, chmodSync, existsS
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { retrySemgrep, mergeRetry, resultKey, retryControls, readFixpoint, DEFAULTS } from '../semgrep-retry.mjs';
+import { retrySemgrep, mergeRetry, resultKey, retryControls, readFixpoint, readJsonErrors, DEFAULTS } from '../semgrep-retry.mjs';
 import { readSarif, describePartial, RETRIED_REASONS } from '../../monitor/sarif-read.mjs';
 import { parseSarif } from '../lib/report-parsers/sarif.mjs';
 import { _sarifCounts } from '../../monitor/extractors.mjs';
@@ -695,7 +695,7 @@ describe('the command line', { skip: process.platform === 'win32' && 'the stub i
       cwd: fx.scan, encoding: 'utf8', env: { ...ENV, PATH: `${bin}:${process.env.PATH}` },
     });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stderr, /retried 2 file\(s\) at 60s per rule: 2 recovered, 0 still timing out, 1 result\(s\) added, 1 not retried; 1 fixpoint timeout\(s\) recorded from semgrep\.json\n$/);
+    assert.match(r.stderr, /retried 2 file\(s\) at 60s per rule: 2 recovered, 0 still timing out, 1 result\(s\) added, 1 not retried; 1 fixpoint timeout\(s\) recorded from semgrep\.json; 0 file\(s\) named by errors\[\] but not by the notices recorded from semgrep\.json\n$/);
     const argv = readFileSync(join(fx.dir, 'argv'), 'utf8').trim().split('\n');
     assert.equal(argv[argv.indexOf('-j') + 1], '1');
     assert.deepEqual(uris(readSarif(fx.sarif).partialAnalysis), ['c.js']);
@@ -705,5 +705,99 @@ describe('the command line', { skip: process.platform === 'win32' && 'the stub i
     const r = spawnSync(process.execPath, [join(CW, 'bin', 'semgrep-retry.mjs')], { encoding: 'utf8' });
     assert.equal(r.status, 2);
     assert.match(r.stderr, /usage/);
+  });
+});
+
+// Semgrep's JSON errors[] and its SARIF notices are two records of the same run, and they are not the
+// same set: on a 436k-line C tree the notices named 252 files and errors[] named 249, with one file
+// (machdep.h, "Other syntax error") in the JSON alone. The notices are the only thing the reader sees,
+// so a file the notices omit is a file the lane reports clean. These cases pin the cross-check that
+// copies the omitted files in, and the two ways it must NOT fire: a file the notices already name, and
+// a file the retry already re-measured.
+describe('the JSON errors[] cross-check', () => {
+  const errorsJson = (errors) => ({ version: '1.180.0', results: [], errors, time: { fixpoint_timeouts: [] } });
+  const retriedDoc = (notifications, retry) => ({
+    version: '2.1.0',
+    runs: [{
+      tool: { driver: { name: 'Semgrep OSS', semanticVersion: '1.180.0', rules: [{ id: PLANTED }] } },
+      results: [],
+      invocations: [
+        { executionSuccessful: true, toolExecutionNotifications: notifications },
+        { executionSuccessful: true, toolExecutionNotifications: [], properties: { commitworkRetry: retry } },
+      ],
+    }],
+  });
+
+  test('readJsonErrors maps a string type and an array type, dedupes per file+reason, and counts what it cannot map', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cw-sg-jsonerr-'));
+    const p = join(dir, 'semgrep.json');
+    writeFileSync(p, JSON.stringify(errorsJson([
+      { type: 'Other syntax error', path: 'a.c', message: 'Other syntax error at line a.c:1:' },
+      { type: 'Syntax error', path: 'a.c', message: 'Syntax error at line a.c:2:' },
+      { type: ['PartialParsing', { x: 1 }], path: 'b.c', message: 'PartialParsing' },
+      { type: 'Timeout', path: 'c.c', message: 'Timeout when running r on c.c:' },
+      { type: 'SomethingNew', path: 'd.c', message: 'a type this script does not know' },
+      { type: 'Timeout', path: null, message: 'names no file' },
+    ])));
+    const r = readJsonErrors(p);
+    assert.equal(r.measured, true);
+    assert.equal(r.count, 6);
+    assert.equal(r.unclassified, 2, 'an unmapped type and an entry naming no file are counted, never guessed at');
+    assert.deepEqual(r.entries.map((e) => `${e.uri}:${e.reason}`), ['a.c:syntax-error', 'b.c:syntax-error', 'c.c:timeout'],
+      'the array-typed PartialParsing maps like the string-typed syntax error, and a.c is one row');
+  });
+
+  test('a file errors[] names and the notices do not is injected, and only that file', () => {
+    const fx = fixture([syntax('a.js')]);
+    const jsonPath = join(fx.out, 'semgrep.json');
+    writeFileSync(jsonPath, JSON.stringify(errorsJson([
+      { type: 'Syntax error', path: 'a.js', message: 'Syntax error at line a.js:3:' },
+      { type: 'Other syntax error', path: 'b.js', message: 'Other syntax error at line b.js:1:' },
+    ])));
+    const r = retrySemgrep({ sarifPath: fx.sarif, jsonPath, env: { ...ENV, CW_SEMGREP_RETRY: '0' } });
+    assert.equal(r.state, 'disabled');
+    assert.equal(r.jsonErrors.injected, 1, 'a.js is already named; only b.js is missing');
+    assert.deepEqual(uris(readSarif(fx.sarif).partialAnalysis), ['a.js', 'b.js']);
+  });
+
+  test('a file the notices already name is not injected again', () => {
+    const fx = fixture([syntax('a.js')]);
+    const jsonPath = join(fx.out, 'semgrep.json');
+    writeFileSync(jsonPath, JSON.stringify(errorsJson([{ type: 'Syntax error', path: 'a.js', message: 'x' }])));
+    const r = retrySemgrep({ sarifPath: fx.sarif, jsonPath, env: { ...ENV, CW_SEMGREP_RETRY: '0' } });
+    assert.equal(r.jsonErrors.injected, 0);
+    assert.deepEqual(uris(readSarif(fx.sarif).partialAnalysis), ['a.js'], 'the notice count is not inflated');
+  });
+
+  test('a file the retry already resolved is not injected back', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cw-sg-jsonerr-'));
+    const sarif = join(dir, 'semgrep.sarif');
+    writeFileSync(sarif, JSON.stringify(retriedDoc([timeout(RULE, 'a.js')], { files: ['a.js'], timeoutSec: 60, fixpointMeasured: true })));
+    const jsonPath = join(dir, 'semgrep.json');
+    writeFileSync(jsonPath, JSON.stringify(errorsJson([{ type: 'Timeout', path: 'a.js', message: 'Timeout when running r on a.js:' }])));
+    const r = retrySemgrep({ sarifPath: sarif, jsonPath, env: { ...ENV, CW_SEMGREP_RETRY: '0' } });
+    assert.equal(r.jsonErrors.injected, 0,
+      'the retry re-measured it, so the notices DID name it; injecting it back would claim a recovery that is not one');
+    assert.deepEqual(uris(readSarif(sarif).partialAnalysis), []);
+  });
+
+  test('a second pass injects nothing', () => {
+    const fx = fixture([syntax('a.js')]);
+    const jsonPath = join(fx.out, 'semgrep.json');
+    writeFileSync(jsonPath, JSON.stringify(errorsJson([{ type: 'Other syntax error', path: 'b.js', message: 'x' }])));
+    const first = retrySemgrep({ sarifPath: fx.sarif, jsonPath, env: { ...ENV, CW_SEMGREP_RETRY: '0' } });
+    assert.equal(first.jsonErrors.injected, 1);
+    const second = retrySemgrep({ sarifPath: fx.sarif, jsonPath, env: { ...ENV, CW_SEMGREP_RETRY: '0' } });
+    assert.equal(second.jsonErrors.injected, 0, 'the invocation is the record; a second pass must not stack one');
+    assert.deepEqual(uris(readSarif(fx.sarif).partialAnalysis), ['a.js', 'b.js']);
+  });
+
+  test('no --json leaves the SARIF untouched and says so', () => {
+    const fx = fixture([syntax('a.js')]);
+    const before = readFileSync(fx.sarif, 'utf8');
+    const r = retrySemgrep({ sarifPath: fx.sarif, env: { ...ENV, CW_SEMGREP_RETRY: '0' } });
+    assert.equal(r.jsonErrors.measured, false);
+    assert.match(r.jsonErrors.reason, /no Semgrep JSON was given/);
+    assert.equal(readFileSync(fx.sarif, 'utf8'), before, 'byte-identical when there is nothing to read');
   });
 });
