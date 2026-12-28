@@ -2,7 +2,7 @@
 # so the resolver cannot reach a patched version without an override. container/README.md has the
 # measurement that semgrep behaves the same under them.
 mcp>=1.30.0,<2
-wcmatch>=11.2,<12
+wcmatch>=13,<14
 opentelemetry-api>=1.45.2,<2
 opentelemetry-sdk>=1.45.2,<2
 opentelemetry-exporter-otlp-proto-http>=1.45.2,<2

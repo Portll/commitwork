@@ -184,18 +184,20 @@ export async function main(argv = process.argv.slice(2), env = process.env, say 
   const dry = argv.includes('--dry');
   const now = env.CW_NOW || new Date().toISOString();
   const path = env.CW_STPA_ENVELOPE_WITNESS || witnessPath();
-  // the live argv is built after the opt-in check, so a skipped sweep never probes claude
+  // the live argv is built after the opt-in and freshness checks, so a skipped sweep never probes claude
   let cmd = env.CW_ENVELOPE_CLAUDE_CMD ? claudeArgv(env) : null;
   const live = !cmd || cmd[0] === 'claude';
   const files = corpusFiles(env);
   if (live && !dry && env.CW_LIVE_LLM !== '1') { say('skipped: CW_LIVE_LLM is not 1 and no CW_ENVELOPE_CLAUDE_CMD — the live replay is opt-in (cost, network, credential); witness untouched'); return EXIT.skipped; }
+  if (!dry) {
+    if (!live && !env.CW_STPA_ENVELOPE_WITNESS) { say(`could not run: a stub replay (${cmd[0]}) may not write the default witness path — set CW_STPA_ENVELOPE_WITNESS`); return EXIT.couldNotRun; }
+    const current = readEnvelopeWitness(path, now);
+    if (current.state === 'fresh' && !force) { say(`skipped: witness at ${path} is fresh (${current.at}); --force to replay anyway`); return EXIT.skipped; }
+  }
   if (!cmd) {
     try { cmd = claudeArgv(env); } catch (e) { say(`could not run: ${e.message} — witness untouched`); return EXIT.couldNotRun; }
   }
   if (dry) { say(`would replay ${files.length} file(s) [${files.join(', ')}] through: ${cmd.join(' ')} → ${path}`); return EXIT.pass; }
-  if (!live && !env.CW_STPA_ENVELOPE_WITNESS) { say(`could not run: a stub replay (${cmd[0]}) may not write the default witness path — set CW_STPA_ENVELOPE_WITNESS`); return EXIT.couldNotRun; }
-  const current = readEnvelopeWitness(path, now);
-  if (current.state === 'fresh' && !force) { say(`skipped: witness at ${path} is fresh (${current.at}); --force to replay anyway`); return EXIT.skipped; }
   // guard: one replay per witness at a time — every scheduled sweep opts in, and two that find it stale together would each pay for the whole corpus. A lock outlives its holder only past the longest replay the timeout allows.
   const lockPath = join(dirname(path), REPLAY_LOCK);
   const held = acquireLockOrReason(lockPath, { label: 'envelope-witness', staleMs: files.length * perFileTimeoutMs(env) + 60_000 });
