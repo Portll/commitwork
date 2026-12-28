@@ -1,0 +1,86 @@
+name: Container lock
+
+# Keeps container/requirements.txt past published advisories with no person in the loop. Dependabot
+# cannot: semgrep pins some packages below their fixed releases and Dependabot does not read
+# container/overrides.txt. The new lock lands only after the image builds and its smoke test passes.
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: container-lock
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Relock past advisories and test the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      changed: ${{ steps.lock.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - id: lock
+        name: Relock past every advisory that has a fix
+        run: |
+          node container/lock-advisories.mjs --fix
+          if git diff --quiet -- container; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff -- container/requirements.txt container/overrides.txt > lock.patch
+          fi
+      - name: Check the lock against the image's rules
+        if: steps.lock.outputs.changed == 'true'
+        run: node --test bin/test/container-dockerfile.test.mjs bin/test/container-lock-advisories.test.mjs
+      - name: Build the image (no push)
+        if: steps.lock.outputs.changed == 'true'
+        run: git archive --format=tar "$(git stash create)" | docker buildx build --load -f container/Dockerfile -t commitwork:lock -
+      - name: Allow unprivileged user namespaces
+        if: steps.lock.outputs.changed == 'true'
+        run: |
+          if [ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null)" = "1" ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: doctor and a synthetic scan, with no lane run unconfined
+        if: steps.lock.outputs.changed == 'true'
+        run: sh container/smoke.sh commitwork:lock --min 10
+      - name: Hand the tested lock to the job that lands it
+        if: steps.lock.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container-lock
+          path: lock.patch
+          retention-days: 7
+
+  # Separate, so the job that installs and runs the new packages never holds a token that can write.
+  land:
+    name: Land the tested lock
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: container-lock
+          path: ${{ runner.temp }}/lock
+      - name: Commit the lock to main
+        run: |
+          git apply --index --include=container/requirements.txt --include=container/overrides.txt "$RUNNER_TEMP/lock/lock.patch"
+          git -c user.name=Portll -c user.email=john@portll.net commit -m "chore(deps): relock the container scanners past advisories"
+          git push origin HEAD:main
