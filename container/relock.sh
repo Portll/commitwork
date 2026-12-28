@@ -4,7 +4,7 @@
 # usage: sh container/relock.sh [uv pip compile arguments]
 set -eu
 cd "$(dirname "$0")/.."
-base=$(sed -n 's/^FROM \(node:[^ ]*@sha256:[0-9a-f]*\).*/\1/p' container/Dockerfile | sed -n 1p)
+base=$(sed -n '/^FROM node:/{s/^FROM \([^ ]*@sha256:[0-9a-f]*\).*/\1/p;q;}' container/Dockerfile)
 [ -n "$base" ] || { echo "relock: container/Dockerfile names no pinned base image" >&2; exit 2; }
 exec docker run --rm -e OWNER="$(id -u):$(id -g)" -v "$PWD:/src" -w /src "$base" sh -euc '
   cp container/debian.sources /etc/apt/sources.list.d/debian.sources
