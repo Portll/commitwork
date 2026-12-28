@@ -150,30 +150,28 @@ not in the image.
 
 Moving a pin is a reviewed change. For Debian, change both snapshot timestamps and every
 `=version` together; `apt-cache policy <package>` under the new sources prints the versions. For
-Python, edit `container/requirements.in` and regenerate the lock, which carries this command in its
-header, under the pinned base image:
+Python, edit `container/requirements.in` and regenerate the lock under the pinned base image:
 
 ```sh
-docker run --rm -v "$PWD:/src" -w /src node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f sh -c '
-  cp container/debian.sources /etc/apt/sources.list.d/debian.sources && apt-get update &&
-  apt-get install -y --no-install-recommends ca-certificates python3-venv &&
-  python3 -m venv /tmp/v && /tmp/v/bin/pip install uv &&
-  /tmp/v/bin/uv pip compile --generate-hashes --annotation-style=line --override container/overrides.txt \
-    -o container/requirements.txt container/requirements.in'
+sh container/relock.sh
 ```
 
-uv is the one unpinned tool in that command; it writes the lock, and the lock is what gets
-reviewed. It keeps the versions already in the lock unless given `--upgrade`.
+It keeps the versions already in the lock unless given `--upgrade`.
+
+Advisories need no one: `.github/workflows/container-lock.yml` checks the lock against OSV every
+day. When a pinned version has an advisory with a fix, it relocks past it, raising the floor in
+`container/overrides.txt` if a scanner's own pin is in the way. It lands the new lock on `main` only
+after the image builds and `container/smoke.sh` passes, and fails if a fixable advisory remains.
 
 `container/overrides.txt` raises three packages past what semgrep declares. semgrep 1.180.0 and
 1.186.0 both require `mcp==1.29.0`, `opentelemetry-api~=1.37.0` and `wcmatch~=8.3`, and each has
-advisories fixed only in a later release (mcp 1.30.0, opentelemetry-api 1.45.2, wcmatch 11.2), so no
+advisories fixed only in a later release (mcp 1.30.0, opentelemetry-api 1.45.2, wcmatch 13.0), so no
 resolver reaches a fixed version while honouring those pins. The install uses `--no-deps`, so pip
 does not re-check them. Measured 2026-11-24 in the pinned base image, on semgrep 1.180.0 with the
 old lock and the new one: `semgrep --version` runs, `semgrep mcp --help` prints the same text, and
 a scan of one fixture gave the same findings and the same scanned paths with no errors in three
 modes (no path flags, `--exclude`, `--include`), the fixture carrying a `.semgrepignore` with
-`**` patterns. `pip check` reports the overridden requirements and nothing else.
+`**` patterns. Measured again 2026-12-28 for wcmatch 13.0, with the same result in four modes. `pip check` reports the overridden requirements and nothing else.
 `bin/test/container-dockerfile.test.mjs` fails when the lock holds a version below an override's
 floor. Drop an override once semgrep's own requirement reaches the fixed release.
 

@@ -11,7 +11,7 @@ const no = (set, msg) => assert.equal(check(set, msg).ok, false, `${set} should 
 test('spine and portll take the categories with a one-word area', () => {
   for (const set of ['spine', 'portll']) {
     ok(set, 'fix(providers): refuse NVIDIA rerank models as chat');
-    ok(set, 'ops(fleet): move spine store from the PC to m5pro');
+    ok(set, 'ops(fleet): move spine store from the old host to the new one');
     ok(set, 'security(store): membership row perms update');
     ok(set, 'Merge port/lane-lab-20261217: NVIDIA rerank models are not offered as chat (#391)');
     no(set, 'feat(providers): refuse NVIDIA rerank models as chat');
