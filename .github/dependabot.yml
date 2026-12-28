@@ -58,3 +58,12 @@ updates:
     # dry-runs, not as a hosted app; there is deliberately no renovate.json. There is no `ignore:`
     # list: Dependabot rejects an empty one ("did not contain a minimum number of items 1"), and an
     # invalid file stops its scheduled updates.
+
+  # container/requirements.txt belongs to container-lock.yml. Dependabot does not read
+  # container/overrides.txt, so its resolver fails on every security update to this file.
+  - package-ecosystem: pip
+    directory: /container
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
